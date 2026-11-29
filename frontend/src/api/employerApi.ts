@@ -1,5 +1,6 @@
-import { apiDownload, apiGet, apiGetPaged, apiPost, apiUpload } from './client';
+import { apiClient, apiDownload, apiGet, apiGetPaged, apiPost, apiPut, apiUpload } from './client';
 import type { components } from './generated/api.types';
+import type { CareerOption } from './careerSkillsApi';
 
 const employer = '/api/v1/employer';
 
@@ -96,6 +97,27 @@ export function getEmployerReferences(signal?: AbortSignal) {
 
 export function searchEmployerSkills(search: string, signal?: AbortSignal) {
   return apiGet<EmployerReference[]>(`${employer}/skills`, { params: { search }, signal });
+}
+
+export type CareerCatalogKind = 'CATEGORY' | 'SKILL' | 'ROLE';
+export type EmployerRoleSkill = { skillId: number; label: string; levelId: number };
+export type EmployerRoleProfile = { jobRoleId: number; skills: EmployerRoleSkill[] };
+type EmployerRoleProfileInput = { skills: Omit<EmployerRoleSkill, 'label'>[] };
+
+export const getEmployerCatalog = (signal?: AbortSignal) =>
+  apiGet<{ categories: CareerOption[]; sectors: CareerOption[] }>(`${employer}/skills-catalog`, { signal });
+
+export const createEmployerCatalogEntry = (kind: CareerCatalogKind, input: { name: string; parentId?: number }) =>
+  apiPost<typeof input, CareerOption>(`${employer}/skills-catalog/${kind}`, input);
+
+export const getEmployerRoleProfile = (roleId: string, signal?: AbortSignal) =>
+  apiGet<EmployerRoleProfile>(`${employer}/role-profiles/${roleId}`, { signal });
+
+export const saveEmployerRoleProfile = (roleId: string, input: EmployerRoleProfileInput) =>
+  apiPut<EmployerRoleProfileInput, EmployerRoleProfile>(`${employer}/role-profiles/${roleId}`, input);
+
+export async function deleteEmployerRoleProfile(roleId: string) {
+  await apiClient.delete(`${employer}/role-profiles/${roleId}`);
 }
 
 export function getEmployerVacancies(page: number, signal?: AbortSignal, search?: string) {

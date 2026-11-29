@@ -19,11 +19,13 @@ const operations = [
   ['get', '/api/v1/trainees/me/profile'], ['put', '/api/v1/trainees/me/profile'],
   ['get', '/api/v1/career-skills/reference'], ['get', '/api/v1/career-skills/me'], ['put', '/api/v1/career-skills/me'],
   ['get', '/api/v1/career-skills/me/training'], ['put', '/api/v1/career-skills/me/training/{batchId}/interest'],
-  ['get', '/api/v1/career-skills/trainees/{traineeId}'], ['put', '/api/v1/career-skills/roles/{roleId}/requirements'],
+  ['get', '/api/v1/career-skills/trainees/{traineeId}'],
   ['get', '/api/v1/career-skills/assessments/{assessmentId}/trainees/{traineeId}'],
   ['put', '/api/v1/career-skills/assessments/{assessmentId}/trainees/{traineeId}'],
   ['get', '/api/v1/career-skills/provider/batches/{batchId}/interest'],
-  ['get', '/api/v1/career-skills/catalog'], ['post', '/api/v1/career-skills/catalog/{kind}'],
+  ['get', '/api/v1/employer/skills-catalog'], ['post', '/api/v1/employer/skills-catalog/{kind}'],
+  ['get', '/api/v1/employer/role-profiles/{roleId}'], ['put', '/api/v1/employer/role-profiles/{roleId}'],
+  ['delete', '/api/v1/employer/role-profiles/{roleId}'], ['get', '/api/v1/dashboards/specialized/outcomes'],
   ['get', '/api/v1/trainees/me/training'], ['get', '/api/v1/trainees/me/training/{batchId}'],
   ['post', '/api/v1/trainees/me/training/{batchId}/enrollment'], ['get', '/api/v1/training-batches/{batchId}/roster'],
   ['get', '/api/v1/training-admission/education-levels'], ['get', '/api/v1/training-batches/{batchId}/admission'],
@@ -39,6 +41,8 @@ const operations = [
   ['get', '/api/v1/employer/job-postings'], ['get', '/api/v1/employer/skills'],
   ['get', '/api/v1/admin/onboarding/applications'], ['get', '/api/v1/admin/onboarding/applications/{id}'],
   ['post', '/api/v1/admin/onboarding/applications/{id}/approve'], ['post', '/api/v1/admin/onboarding/applications/{id}/reject'],
+  ['get', '/api/v1/admin/users/provisioned'], ['post', '/api/v1/admin/users/provision-assessor'],
+  ['post', '/api/v1/admin/users/provision-government-admin'],
   ['get', '/api/v1/courses'], ['get', '/api/v1/courses/{id}'],
   ['get', '/api/v1/dashboards/kpis'], ['get', '/api/v1/dashboards/geography'],
   ['get', '/api/v1/training-centers'],
@@ -62,6 +66,14 @@ const operations = [
   ['post', '/api/v1/employer/verifications/{requestId}/verdict'], ['post', '/api/v1/consents'],
   ['post', '/api/v1/trainees/me/followup-surveys/{taskId}/responses'], ['post', '/api/v1/import-batches'],
   ['get', '/api/v1/trainees/me/career-status'],
+  ['post', '/api/v1/trainees/me/employment-history/{id}/pay-changes'],
+  ['get', '/api/v1/dashboards/economic-outcomes'],
+  ['get', '/api/v1/dashboards/specialized/cohorts'],
+  ['get', '/api/v1/analytics/export/specialized-cohorts/csv'],
+  ['get', '/api/v1/analytics/export/specialized-cohorts/json'],
+  ['get', '/api/v1/dashboards/specialized/operations'],
+  ['get', '/api/v1/analytics/export/specialized-operations/csv'],
+  ['get', '/api/v1/analytics/export/specialized-operations/json'],
   ['get', '/api/v1/trainees/me/followup-surveys/career-update'],
   ['post', '/api/v1/trainees/me/followup-surveys/career-update'],
   ['get', '/api/v1/trainees/me/followup-surveys/submissions/{id}'],
@@ -86,6 +98,8 @@ export async function checkContract({ liveUrl } = {}) {
       assert(verified.paths?.[path]?.[method], 'Missing verified operation ' + method + ' ' + path);
     }
     assert(!verified.paths?.['/api/v1/training-centers']?.post, 'Direct center creation must stay disabled');
+    assert(!verified.paths?.['/api/v1/admin/users/provision-super-admin']?.post, 'Super Admin is provisioned only during setup');
+    assert(!verified.paths?.['/api/v1/career-skills/roles/{roleId}/requirements']?.put, 'Employer profiles replace global role editing');
     assert(!verified.paths?.['/api/v1/training-batches']?.post, 'Direct batch creation must stay disabled');
     assert(!verified.paths?.['/api/v1/courses']?.post && !verified.paths?.['/api/v1/courses/{id}']?.put
       && !verified.paths?.['/api/v1/courses/{id}']?.delete, 'Course reporting references must be read-only over HTTP');

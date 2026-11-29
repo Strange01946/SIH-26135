@@ -19,16 +19,28 @@ import in.gov.sih.sih26135.repository.RefUserStatusRepository;
 import in.gov.sih.sih26135.repository.RoleRepository;
 import in.gov.sih.sih26135.repository.UserRepository;
 import in.gov.sih.sih26135.repository.UserRoleRepository;
+import in.gov.sih.sih26135.service.PrivilegedUserSlots;
 import in.gov.sih.sih26135.service.UserService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
 public class UserServiceImpl implements UserService {
+
+  private static final Set<String> OFFICER_ROLES = Set.of("state_admin", "district_officer");
+  private static final Set<String> CONTROLLED_ROLES = Set.of("super_admin", "state_admin", "district_officer",
+      "assessor", "government_admin", "government_officer", "analyst");
 
   private final UserRepository userRepository;
   private final RefUserStatusRepository refUserStatusRepository;
@@ -37,6 +49,7 @@ public class UserServiceImpl implements UserService {
   private final UserMapper userMapper;
   private final UserRoleMapper userRoleMapper;
   private final PasswordEncoder passwordEncoder;
+  private final JdbcTemplate jdbc;
 
   public UserServiceImpl(
       UserRepository userRepository,
@@ -45,7 +58,7 @@ public class UserServiceImpl implements UserService {
       RoleRepository roleRepository,
       UserMapper userMapper,
       UserRoleMapper userRoleMapper,
-      PasswordEncoder passwordEncoder) {
+      PasswordEncoder passwordEncoder, JdbcTemplate jdbc) {
     this.userRepository = userRepository;
     this.refUserStatusRepository = refUserStatusRepository;
     this.userRoleRepository = userRoleRepository;
@@ -53,6 +66,7 @@ public class UserServiceImpl implements UserService {
     this.userMapper = userMapper;
     this.userRoleMapper = userRoleMapper;
     this.passwordEncoder = passwordEncoder;
+    this.jdbc = jdbc;
   }
 
   @Override
@@ -133,14 +147,21 @@ public class UserServiceImpl implements UserService {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public UserResponse updateUser(Long id, UpdateUserRequest request, Long actorUserId) {
     if (request == null) {
       throw new BadRequestException("User update request cannot be null");
     }
 
-    User user = userRepository.findById(id)
+    User user = userRepository.findByIdForUpdate(id)
         .orElseThrow(() -> new ResourceNotFoundException("User", "id"));
+    var roles = requireManagementAccess(id);
+    if (roles.contains("super_admin") || roles.stream().anyMatch(OFFICER_ROLES::contains)) {
+      if (changes(request.getStateId(), user.getStateId()) || changes(request.getDistrictId(), user.getDistrictId())
+          || changes(request.getTrainingProviderId(), user.getTrainingProviderId()) || changes(request.getEmployerId(), user.getEmployerId())) {
+        throw new BadRequestException("An officer’s jurisdiction is set during provisioning.", "IMMUTABLE_OFFICE_SCOPE");
+      }
+    }
 
     if (request.getEmail() != null && !request.getEmail().isBlank()) {
       String newEmail = request.getEmail().trim();
@@ -158,6 +179,21 @@ public class UserServiceImpl implements UserService {
       }
       if (!Long.valueOf(2L).equals(request.getUserStatusId())) {
         validateSuperAdminProtection(id);
+      }
+      if (PrivilegedUserSlots.holdsOffice(request.getUserStatusId())
+          && !PrivilegedUserSlots.holdsOffice(user.getUserStatusId()) && user.getDeletedAt() == null) {
+        for (var role : roles) {
+          if (OFFICER_ROLES.contains(role)) {
+            PrivilegedUserSlots.requireVacancy(jdbc, role, user.getStateId(), user.getDistrictId(), id);
+          }
+        }
+      }
+      if (roles.contains("super_admin") && Long.valueOf(2L).equals(request.getUserStatusId())) {
+        lockSuperAdminRole();
+        boolean occupied = userRoleRepository.findByRoleId(1L).stream().map(UserRole::getUserId)
+            .filter(otherId -> !otherId.equals(id)).map(userRepository::findById).flatMap(java.util.Optional::stream)
+            .anyMatch(other -> other.getDeletedAt() == null && PrivilegedUserSlots.holdsOffice(other.getUserStatusId()));
+        if (occupied) throw new ConflictException("A Super Admin account is already active or locked.", "SUPER_ADMIN_ALREADY_ASSIGNED");
       }
       user.setUserStatusId(request.getUserStatusId());
     }
@@ -187,11 +223,12 @@ public class UserServiceImpl implements UserService {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public void deleteUser(Long id, Long actorUserId) {
-    User user = userRepository.findById(id)
+    User user = userRepository.findByIdForUpdate(id)
         .orElseThrow(() -> new ResourceNotFoundException("User", "id"));
 
+    requireManagementAccess(id);
     validateSuperAdminProtection(id);
 
     LocalDateTime now = LocalDateTime.now();
@@ -213,6 +250,10 @@ public class UserServiceImpl implements UserService {
 
     Role role = roleRepository.findById(request.getRoleId())
         .orElseThrow(() -> new ResourceNotFoundException("Role", "id"));
+    requireManagementAccess(userId);
+    if (CONTROLLED_ROLES.contains(role.getRoleCode().toLowerCase(Locale.ROOT))) {
+      throw new AccessDeniedException("This role is managed through privileged account provisioning.");
+    }
 
     if (userRoleRepository.existsByUserIdAndRoleId(userId, request.getRoleId())) {
       throw new ConflictException("Role already assigned to user", "ROLE_ALREADY_ASSIGNED");
@@ -226,15 +267,14 @@ public class UserServiceImpl implements UserService {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public void removeRole(Long userId, Long roleId, Long actorUserId) {
-    if (!userRepository.existsById(userId)) {
-      throw new ResourceNotFoundException("User", "id");
-    }
+    userRepository.findByIdForUpdate(userId).orElseThrow(() -> new ResourceNotFoundException("User", "id"));
     if (!roleRepository.existsById(roleId)) {
       throw new ResourceNotFoundException("Role", "id");
     }
 
+    requireManagementAccess(userId);
     if (Long.valueOf(1L).equals(roleId)) {
       validateSuperAdminProtection(userId);
     }
@@ -267,6 +307,7 @@ public class UserServiceImpl implements UserService {
     if (!isSuperAdmin) {
       return;
     }
+    lockSuperAdminRole();
     List<UserRole> superAdminRoles = userRoleRepository.findByRoleId(1L);
     long activeSuperAdminCount = superAdminRoles.stream()
         .map(ur -> userRepository.findById(ur.getUserId()).orElse(null))
@@ -276,6 +317,27 @@ public class UserServiceImpl implements UserService {
     if (activeSuperAdminCount <= 1) {
       throw new IllegalStateException("Cannot delete, deactivate, or unassign the last remaining active Super Admin account");
     }
+  }
+
+  private void lockSuperAdminRole() {
+    roleRepository.findByIdForUpdate(1L).orElseThrow(() -> new ResourceNotFoundException("Super Admin role", "id"));
+  }
+
+  private List<String> requireManagementAccess(Long userId) {
+    var roles = jdbc.queryForList("""
+        SELECT LOWER(r.role_code) FROM user_roles ur JOIN roles r USING (role_id) WHERE ur.user_id=?
+        """, String.class, userId);
+    if (roles.stream().anyMatch(CONTROLLED_ROLES::contains)) {
+      var auth = SecurityContextHolder.getContext().getAuthentication();
+      if (auth == null || auth.getAuthorities().stream().noneMatch(a -> "ROLE_super_admin".equals(a.getAuthority()))) {
+        throw new AccessDeniedException("Only the Super Admin may manage privileged account assignments.");
+      }
+    }
+    return roles;
+  }
+
+  private static boolean changes(Long requested, Long current) {
+    return requested != null && !Objects.equals(requested, current);
   }
 
   private String resolveStatusCode(Long userStatusId) {

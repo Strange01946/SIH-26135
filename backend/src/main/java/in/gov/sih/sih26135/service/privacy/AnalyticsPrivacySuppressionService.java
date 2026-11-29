@@ -908,8 +908,18 @@ public class AnalyticsPrivacySuppressionService {
           response.courseId(),
           response.courseCode(),
           response.courseName(),
-          null, null, null, null
+          null, null, null, null, null, null, null, null, null
       );
+    }
+    boolean suppressPaired = isSparse(response.pairedTraineeCount());
+    if (suppressPaired || isSparse(response.firstPaySampleCount())) {
+      return new CourseWageProgressionResponse(response.courseId(), response.courseCode(), response.courseName(),
+          response.spellCount(), response.avgFirstRecordedSalary(),
+          suppressPaired ? null : response.avgLatestRecordedSalary(),
+          suppressPaired ? null : response.avgSalaryChangePct(),
+          suppressPaired ? null : response.pairedTraineeCount(),
+          suppressPaired ? null : response.medianSalaryChangePct(), null,
+          suppressPaired ? null : response.medianLatestRecordedSalary(), null);
     }
     return response;
   }

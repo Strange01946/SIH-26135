@@ -29,6 +29,7 @@ export function RetentionPanel({ employmentId }: { employmentId: number }) {
     return <ErrorState error={retention.error} title="Unable to load retention" onRetry={() => void retention.refetch()} />;
   }
   const { milestones, wages, asOf } = retention.data;
+  const latest = wages[wages.length - 1];
   const wageSeries = new Map<string, WageObservation[]>();
   for (const wage of wages) {
     const series = wageSeries.get(payUnit(wage)) ?? [];
@@ -55,6 +56,10 @@ export function RetentionPanel({ employmentId }: { employmentId: number }) {
       </ol>
       <div className="space-y-3">
         <h3 className="font-bold text-navy">Wage progression</h3>
+        {latest && <p className="text-sm text-slate-700">
+          Latest recorded pay <strong>{currencyFormat(latest.amount, latest.currency)}{latest.frequency && ` / ${latest.frequency.toLowerCase()}`}</strong>
+          {' · '}{careerDate(latest.date)}
+        </p>}
         {wages.length === 0 ? <p className="text-sm text-slate-600">No wage observations have been recorded for this employment.</p> : (
           <>
             {[...wageSeries.entries()].map(([unit, series]) => <WageChart key={unit} unit={unit} series={series} />)}

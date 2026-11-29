@@ -64,13 +64,6 @@ public class CareerSkillsController {
     return ApiResponse.ok(career.governmentProfile(traineeId));
   }
 
-  @PutMapping("/roles/{roleId}/requirements")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
-  @PreAuthorize(GOVERNMENT + " and hasAuthority('assessment.manage')")
-  public void saveCareerRoleRequirement(@PathVariable @Positive long roleId, @Valid @RequestBody RoleRequirement input) {
-    career.saveRequirement(roleId, input);
-  }
-
   @GetMapping("/assessments/{assessmentId}/trainees/{traineeId}")
   @PreAuthorize(ASSESSOR)
   public ApiResponse<Profile> assessmentCareerSkills(@PathVariable @Positive long assessmentId, @PathVariable @Positive long traineeId) {

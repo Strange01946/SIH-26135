@@ -37,17 +37,10 @@ export interface ProvisionGovernmentAdminPayload {
   email: string;
   password: string;
   fullName?: string;
-  roleCode: 'government_admin' | 'state_admin' | 'government_officer' | 'district_officer' | 'analyst';
+  roleCode: 'state_admin' | 'district_officer';
   organizationId?: number;
   stateId?: number;
   districtId?: number;
-}
-
-export interface ProvisionSuperAdminPayload {
-  username: string;
-  email: string;
-  password: string;
-  fullName?: string;
 }
 
 export async function listOnboardingApplications(
@@ -115,15 +108,10 @@ export async function provisionGovernmentAdmin(
   );
 }
 
-export async function provisionSuperAdmin(
-  payload: ProvisionSuperAdminPayload
-): Promise<AdminUserResponse> {
-  return apiPost<ProvisionSuperAdminPayload, AdminUserResponse>(
-    '/api/v1/admin/users/provision-super-admin',
-    payload
-  );
-}
-
 export async function listUsers(): Promise<AdminUserResponse[]> {
   return apiGet<AdminUserResponse[]>('/api/v1/users');
+}
+
+export async function listProvisionedUsers(): Promise<AdminUserResponse[]> {
+  return apiGet<AdminUserResponse[]>('/api/v1/admin/users/provisioned');
 }

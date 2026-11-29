@@ -50,10 +50,10 @@ export const NAV_ITEMS: NavItem[] = [
     icon: '👤',
     personas: [
       'SUPER_ADMIN',
-      'GOVERNMENT_ADMIN',
       'STATE_ADMIN',
-      'ADMIN',
+      'DISTRICT_OFFICER',
     ],
+    authorities: ['role_super_admin', 'role_state_admin', 'role_district_officer'],
   },
 
   {
@@ -188,6 +188,13 @@ export const NAV_ITEMS: NavItem[] = [
     to: '/employer/vacancies',
     icon: '📋',
     persona: 'EMPLOYER',
+  },
+  {
+    label: 'Skills and job role catalog',
+    to: '/employer/skills-catalog',
+    icon: '🛠️',
+    persona: 'EMPLOYER',
+    authorities: ['placement.manage'],
   },
   {
     label: 'Candidate placements',

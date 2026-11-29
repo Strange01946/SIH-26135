@@ -528,7 +528,8 @@ class DashboardDtoContractTest {
         200L,
         new BigDecimal("20000.00"),
         new BigDecimal("28000.00"),
-        new BigDecimal("40.00")
+        new BigDecimal("40.00"), 120L, new BigDecimal("35.00"),
+        new BigDecimal("19000.00"), new BigDecimal("25500.00"), 120L
     );
 
     assertThat(dto.courseId()).isEqualTo(101L);
@@ -542,6 +543,9 @@ class DashboardDtoContractTest {
     String json = objectMapper.writeValueAsString(dto);
     assertThat(json).contains("\"courseCode\":\"CRS-JAVA\"");
     assertThat(json).contains("\"avgSalaryChangePct\":40.00");
+    assertThat(json).contains("\"pairedTraineeCount\":120", "\"medianSalaryChangePct\":35.00");
+    assertThat(json).contains("\"medianFirstRecordedSalary\":19000.00", "\"medianLatestRecordedSalary\":25500.00",
+        "\"firstPaySampleCount\":120");
 
     CourseWageProgressionResponse deserialized =
         objectMapper.readValue(json, CourseWageProgressionResponse.class);
@@ -571,7 +575,8 @@ class DashboardDtoContractTest {
     );
     CourseWageProgressionResponse course = new CourseWageProgressionResponse(
         10L, "CRS-10", "Course 10", 30L,
-        new BigDecimal("15000.00"), new BigDecimal("21000.00"), new BigDecimal("40.00")
+        new BigDecimal("15000.00"), new BigDecimal("21000.00"), new BigDecimal("40.00"), 25L, new BigDecimal("35.00"),
+        new BigDecimal("14000.00"), new BigDecimal("19000.00"), 25L
     );
 
     EconomicOutcomeSummaryResponse summary = new EconomicOutcomeSummaryResponse(

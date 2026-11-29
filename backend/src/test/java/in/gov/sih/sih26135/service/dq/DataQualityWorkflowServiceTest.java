@@ -1113,7 +1113,7 @@ class DataQualityWorkflowServiceTest {
       districtAOfficer.setId(31L);
       districtAOfficer.setStateId(1L);
       districtAOfficer.setDistrictId(10L);
-      districtAOfficer.setUserStatusId(1L);
+      districtAOfficer.setUserStatusId(2L);
 
       DataQualityIssue issue = createTestIssue(1L, openStatus);
       issue.setEntityType("Trainee");
@@ -1148,7 +1148,7 @@ class DataQualityWorkflowServiceTest {
       districtBOfficer.setId(32L);
       districtBOfficer.setStateId(1L);
       districtBOfficer.setDistrictId(20L);
-      districtBOfficer.setUserStatusId(1L);
+      districtBOfficer.setUserStatusId(2L);
 
       DataQualityIssue issue = createTestIssue(1L, openStatus);
       issue.setEntityType("Trainee");
@@ -1182,7 +1182,7 @@ class DataQualityWorkflowServiceTest {
       analystUser.setId(33L);
       analystUser.setStateId(1L);
       analystUser.setDistrictId(10L);
-      analystUser.setUserStatusId(1L);
+      analystUser.setUserStatusId(2L);
 
       DataQualityIssue issue = createTestIssue(1L, openStatus);
       issue.setEntityType("Trainee");
@@ -1212,7 +1212,7 @@ class DataQualityWorkflowServiceTest {
       User providerAssignee = new User();
       providerAssignee.setId(41L);
       providerAssignee.setTrainingProviderId(300L);
-      providerAssignee.setUserStatusId(1L);
+      providerAssignee.setUserStatusId(2L);
 
       DataQualityIssue traineeIssue = createTestIssue(1L, openStatus);
       traineeIssue.setEntityType("Trainee");
@@ -1239,7 +1239,7 @@ class DataQualityWorkflowServiceTest {
       User employerAssignee = new User();
       employerAssignee.setId(51L);
       employerAssignee.setEmployerId(400L);
-      employerAssignee.setUserStatusId(1L);
+      employerAssignee.setUserStatusId(2L);
 
       DataQualityIssue placementIssue = createTestIssue(2L, openStatus);
       placementIssue.setEntityType("PlacementRecord");
@@ -1264,7 +1264,7 @@ class DataQualityWorkflowServiceTest {
       districtBOfficer.setId(32L);
       districtBOfficer.setStateId(1L);
       districtBOfficer.setDistrictId(20L);
-      districtBOfficer.setUserStatusId(1L);
+      districtBOfficer.setUserStatusId(2L);
 
       DataQualityIssue issue = createTestIssue(1L, openStatus);
       issue.setEntityType("Trainee");
@@ -1285,7 +1285,7 @@ class DataQualityWorkflowServiceTest {
 
       User nationwideAssignee = new User();
       nationwideAssignee.setId(60L);
-      nationwideAssignee.setUserStatusId(1L);
+      nationwideAssignee.setUserStatusId(2L);
       when(userRepository.findById(60L)).thenReturn(Optional.of(nationwideAssignee));
       when(traineeRepository.findByUserId(60L)).thenReturn(Optional.empty());
       when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(60L)))

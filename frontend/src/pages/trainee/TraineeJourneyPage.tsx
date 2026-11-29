@@ -19,6 +19,7 @@ import { OwnCareerSkills } from '@/components/career/CareerSkillsPanel';
 import { CareerTrainingSuggestions } from '@/components/career/CareerTrainingSuggestions';
 import { TraineeSurveys } from './TraineeSurveys';
 import { TraineeJobForm } from './TraineeJobForm';
+import { canRecordPayChange, TraineePayChangeForm } from './TraineePayChangeForm';
 
 interface TraineeContextType {
   trainee: TraineeProfile | null;
@@ -56,6 +57,7 @@ export const TraineeJourneyPage: React.FC = () => {
   const [employmentPage, setEmploymentPage] = useState(0);
   const [retentionEmploymentId, setRetentionEmploymentId] = useState<number>();
   const [editingJob, setEditingJob] = useState<EmploymentPeriod | 'new'>();
+  const [payJob, setPayJob] = useState<EmploymentPeriod>();
   const [employmentMessage, setEmploymentMessage] = useState('');
   const employment = useQuery({
     queryKey: ['trainee', 'employment-history', traineeId, employmentPage],
@@ -162,6 +164,8 @@ export const TraineeJourneyPage: React.FC = () => {
                     <p>Starting pay {[period.currency, period.startingPay.toLocaleString('en-IN'), period.payFrequency?.toLowerCase()].filter(Boolean).join(' ')}</p>
                   )}
                   {period.editable && <button type="button" className="btn-outline mr-2" onClick={() => setEditingJob(period)}>Edit employment</button>}
+                  {canRecordPayChange(period) && <button type="button" className="btn-outline mr-2"
+                    onClick={() => { setEmploymentMessage(''); setPayJob(period); }}>Record pay change</button>}
                   <button type="button" className="btn-secondary mt-2" aria-expanded={retentionEmploymentId === period.id}
                     onClick={() => setRetentionEmploymentId(retentionEmploymentId === period.id ? undefined : period.id)}>
                     {retentionEmploymentId === period.id ? 'Hide retention and wages' : 'View retention and wages'}
@@ -196,6 +200,13 @@ export const TraineeJourneyPage: React.FC = () => {
           setRetentionEmploymentId(undefined);
           setEmploymentMessage('Employment details saved.');
           await queryClient.invalidateQueries({ queryKey: ['trainee'] });
+        }} />}
+      {payJob && <TraineePayChangeForm traineeId={traineeId} period={payJob} onClose={() => setPayJob(undefined)}
+        onSaved={async () => {
+          setPayJob(undefined);
+          setRetentionEmploymentId(payJob.id);
+          setEmploymentMessage('Pay change saved.');
+          await queryClient.invalidateQueries({ queryKey: ['career', 'retention', payJob.id] });
         }} />}
 
       <TraineeSurveys traineeId={traineeId} />

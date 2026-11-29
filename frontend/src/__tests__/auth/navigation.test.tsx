@@ -106,7 +106,8 @@ describe('Navigation, Layout & Multi-Persona Sidebar Filtering', () => {
 
       expect(screen.getByText('Admin Console')).toBeInTheDocument();
       expect(screen.getByText('Onboarding Requests')).toBeInTheDocument();
-      expect(screen.getByText('User Provisioning')).toBeInTheDocument();
+      expect(screen.queryByText('User Provisioning')).toBeNull();
+      expect(screen.queryByText('Skills and job role catalog')).toBeNull();
 
       // Must not leak other persona portals
       expect(screen.queryByText('Trainee Portal')).toBeNull();
@@ -158,6 +159,7 @@ describe('Navigation, Layout & Multi-Persona Sidebar Filtering', () => {
     });
 
     it('renders employer links for Employer persona', () => {
+      setupAuth({ id: 3, username: 'employer', authorities: ['ROLE_employer', 'placement.manage'] });
       render(
         <MemoryRouter>
           <Sidebar currentRole="ROLE_EMPLOYER" />
@@ -165,6 +167,7 @@ describe('Navigation, Layout & Multi-Persona Sidebar Filtering', () => {
       );
 
       expect(screen.getByText('Employer Console')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Skills and job role catalog' })).toHaveAttribute('href', '/employer/skills-catalog');
 
       // Must not see Trainees management or Batches
       expect(screen.queryByText('Trainee Portal')).toBeNull();

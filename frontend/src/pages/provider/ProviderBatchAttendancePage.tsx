@@ -103,7 +103,7 @@ function BatchAttendance({ batchId }: { batchId: number }) {
               <p className="text-sm text-slate-600">{timetable.data.batchCode}</p>
               <h1 className="page-title">{timetable.data.title}</h1>
             </div>
-            {timetable.data.batchStatus === 'OPEN' && (
+            {timetable.data.batchStatus === 'OPEN' && !attendanceLocked && (
               <button type="button" className="btn-primary" disabled={start.isPending || !sessions.some(item => item.started)}
                 onClick={() => start.mutate()}>Start training</button>
             )}
@@ -112,7 +112,7 @@ function BatchAttendance({ batchId }: { batchId: number }) {
           <section className="card space-y-4 p-5" aria-labelledby="session-attendance">
             <h2 id="session-attendance" className="section-title">Session attendance</h2>
             {attendanceLocked && <p role="status" className="text-sm text-slate-700">
-              Attendance is read-only because this batch is open for assessment.
+              Attendance is read-only after the batch opens for assessment or a certificate is issued.
             </p>}
             {sessions.length === 0 ? <p className="text-sm text-slate-600">This batch has no approved sessions on its timetable.</p> : (
               <>

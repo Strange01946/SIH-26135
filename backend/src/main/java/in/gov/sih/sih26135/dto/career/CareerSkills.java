@@ -38,7 +38,6 @@ public final class CareerSkills {
   public record Profile(long revision, Long desiredRoleId, String desiredJobTitle, List<Skill> skills,
                         List<Evidence> evidence, List<Requirement> requirements) {}
   public record Observe(@NotNull @Positive Long skillId, @NotNull @Positive Long levelId) {}
-  public record RoleRequirement(@NotNull @Positive Long skillId, @NotNull @Positive Long levelId) {}
   public enum Choice { INTERESTED, DISMISSED, UNDECIDED }
   public record Interest(@NotNull Choice choice) {}
   public record InterestCount(long interested) {}

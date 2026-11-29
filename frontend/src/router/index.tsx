@@ -43,6 +43,8 @@ const TraineeAssessmentsPage = React.lazy(() => import('@/pages/trainee/TraineeA
 const TraineeJourneyPage = React.lazy(() => import('@/pages/trainee/TraineeJourneyPage').then((module) => ({ default: module.TraineeJourneyPage })));
 const EmployerDashboardPage = React.lazy(() => import('@/pages/employer/EmployerDashboardPage').then((module) => ({ default: module.EmployerDashboardPage })));
 const EmployerVacanciesPage = React.lazy(() => import('@/pages/employer/EmployerVacanciesPage').then((module) => ({ default: module.EmployerVacanciesPage })));
+const EmployerSkillsCatalogPage = React.lazy(() => import('@/pages/employer/EmployerSkillsCatalogPage')
+  .then((module) => ({ default: module.EmployerSkillsCatalogPage })));
 const EmployerPlacementsPage = React.lazy(() => import('@/pages/employer/EmployerPlacementsPage').then((module) => ({ default: module.EmployerPlacementsPage })));
 const EmployerVerificationsPage = React.lazy(() => import('@/pages/employer/EmployerVerificationsPage').then((module) => ({ default: module.EmployerVerificationsPage })));
 import { TraineePortalLayout } from '@/pages/trainee/TraineePortalLayout';
@@ -213,7 +215,11 @@ export function AppRouter(): React.JSX.Element {
             <Route path="onboarding" element={
               <RoleGuard allowedAuthorities={onboardingViewAuthorities}><AdminOnboardingPage /></RoleGuard>
             } />
-            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users" element={
+              <RoleGuard allowedAuthorities={['ROLE_super_admin', 'ROLE_state_admin', 'ROLE_district_officer']}>
+                <AdminUsersPage />
+              </RoleGuard>
+            } />
             <Route path="venue-bookings" element={
               <RoleGuard allowedAuthorities={['venue.booking.review']}><VenueBookingsPage admin /></RoleGuard>
             } />
@@ -279,6 +285,9 @@ export function AppRouter(): React.JSX.Element {
           >
             <Route path="dashboard" element={<EmployerDashboardPage />} />
             <Route path="vacancies" element={<EmployerVacanciesPage />} />
+            <Route path="skills-catalog" element={
+              <RoleGuard allowedAuthorities={['placement.manage']}><EmployerSkillsCatalogPage /></RoleGuard>
+            } />
             <Route path="placements" element={<EmployerPlacementsPage />} />
             <Route path="verifications" element={<EmployerVerificationsPage />} />
             <Route index element={<Navigate to="dashboard" replace />} />
@@ -388,11 +397,7 @@ export function AppRouter(): React.JSX.Element {
             </RoleGuard>
           }>
             <Route index element={<ExecutiveMisPage />} />
-            <Route path="specialized" element={
-              <RoleGuard allowedPersonas={['SUPER_ADMIN', 'GOVERNMENT_ADMIN', 'ANALYST']}>
-                <SpecializedAnalyticsPage />
-              </RoleGuard>
-            } />
+            <Route path="specialized" element={<SpecializedAnalyticsPage />} />
           </Route>
           <Route
             path="/audit"

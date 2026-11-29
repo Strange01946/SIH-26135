@@ -3,7 +3,6 @@ package in.gov.sih.sih26135.service.impl;
 import in.gov.sih.sih26135.dto.registration.OnboardingApplicationResponse;
 import in.gov.sih.sih26135.dto.registration.ProvisionAssessorRequest;
 import in.gov.sih.sih26135.dto.registration.ProvisionGovernmentAdminRequest;
-import in.gov.sih.sih26135.dto.registration.ProvisionSuperAdminRequest;
 import in.gov.sih.sih26135.dto.response.UserResponse;
 import in.gov.sih.sih26135.entity.Employer;
 import in.gov.sih.sih26135.entity.OnboardingApplication;
@@ -30,6 +29,7 @@ import in.gov.sih.sih26135.repository.UserRoleRepository;
 import in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator;
 import in.gov.sih.sih26135.service.ActiveGeography;
 import in.gov.sih.sih26135.service.OnboardingAdminService;
+import in.gov.sih.sih26135.service.PrivilegedUserSlots;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
@@ -42,6 +42,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -50,20 +51,13 @@ public class OnboardingAdminServiceImpl implements OnboardingAdminService {
 
   private static final Logger log = LoggerFactory.getLogger(OnboardingAdminServiceImpl.class);
 
-  private static final Long ROLE_ID_SUPER_ADMIN = 1L;
   private static final Long ROLE_ID_TRAINING_PROVIDER = 5L;
   private static final Long ROLE_ID_EMPLOYER = 6L;
-  private static final Long ROLE_ID_ASSESSOR = 10L;
   private static final Long STATUS_ACTIVE_ID = 2L;
   private static final Long STATUS_DISABLED_ID = 4L;
 
-  private static final Set<String> ALLOWED_GOVERNMENT_ROLES = Set.of(
-      "government_admin",
-      "state_admin",
-      "government_officer",
-      "district_officer",
-      "analyst"
-  );
+  private static final Set<String> OFFICER_ROLES = Set.of("state_admin", "district_officer");
+  private static final Set<String> PROVISIONERS = Set.of("ROLE_super_admin", "ROLE_state_admin", "ROLE_district_officer");
 
   private final OnboardingApplicationRepository onboardingApplicationRepository;
   private final UserRepository userRepository;
@@ -294,113 +288,73 @@ public class OnboardingAdminServiceImpl implements OnboardingAdminService {
 
   @Override
   @Transactional
-  public UserResponse provisionAssessor(ProvisionAssessorRequest request, Long actorUserId) {
+  public UserResponse provisionAssessor(ProvisionAssessorRequest request) {
+    var actor = provisioner();
     if (request == null) {
       throw new BadRequestException("Provisioning request cannot be null");
     }
     ActiveGeography.validate(jdbcTemplate, request.getStateId(), request.getDistrictId());
 
-    String username = request.getUsername().trim();
-    String email = request.getEmail().trim().toLowerCase();
-
-    if (userRepository.existsByUsername(username)) {
-      throw new ConflictException("Username is already taken", "USERNAME_ALREADY_EXISTS");
-    }
-    if (userRepository.existsByEmail(email)) {
-      throw new ConflictException("Email is already registered", "EMAIL_ALREADY_EXISTS");
-    }
-
-    LocalDateTime now = LocalDateTime.now();
-
-    User user = new User();
-    user.setUsername(username);
-    user.setEmail(email);
-    user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-    user.setPasswordAlgo("argon2id");
-    user.setUserStatusId(STATUS_ACTIVE_ID);
-    user.setOrganizationId(request.getOrganizationId());
-    user.setStateId(request.getStateId());
-    user.setDistrictId(request.getDistrictId());
-    user.setFailedLoginCount(0);
-    user.setMustChangePassword(false);
-    user.setCreatedByUserId(actorUserId);
-    user.setCreatedAt(now);
-    user.setUpdatedAt(now);
-    User savedUser = userRepository.save(user);
-
-    // Assign Role 10 (assessor)
-    UserRole userRole = new UserRole(savedUser.getId(), ROLE_ID_ASSESSOR, actorUserId);
-    userRole.setAssignedAt(now);
-    userRoleRepository.save(userRole);
-
-    log.info("Assessor provisioned: username={}, userId={}, by={}", username, savedUser.getId(), actorUserId);
-    return userMapper.toResponse(savedUser, "ACTIVE");
+    return createPrivilegedUser("assessor", request.getUsername(), request.getEmail(), request.getPassword(),
+        request.getOrganizationId(), request.getStateId(), request.getDistrictId(), actor.user().getId());
   }
 
   @Override
-  @Transactional
-  public UserResponse provisionGovernmentAdmin(ProvisionGovernmentAdminRequest request, Long actorUserId) {
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public UserResponse provisionGovernmentAdmin(ProvisionGovernmentAdminRequest request) {
+    var actor = provisioner();
     if (request == null) {
       throw new BadRequestException("Provisioning request cannot be null");
     }
-    ActiveGeography.validate(jdbcTemplate, request.getStateId(), request.getDistrictId());
-
-    String username = request.getUsername().trim();
-    String email = request.getEmail().trim().toLowerCase();
-
-    if (userRepository.existsByUsername(username)) {
-      throw new ConflictException("Username is already taken", "USERNAME_ALREADY_EXISTS");
+    String roleCode = request.getRoleCode() != null ? request.getRoleCode().strip().toLowerCase(Locale.ROOT) : "";
+    if (!OFFICER_ROLES.contains(roleCode)) {
+      throw new BadRequestException("Choose State Admin or District Officer.", "INVALID_GOVERNMENT_ROLE");
     }
-    if (userRepository.existsByEmail(email)) {
-      throw new ConflictException("Email is already registered", "EMAIL_ALREADY_EXISTS");
+    if (!"ROLE_super_admin".equals(actor.role()) && (!"ROLE_state_admin".equals(actor.role())
+        || !"district_officer".equals(roleCode) || !actor.user().getStateId().equals(request.getStateId()))) {
+      throw new AccessDeniedException("State Admins may provision District Officers only in their own state.");
     }
-
-    String rawRoleCode = request.getRoleCode() != null ? request.getRoleCode().trim().toLowerCase() : "";
-    if (!ALLOWED_GOVERNMENT_ROLES.contains(rawRoleCode)) {
-      throw new BadRequestException("Role code must be one of: " + ALLOWED_GOVERNMENT_ROLES, "INVALID_GOVERNMENT_ROLE");
-    }
-    if ("state_admin".equals(rawRoleCode) && (request.getStateId() == null || request.getDistrictId() != null)) {
-      throw new BadRequestException("Assign a state or union territory to a State Administrator.", "STATE_SCOPE_REQUIRED");
-    }
-
-    Role targetRole = roleRepository.findByRoleCode(rawRoleCode)
-        .orElseThrow(() -> new BadRequestException("Invalid role code: " + rawRoleCode, "INVALID_ROLE"));
-
-    LocalDateTime now = LocalDateTime.now();
-
-    User user = new User();
-    user.setUsername(username);
-    user.setEmail(email);
-    user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-    user.setPasswordAlgo("argon2id");
-    user.setUserStatusId(STATUS_ACTIVE_ID);
-    user.setOrganizationId(request.getOrganizationId());
-    user.setStateId(request.getStateId());
-    user.setDistrictId(request.getDistrictId());
-    user.setFailedLoginCount(0);
-    user.setMustChangePassword(false);
-    user.setCreatedByUserId(actorUserId);
-    user.setCreatedAt(now);
-    user.setUpdatedAt(now);
-    User savedUser = userRepository.save(user);
-
-    UserRole userRole = new UserRole(savedUser.getId(), targetRole.getId(), actorUserId);
-    userRole.setAssignedAt(now);
-    userRoleRepository.save(userRole);
-
-    log.info("Government user provisioned: username={}, role={}, by={}", username, targetRole.getRoleCode(), actorUserId);
-    return userMapper.toResponse(savedUser, "ACTIVE");
+    PrivilegedUserSlots.requireVacancy(jdbcTemplate, roleCode, request.getStateId(), request.getDistrictId(), 0L);
+    return createPrivilegedUser(roleCode, request.getUsername(), request.getEmail(), request.getPassword(),
+        request.getOrganizationId(), request.getStateId(), request.getDistrictId(), actor.user().getId());
   }
 
   @Override
-  @Transactional
-  public UserResponse provisionSuperAdmin(ProvisionSuperAdminRequest request, Long actorUserId) {
-    if (request == null) {
-      throw new BadRequestException("Provisioning request cannot be null");
-    }
+  public List<UserResponse> getProvisionedAccounts() {
+    var actor = provisioner();
+    return userRepository.findByCreatedByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(actor.user().getId()).stream()
+        .map(user -> userMapper.toResponse(user, jdbcTemplate.queryForObject(
+            "SELECT status_code FROM ref_user_status WHERE user_status_id=?", String.class, user.getUserStatusId())))
+        .toList();
+  }
 
-    String username = request.getUsername().trim();
-    String email = request.getEmail().trim().toLowerCase();
+  private record Provisioner(User user, String role) {}
+
+  private Provisioner provisioner() {
+    var denied = new AccessDeniedException("You do not have authority to provision privileged accounts.");
+    var auth = SecurityContextHolder.getContext().getAuthentication();
+    if (auth == null || !auth.isAuthenticated()) throw denied;
+    var roles = auth.getAuthorities().stream().map(authority -> authority.getAuthority()).filter(PROVISIONERS::contains).toList();
+    var caller = securityScope.resolveAuthenticatedUser().orElseThrow(() -> denied);
+    if (roles.size() != 1 || caller.getDeletedAt() != null || !STATUS_ACTIVE_ID.equals(caller.getUserStatusId())
+        || caller.getTrainingProviderId() != null || caller.getEmployerId() != null || securityScope.isTraineeCaller()) {
+      throw denied;
+    }
+    boolean valid = switch (roles.get(0)) {
+      case "ROLE_super_admin" -> securityScope.isNationwideAdmin();
+      case "ROLE_state_admin" -> caller.getStateId() != null && caller.getDistrictId() == null;
+      case "ROLE_district_officer" -> caller.getStateId() != null && caller.getDistrictId() != null
+          && caller.getStateId().equals(securityScope.findDistrictStateId(caller.getDistrictId()));
+      default -> false;
+    };
+    if (!valid) throw denied;
+    return new Provisioner(caller, roles.get(0));
+  }
+
+  private UserResponse createPrivilegedUser(String roleCode, String usernameInput, String emailInput, String password,
+      Long organizationId, Long stateId, Long districtId, Long actorUserId) {
+    String username = usernameInput.strip();
+    String email = emailInput.strip().toLowerCase(Locale.ROOT);
 
     if (userRepository.existsByUsername(username)) {
       throw new ConflictException("Username is already taken", "USERNAME_ALREADY_EXISTS");
@@ -408,15 +362,20 @@ public class OnboardingAdminServiceImpl implements OnboardingAdminService {
     if (userRepository.existsByEmail(email)) {
       throw new ConflictException("Email is already registered", "EMAIL_ALREADY_EXISTS");
     }
+    Role role = roleRepository.findByRoleCode(roleCode)
+        .orElseThrow(() -> new BadRequestException("The requested role is unavailable.", "INVALID_ROLE"));
 
     LocalDateTime now = LocalDateTime.now();
 
     User user = new User();
     user.setUsername(username);
     user.setEmail(email);
-    user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+    user.setPasswordHash(passwordEncoder.encode(password));
     user.setPasswordAlgo("argon2id");
     user.setUserStatusId(STATUS_ACTIVE_ID);
+    user.setOrganizationId(organizationId);
+    user.setStateId(stateId);
+    user.setDistrictId(districtId);
     user.setFailedLoginCount(0);
     user.setMustChangePassword(false);
     user.setCreatedByUserId(actorUserId);
@@ -424,11 +383,11 @@ public class OnboardingAdminServiceImpl implements OnboardingAdminService {
     user.setUpdatedAt(now);
     User savedUser = userRepository.save(user);
 
-    UserRole userRole = new UserRole(savedUser.getId(), ROLE_ID_SUPER_ADMIN, actorUserId);
+    UserRole userRole = new UserRole(savedUser.getId(), role.getId(), actorUserId);
     userRole.setAssignedAt(now);
     userRoleRepository.save(userRole);
 
-    log.info("Super Admin provisioned: username={}, userId={}, by={}", username, savedUser.getId(), actorUserId);
+    log.info("Privileged account provisioned: userId={}, role={}, by={}", savedUser.getId(), roleCode, actorUserId);
     return userMapper.toResponse(savedUser, "ACTIVE");
   }
 

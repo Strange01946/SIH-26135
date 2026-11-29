@@ -202,51 +202,51 @@ class DataQualityGenericIssueSecurityApiTest {
     // 9960: Verified Nationwide Admin
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, created_at, updated_at) " +
-            "VALUES (9960, 'gdq_superadmin', 'gdq9960@test.gov.in', 'hash', 'argon2id', 1, NOW(), NOW())");
+            "VALUES (9960, 'gdq_superadmin', 'gdq9960@test.gov.in', 'hash', 'argon2id', 2, NOW(), NOW())");
     // 9961: State A User (State 9961)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, created_at, updated_at) " +
-            "VALUES (9961, 'gdq_state_a', 'gdq9961u@test.gov.in', 'hash', 'argon2id', 1, 9961, NOW(), NOW())");
+            "VALUES (9961, 'gdq_state_a', 'gdq9961u@test.gov.in', 'hash', 'argon2id', 2, 9961, NOW(), NOW())");
     // 9962: State B User (State 9962)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, created_at, updated_at) " +
-            "VALUES (9962, 'gdq_state_b', 'gdq9962u@test.gov.in', 'hash', 'argon2id', 1, 9962, NOW(), NOW())");
+            "VALUES (9962, 'gdq_state_b', 'gdq9962u@test.gov.in', 'hash', 'argon2id', 2, 9962, NOW(), NOW())");
     // 9963: Provider A User (Provider 9961)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, training_provider_id, created_at, updated_at) " +
-            "VALUES (9963, 'gdq_provider_a', 'gdq9963@test.gov.in', 'hash', 'argon2id', 1, 9961, NOW(), NOW())");
+            "VALUES (9963, 'gdq_provider_a', 'gdq9963@test.gov.in', 'hash', 'argon2id', 2, 9961, NOW(), NOW())");
     // 9964: Employer A User (Employer 9961)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, employer_id, created_at, updated_at) " +
-            "VALUES (9964, 'gdq_employer_a', 'gdq9964@test.gov.in', 'hash', 'argon2id', 1, 9961, NOW(), NOW())");
+            "VALUES (9964, 'gdq_employer_a', 'gdq9964@test.gov.in', 'hash', 'argon2id', 2, 9961, NOW(), NOW())");
     // 9965: Unscoped User (all null tenancy, holds system.manage & audit.read without admin role)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, created_at, updated_at) " +
-            "VALUES (9965, 'gdq_unscoped', 'gdq9965@test.gov.in', 'hash', 'argon2id', 1, NOW(), NOW())");
+            "VALUES (9965, 'gdq_unscoped', 'gdq9965@test.gov.in', 'hash', 'argon2id', 2, NOW(), NOW())");
     // 9966: Ambiguous User (state_id=9961 AND training_provider_id=9961)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, training_provider_id, created_at, updated_at) " +
-            "VALUES (9966, 'gdq_ambiguous_sp', 'gdq9966@test.gov.in', 'hash', 'argon2id', 1, 9961, 9961, NOW(), NOW())");
+            "VALUES (9966, 'gdq_ambiguous_sp', 'gdq9966@test.gov.in', 'hash', 'argon2id', 2, 9961, 9961, NOW(), NOW())");
     // 9967: Conflicting User (training_provider_id=9961 AND employer_id=9961)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, training_provider_id, employer_id, created_at, updated_at) " +
-            "VALUES (9967, 'gdq_conflict_pe', 'gdq9967@test.gov.in', 'hash', 'argon2id', 1, 9961, 9961, NOW(), NOW())");
+            "VALUES (9967, 'gdq_conflict_pe', 'gdq9967@test.gov.in', 'hash', 'argon2id', 2, 9961, 9961, NOW(), NOW())");
     // 9968: District A1 Officer (state_id=9961, district_id=9961) with system.manage
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, district_id, created_at, updated_at) " +
-            "VALUES (9968, 'gdq_district_a1', 'gdq9968@test.gov.in', 'hash', 'argon2id', 1, 9961, 9961, NOW(), NOW())");
+            "VALUES (9968, 'gdq_district_a1', 'gdq9968@test.gov.in', 'hash', 'argon2id', 2, 9961, 9961, NOW(), NOW())");
     // 9969: District A2 Officer (state_id=9961, district_id=9963) with system.manage (same state A, different district A2)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, district_id, created_at, updated_at) " +
-            "VALUES (9969, 'gdq_district_a2', 'gdq9969@test.gov.in', 'hash', 'argon2id', 1, 9961, 9963, NOW(), NOW())");
+            "VALUES (9969, 'gdq_district_a2', 'gdq9969@test.gov.in', 'hash', 'argon2id', 2, 9961, 9963, NOW(), NOW())");
     // 99601: State A1 User WITHOUT system.manage (analyst read-only role)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, district_id, created_at, updated_at) " +
-            "VALUES (99601, 'gdq_no_manage', 'gdq99601@test.gov.in', 'hash', 'argon2id', 1, 9961, 9961, NOW(), NOW())");
+            "VALUES (99601, 'gdq_no_manage', 'gdq99601@test.gov.in', 'hash', 'argon2id', 2, 9961, 9961, NOW(), NOW())");
     // 99602: District Officer missing district_id (state_id=9961, district_id=NULL)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, created_at, updated_at) " +
-            "VALUES (99602, 'gdq_dist_null', 'gdq99602@test.gov.in', 'hash', 'argon2id', 1, 9961, NOW(), NOW())");
+            "VALUES (99602, 'gdq_dist_null', 'gdq99602@test.gov.in', 'hash', 'argon2id', 2, 9961, NOW(), NOW())");
 
     // Provision RBAC test role (system.manage) & real DB role assignments
     jdbcTemplate.update(

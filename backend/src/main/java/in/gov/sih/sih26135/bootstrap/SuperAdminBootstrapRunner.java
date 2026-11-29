@@ -5,6 +5,7 @@ import in.gov.sih.sih26135.entity.UserRole;
 import in.gov.sih.sih26135.repository.RoleRepository;
 import in.gov.sih.sih26135.repository.UserRepository;
 import in.gov.sih.sih26135.repository.UserRoleRepository;
+import in.gov.sih.sih26135.service.PrivilegedUserSlots;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.slf4j.Logger;
@@ -15,6 +16,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -76,21 +78,23 @@ public class SuperAdminBootstrapRunner implements ApplicationRunner {
   }
 
   @Override
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   public void run(ApplicationArguments args) {
     if (!bootstrapEnabled) {
       log.info("Super admin bootstrap is disabled by configuration");
       return;
     }
+    roleRepository.findByIdForUpdate(SUPER_ADMIN_ROLE_ID)
+        .orElseThrow(() -> new IllegalStateException("The Super Admin role is missing from the database."));
 
-    // Find all non-deleted Super Admin user accounts
+    // Keep historical assignments visible to bootstrap so it cannot create a replacement silently.
     List<User> existingSuperAdminUsers = userRoleRepository.findByRoleId(SUPER_ADMIN_ROLE_ID).stream()
         .map(ur -> userRepository.findById(ur.getUserId()).orElse(null))
-        .filter(u -> u != null && u.getDeletedAt() == null)
+        .filter(u -> u != null)
         .toList();
 
     List<User> activeSuperAdmins = existingSuperAdminUsers.stream()
-        .filter(u -> STATUS_ACTIVE_ID.equals(u.getUserStatusId()))
+        .filter(u -> u.getDeletedAt() == null && STATUS_ACTIVE_ID.equals(u.getUserStatusId()))
         .toList();
 
     // Case 1: Active Super Admin(s) exist in the system
@@ -116,9 +120,11 @@ public class SuperAdminBootstrapRunner implements ApplicationRunner {
 
       // Check if bootstrap username belongs to an existing disabled Super Admin
       var targetOpt = userRepository.findByUsername(bootstrapUsername);
-      if (targetOpt.isPresent() && userRoleRepository.existsByUserIdAndRoleId(targetOpt.get().getId(), SUPER_ADMIN_ROLE_ID)) {
+      if (targetOpt.isPresent() && targetOpt.get().getDeletedAt() == null
+          && userRoleRepository.existsByUserIdAndRoleId(targetOpt.get().getId(), SUPER_ADMIN_ROLE_ID)) {
         User target = targetOpt.get();
         if (reactivateDisabled) {
+          if (hasOtherIncumbent(target)) return;
           target.setUserStatusId(STATUS_ACTIVE_ID);
           target.setPasswordHash(passwordEncoder.encode(bootstrapPassword));
           target.setPasswordAlgo("argon2id");
@@ -140,7 +146,7 @@ public class SuperAdminBootstrapRunner implements ApplicationRunner {
       return;
     }
 
-    // Case 3: No Super Admin account exists in the system (fresh installation or soft-deleted)
+    // Case 3: No Super Admin has been provisioned in this installation.
     log.info("No Super Admin found in system. Evaluating initial bootstrap provisioning...");
 
     var existingUserOpt = userRepository.findByUsername(bootstrapUsername);
@@ -203,6 +209,9 @@ public class SuperAdminBootstrapRunner implements ApplicationRunner {
         log.error("Password reset requested for '{}', but this account has been deleted. Skipping password reset.", bootstrapUsername);
         return;
       }
+      boolean reactivation = STATUS_LOCKED_ID.equals(user.getUserStatusId())
+          || (reactivateDisabled && (STATUS_DISABLED_ID.equals(user.getUserStatusId()) || STATUS_ARCHIVED_ID.equals(user.getUserStatusId())));
+      if (reactivation && hasOtherIncumbent(user)) return;
 
       user.setPasswordHash(passwordEncoder.encode(bootstrapPassword));
       user.setPasswordAlgo("argon2id");
@@ -230,5 +239,13 @@ public class SuperAdminBootstrapRunner implements ApplicationRunner {
     }, () -> {
       log.warn("Configured bootstrap user '{}' not found. Password reset skipped.", bootstrapUsername);
     });
+  }
+
+  private boolean hasOtherIncumbent(User user) {
+    boolean occupied = userRoleRepository.findByRoleId(SUPER_ADMIN_ROLE_ID).stream().map(UserRole::getUserId)
+        .filter(id -> !id.equals(user.getId())).map(userRepository::findById).flatMap(java.util.Optional::stream)
+        .anyMatch(other -> other.getDeletedAt() == null && PrivilegedUserSlots.holdsOffice(other.getUserStatusId()));
+    if (occupied) log.warn("Super Admin recovery would create another active account. Existing assignments require review.");
+    return occupied;
   }
 }

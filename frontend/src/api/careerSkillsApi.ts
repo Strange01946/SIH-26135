@@ -1,4 +1,4 @@
-import { apiClient, apiGet, apiPost, apiPut } from './client';
+import { apiClient, apiGet, apiPut } from './client';
 
 export type CareerOption = { id: number; name: string };
 export type CareerSkillsReference = { roles: CareerOption[]; skills: CareerOption[]; levels: CareerOption[] };
@@ -33,13 +33,5 @@ export const getAssessmentCareerSkills = (assessmentId: number, traineeId: numbe
   apiGet<CareerSkillsProfile>(assessmentProfile(assessmentId, traineeId), { signal });
 export const recordAssessmentSkill = (assessmentId: number, traineeId: number, data: { skillId: number; levelId: number }) =>
   apiPut<typeof data, CareerSkillsProfile>(assessmentProfile(assessmentId, traineeId), data);
-export const saveCareerRoleRequirement = async (roleId: number, data: { skillId: number; levelId: number }) => {
-  await apiClient.put(`${root}/roles/${roleId}/requirements`, data);
-};
 export const getProviderTrainingInterest = (batchId: number, signal?: AbortSignal) =>
   apiGet<{ interested: number }>(`${root}/provider/batches/${batchId}/interest`, { signal });
-export type CareerCatalogKind = 'CATEGORY' | 'SKILL' | 'ROLE';
-export const getCareerCatalogOptions = (signal?: AbortSignal) =>
-  apiGet<{ categories: CareerOption[]; sectors: CareerOption[] }>(`${root}/catalog`, { signal });
-export const createCareerCatalogEntry = (kind: CareerCatalogKind, data: { name: string; parentId?: number }) =>
-  apiPost<typeof data, CareerOption>(`${root}/catalog/${kind}`, data);

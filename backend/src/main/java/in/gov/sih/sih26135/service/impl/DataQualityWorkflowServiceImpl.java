@@ -491,7 +491,7 @@ public class DataQualityWorkflowServiceImpl implements DataQualityWorkflowServic
     User assignee = userRepository.findById(assignedUserId)
         .orElseThrow(() -> new ResourceNotFoundException("User", "assignedUserId"));
 
-    if (assignee.getDeletedAt() != null || (assignee.getUserStatusId() != null && assignee.getUserStatusId() != 1)) {
+    if (assignee.getDeletedAt() != null || DataQualityIssueScopeSupport.hasInactiveAccountStatus(assignee)) {
       throw new BadRequestException("Assignee user is deleted or inactive", "INVALID_ASSIGNEE");
     }
 

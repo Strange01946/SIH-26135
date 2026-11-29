@@ -13,5 +13,10 @@ public record CourseWageProgressionResponse(
     Long spellCount,
     BigDecimal avgFirstRecordedSalary,
     BigDecimal avgLatestRecordedSalary,
-    BigDecimal avgSalaryChangePct
+    BigDecimal avgSalaryChangePct,
+    Long pairedTraineeCount,
+    BigDecimal medianSalaryChangePct,
+    BigDecimal medianFirstRecordedSalary,
+    BigDecimal medianLatestRecordedSalary,
+    Long firstPaySampleCount
 ) {}

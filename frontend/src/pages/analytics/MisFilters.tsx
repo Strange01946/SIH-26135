@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { MisFilters, MisOptions } from '@/api/misApi';
 
 type LocationScope = Pick<MisFilters, 'stateId' | 'districtId'>;
@@ -22,9 +23,9 @@ export function loadFilters(params: URLSearchParams, options: MisOptions, scope?
   };
 }
 
-export function FilterStrip({ options, filters, setFilter, reset, scope }: {
+export function FilterStrip({ options, filters, setFilter, reset, scope, geographyOnly, children }: {
   options: MisOptions; filters: MisFilters; setFilter: (key: keyof MisFilters, value: string) => void; reset: () => void;
-  scope?: LocationScope;
+  scope?: LocationScope; geographyOnly?: boolean; children?: ReactNode;
 }) {
   const stateNames = new Map(options.states.map(({ id, name }) => [id, name]));
   const districtOptions = filters.stateId ? options.districts.filter(({ stateId }) => stateId === filters.stateId)
@@ -50,21 +51,22 @@ export function FilterStrip({ options, filters, setFilter, reset, scope }: {
             value && (key !== 'stateId' || !scope?.stateId) && (key !== 'districtId' || !scope?.districtId))}>Reset filters</button>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3 xl:grid-cols-7">
-        {select('fiscalYear', 'Financial year', 'All financial years', options.financialYears.map((year) => ({ id: year, name: year })))}
-        {select('schemeId', 'Scheme', 'All schemes', options.schemes)}
-        {select('sectorId', 'Sector', 'All sectors', options.sectors)}
+      <div className={`grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3 ${geographyOnly ? '' : 'xl:grid-cols-7'}`}>
+        {!geographyOnly && select('fiscalYear', 'Financial year', 'All financial years', options.financialYears.map((year) => ({ id: year, name: year })))}
+        {!geographyOnly && select('schemeId', 'Scheme', 'All schemes', options.schemes)}
+        {!geographyOnly && select('sectorId', 'Sector', 'All sectors', options.sectors)}
         {select('stateId', 'State', 'All states', options.states)}
         {select('districtId', 'District', 'All districts', districtOptions)}
-        {select('gender', 'Gender', 'All recorded genders', options.genders.map((gender) => ({ id: gender.code, name: gender.name })))}
-        <div className="min-w-0">
+        {!geographyOnly && select('gender', 'Gender', 'All recorded genders', options.genders.map((gender) => ({ id: gender.code, name: gender.name })))}
+        {!geographyOnly && <div className="min-w-0">
           <label className="form-label" htmlFor="mis-filter-social-category">Social category</label>
           <select id="mis-filter-social-category" className="form-input disabled:bg-slate-100 disabled:text-slate-600" aria-describedby="mis-social-category" disabled>
             <option>Unavailable</option>
           </select>
-        </div>
+        </div>}
+        {children}
       </div>
-      <p id="mis-social-category" className="text-xs text-slate-600">Social category is unavailable because the current backend does not record it.</p>
+      {!geographyOnly && <p id="mis-social-category" className="text-xs text-slate-600">Social category is unavailable because the current backend does not record it.</p>}
     </section>
   );
 }

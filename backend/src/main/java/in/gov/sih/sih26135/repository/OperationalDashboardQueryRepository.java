@@ -2,11 +2,14 @@ package in.gov.sih.sih26135.repository;
 
 import in.gov.sih.sih26135.dto.response.OperationalDataQualityScorecardResponse.DomainCleanlinessMetric;
 import in.gov.sih.sih26135.dto.response.OperationalDataQualityScorecardResponse.FailingRuleMetric;
+import in.gov.sih.sih26135.dto.response.OperationsMisReport.IncidentDay;
 import in.gov.sih.sih26135.util.OperationalMetricsMath;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -78,6 +81,14 @@ public class OperationalDashboardQueryRepository {
   ) {}
 
   private static final int TOP_FAILING_RULES_LIMIT = 10;
+  private static final String EMPLOYMENT_LOCATION_JOINS =
+      " LEFT JOIN trainees er_tr ON er.trainee_id=er_tr.trainee_id AND er_tr.deleted_at IS NULL " +
+          "LEFT JOIN districts er_d ON er.work_district_id=er_d.district_id ";
+  private static final String EMPLOYMENT_STATE = "COALESCE(er.work_state_id, er_d.state_id, er_tr.state_id)";
+  private static final String EMPLOYMENT_DISTRICT = """
+      COALESCE(er.work_district_id, CASE WHEN er.work_state_id IS NULL OR er.work_state_id=er_tr.state_id
+        THEN er_tr.district_id END)
+      """;
 
   private static final String DQ_ISSUE_TENANT_JOINS =
       " LEFT JOIN trainees t ON UPPER(dqi.entity_type) = 'TRAINEE' AND dqi.entity_id = t.trainee_id AND t.deleted_at IS NULL " +
@@ -87,6 +98,7 @@ public class OperationalDashboardQueryRepository {
           "LEFT JOIN training_centers ar_tc ON ar_tb.center_id = ar_tc.center_id AND ar_tc.deleted_at IS NULL " +
           "LEFT JOIN placement_records pr ON UPPER(dqi.entity_type) IN ('PLACEMENTRECORD', 'PLACEMENT_RECORD') AND dqi.entity_id = pr.placement_id AND pr.deleted_at IS NULL " +
           "LEFT JOIN employment_records er ON UPPER(dqi.entity_type) IN ('EMPLOYMENTRECORD', 'EMPLOYMENT_RECORD') AND dqi.entity_id = er.employment_id AND er.deleted_at IS NULL " +
+          EMPLOYMENT_LOCATION_JOINS +
           "LEFT JOIN training_enrollments er_te ON er.enrollment_id = er_te.enrollment_id AND er_te.deleted_at IS NULL " +
           "LEFT JOIN training_enrollments be_te ON UPPER(dqi.entity_type) IN ('BATCHENROLLMENT', 'BATCH_ENROLLMENT', 'TRAININGENROLLMENT', 'TRAINING_ENROLLMENT') AND dqi.entity_id = be_te.enrollment_id AND be_te.deleted_at IS NULL " +
           "LEFT JOIN training_batches be_tb ON be_te.batch_id = be_tb.batch_id AND be_tb.deleted_at IS NULL " +
@@ -100,6 +112,8 @@ public class OperationalDashboardQueryRepository {
   private static final String SYSTEM_EVENT_TENANT_JOINS =
       " LEFT JOIN users au ON sel.actor_user_id = au.user_id " +
           "LEFT JOIN users eu ON UPPER(sel.entity_type) = 'USER' AND sel.entity_id = eu.user_id " +
+          "LEFT JOIN districts sd ON UPPER(sel.entity_type) = 'DISTRICT' AND sel.entity_id = sd.district_id " +
+          "LEFT JOIN trainees str ON UPPER(sel.entity_type) = 'TRAINEE' AND sel.entity_id = str.trainee_id " +
           "LEFT JOIN import_batches ib ON UPPER(sel.entity_type) IN ('IMPORTBATCH', 'IMPORT_BATCH') AND sel.entity_id = ib.import_batch_id " +
           "LEFT JOIN users ibu ON ib.initiated_by_user_id = ibu.user_id " +
           "LEFT JOIN training_providers tp ON UPPER(sel.entity_type) IN ('TRAININGPROVIDER', 'TRAINING_PROVIDER') AND sel.entity_id = tp.provider_id " +
@@ -110,6 +124,13 @@ public class OperationalDashboardQueryRepository {
           "LEFT JOIN employers euemp ON eu.employer_id = euemp.employer_id " +
           "LEFT JOIN training_providers ibutp ON ibu.training_provider_id = ibutp.provider_id " +
           "LEFT JOIN employers ibuemp ON ibu.employer_id = ibuemp.employer_id ";
+
+  private static final String SYSTEM_EVENT_PERIOD =
+      " FROM system_event_logs sel " +
+          "JOIN ref_system_event_category c ON sel.system_event_category_id = c.system_event_category_id " +
+          "JOIN ref_system_event_severity s ON sel.system_event_severity_id = s.system_event_severity_id " +
+          SYSTEM_EVENT_TENANT_JOINS +
+          " WHERE sel.occurred_at >= :winStart AND sel.occurred_at < :winEnd ";
 
   private static final String AUDIT_LOG_TENANT_JOINS =
       " LEFT JOIN users au ON a.actor_user_id = au.user_id " +
@@ -183,18 +204,21 @@ public class OperationalDashboardQueryRepository {
     branches.add(
         "SELECT 'EmploymentRecord' AS entity_type, " +
             "(SELECT COUNT(DISTINCT er.employment_id) FROM employment_records er " +
+            EMPLOYMENT_LOCATION_JOINS +
             " LEFT JOIN training_enrollments er_te ON er.enrollment_id = er_te.enrollment_id AND er_te.deleted_at IS NULL " +
-            " WHERE er.deleted_at IS NULL " + employmentFilterSql(scope, "er", "er_te") + ") AS eligible_count, " +
+            " WHERE er.deleted_at IS NULL " + employmentFilterSql(scope) + ") AS eligible_count, " +
             "(SELECT COUNT(DISTINCT er.employment_id) FROM data_quality_issues dqi " +
             " JOIN ref_data_quality_issue_status st ON dqi.data_quality_issue_status_id = st.data_quality_issue_status_id " +
             " JOIN employment_records er ON UPPER(dqi.entity_type) IN ('EMPLOYMENTRECORD', 'EMPLOYMENT_RECORD') AND dqi.entity_id = er.employment_id AND er.deleted_at IS NULL " +
+            EMPLOYMENT_LOCATION_JOINS +
             " LEFT JOIN training_enrollments er_te ON er.enrollment_id = er_te.enrollment_id AND er_te.deleted_at IS NULL " +
-            " WHERE st.is_open_flag = 1 " + employmentFilterSql(scope, "er", "er_te") + ") AS affected_count, " +
+            " WHERE st.is_open_flag = 1 " + employmentFilterSql(scope) + ") AS affected_count, " +
             "(SELECT COUNT(dqi.data_quality_issue_id) FROM data_quality_issues dqi " +
             " JOIN ref_data_quality_issue_status st ON dqi.data_quality_issue_status_id = st.data_quality_issue_status_id " +
             " JOIN employment_records er ON UPPER(dqi.entity_type) IN ('EMPLOYMENTRECORD', 'EMPLOYMENT_RECORD') AND dqi.entity_id = er.employment_id AND er.deleted_at IS NULL " +
+            EMPLOYMENT_LOCATION_JOINS +
             " LEFT JOIN training_enrollments er_te ON er.enrollment_id = er_te.enrollment_id AND er_te.deleted_at IS NULL " +
-            " WHERE st.is_open_flag = 1 " + employmentFilterSql(scope, "er", "er_te") + ") AS active_issue_count");
+            " WHERE st.is_open_flag = 1 " + employmentFilterSql(scope) + ") AS active_issue_count");
 
     if (!scope.isEmployerScoped()) {
       branches.add(
@@ -549,11 +573,7 @@ public class OperationalDashboardQueryRepository {
     String sql =
         "SELECT c.category_code, s.severity_code, COUNT(sel.system_event_log_id) AS cnt, " +
             "SUM(CASE WHEN sel.event_summary LIKE '[cid=%' THEN 1 ELSE 0 END) AS correlated_cnt " +
-            "FROM system_event_logs sel " +
-            "JOIN ref_system_event_category c ON sel.system_event_category_id = c.system_event_category_id " +
-            "JOIN ref_system_event_severity s ON sel.system_event_severity_id = s.system_event_severity_id " +
-            SYSTEM_EVENT_TENANT_JOINS +
-            " WHERE sel.occurred_at >= :winStart AND sel.occurred_at < :winEnd " +
+            SYSTEM_EVENT_PERIOD +
             tenantClause +
             " GROUP BY c.category_code, s.severity_code";
 
@@ -573,6 +593,24 @@ public class OperationalDashboardQueryRepository {
     });
 
     return new IncidentAggregateResult(totals[0], bySeverity, byCategory, totals[1]);
+  }
+
+  public List<IncidentDay> incidentTrend(EffectiveDashboardScope scope, LocalDateTime start, LocalDateTime end) {
+    var params = new MapSqlParameterSource("winStart", Timestamp.valueOf(start))
+        .addValue("winEnd", Timestamp.valueOf(end));
+    bindScopeParams(params, scope);
+    var days = new HashMap<LocalDate, IncidentDay>();
+    jdbcTemplate.query("""
+        SELECT DATE(sel.occurred_at) AS day, SUM(s.severity_code='ERROR'), SUM(s.severity_code='CRITICAL')
+        """ + SYSTEM_EVENT_PERIOD + systemEventScopePredicate(scope) + """
+          AND s.severity_code IN ('ERROR','CRITICAL')
+        GROUP BY DATE(sel.occurred_at)
+        """, params, rs -> {
+      var day = rs.getObject(1, LocalDate.class);
+      days.put(day, new IncidentDay(day, rs.getLong(2), rs.getLong(3)));
+    });
+    return start.toLocalDate().datesUntil(end.toLocalDate())
+        .map(day -> days.getOrDefault(day, new IncidentDay(day, 0, 0))).toList();
   }
 
   public AuditMutationAggregateResult aggregateAuditMutations(
@@ -683,19 +721,19 @@ public class OperationalDashboardQueryRepository {
     return sb.toString();
   }
 
-  private static String employmentFilterSql(EffectiveDashboardScope scope, String erAlias, String teAlias) {
+  private static String employmentFilterSql(EffectiveDashboardScope scope) {
     StringBuilder sb = new StringBuilder();
     if (scope.employerId() != null) {
-      sb.append(" AND ").append(erAlias).append(".employer_id = :employerId ");
+      sb.append(" AND er.employer_id = :employerId ");
     }
     if (scope.trainingProviderId() != null) {
-      sb.append(" AND ").append(teAlias).append(".provider_id = :providerId ");
+      sb.append(" AND er_te.provider_id = :providerId ");
     }
     if (scope.stateId() != null) {
-      sb.append(" AND ").append(erAlias).append(".work_state_id = :stateId ");
+      sb.append(" AND ").append(EMPLOYMENT_STATE).append(" = :stateId ");
     }
     if (scope.districtId() != null) {
-      sb.append(" AND ").append(erAlias).append(".work_district_id = :districtId ");
+      sb.append(" AND ").append(EMPLOYMENT_DISTRICT).append(" = :districtId ");
     }
     return sb.toString();
   }
@@ -750,7 +788,7 @@ public class OperationalDashboardQueryRepository {
               "t.state_id, " +
               "ar_tc.state_id, " +
               "pr.work_state_id, " +
-              "er.work_state_id, " +
+              EMPLOYMENT_STATE + ", " +
               "be_tc.state_id" +
               ") = :stateId ");
     }
@@ -760,7 +798,7 @@ public class OperationalDashboardQueryRepository {
               "t.district_id, " +
               "ar_tc.district_id, " +
               "pr.work_district_id, " +
-              "er.work_district_id, " +
+              EMPLOYMENT_DISTRICT + ", " +
               "be_tc.district_id" +
               ") = :districtId ");
     }
@@ -809,6 +847,7 @@ public class OperationalDashboardQueryRepository {
           " AND COALESCE(" +
               "ibu.state_id, ibutp.state_id, ibuemp.state_id, " +
               "CASE WHEN UPPER(sel.entity_type) = 'STATE' THEN sel.entity_id ELSE NULL END, " +
+              "sd.state_id, str.state_id, " +
               "tp.state_id, emp.state_id, " +
               "eu.state_id, eutp.state_id, euemp.state_id, " +
               "au.state_id, autp.state_id, auemp.state_id" +
@@ -818,6 +857,7 @@ public class OperationalDashboardQueryRepository {
       sb.append(
           " AND COALESCE(" +
               "ibu.district_id, ibutp.district_id, ibuemp.district_id, " +
+              "sd.district_id, str.district_id, " +
               "tp.district_id, emp.district_id, " +
               "eu.district_id, eutp.district_id, euemp.district_id, " +
               "au.district_id, autp.district_id, auemp.district_id" +

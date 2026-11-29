@@ -56,6 +56,12 @@ public class AnalyticsCacheEvictionService {
     ));
   }
 
+  public void evictOnWageObservation(Object source) {
+    eventPublisher.publishEvent(new AnalyticsWorkflowInvalidationEvent(source, "WAGE_HISTORY_CHANGED",
+        Set.of(AnalyticsCacheConfig.CACHE_ECONOMIC, AnalyticsCacheConfig.CACHE_INSTITUTIONAL,
+            AnalyticsCacheConfig.CACHE_SUMMARIES)));
+  }
+
   /**
    * Evicts caches affected by formal verification verdicts.
    */

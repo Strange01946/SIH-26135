@@ -1,6 +1,9 @@
 package in.gov.sih.sih26135.service.impl;
 
+import in.gov.sih.sih26135.dto.request.AnalyticsFilterCriteria;
 import in.gov.sih.sih26135.dto.request.OperationalDashboardFilter;
+import in.gov.sih.sih26135.dto.response.OperationsMisReport;
+import in.gov.sih.sih26135.dto.response.OperationsMisReport.IncidentDay;
 import in.gov.sih.sih26135.dto.response.OperationalDataQualityScorecardResponse;
 import in.gov.sih.sih26135.dto.response.OperationalDataQualityScorecardResponse.DomainCleanlinessMetric;
 import in.gov.sih.sih26135.dto.response.OperationalDataQualityScorecardResponse.FailingRuleMetric;
@@ -70,8 +73,11 @@ public class OperationalDashboardServiceImpl implements OperationalDashboardServ
         ? filter
         : OperationalDashboardFilter.parseAndValidate(null, null, null, null, null, evaluatedAt);
 
-    EffectiveDashboardScope scope = resolveAndValidateScope(effectiveFilter);
+    return dataQuality(effectiveFilter, resolveAndValidateScope(effectiveFilter), evaluatedAt);
+  }
 
+  private OperationalDataQualityScorecardResponse dataQuality(OperationalDashboardFilter effectiveFilter,
+      EffectiveDashboardScope scope, LocalDateTime evaluatedAt) {
     List<DomainCleanlinessMetric> domainBreakdown = queryRepository.aggregateDomainCleanliness(scope);
 
     long eligiblePopulation = 0L;
@@ -81,7 +87,7 @@ public class OperationalDashboardServiceImpl implements OperationalDashboardServ
       distinctAffectedEntities = OperationalMetricsMath.safeAdd(distinctAffectedEntities, domain.distinctAffectedCount());
     }
     BigDecimal dqiPct = OperationalMetricsMath.dataCleanlinessIndex(eligiblePopulation, distinctAffectedEntities);
-    if (dataQualityMetricsHolder != null && dqiPct != null) {
+    if (scope.nationwideUnrestricted() && dataQualityMetricsHolder != null && dqiPct != null) {
       dataQualityMetricsHolder.updateCleanlinessIndex(dqiPct.doubleValue());
     }
     long cleanEntitiesEstimate = eligiblePopulation > 0L
@@ -224,8 +230,11 @@ public class OperationalDashboardServiceImpl implements OperationalDashboardServ
         ? filter
         : OperationalDashboardFilter.parseAndValidate(null, null, null, null, null, evaluatedAt);
 
-    EffectiveDashboardScope scope = resolveAndValidateScope(effectiveFilter);
+    return systemHealth(effectiveFilter, resolveAndValidateScope(effectiveFilter), evaluatedAt);
+  }
 
+  private OperationalSystemHealthResponse systemHealth(OperationalDashboardFilter effectiveFilter,
+      EffectiveDashboardScope scope, LocalDateTime evaluatedAt) {
     IncidentAggregateResult incidentAgg = queryRepository.aggregateSystemIncidents(
         scope, effectiveFilter.windowStart(), effectiveFilter.windowEndExclusive());
 
@@ -262,6 +271,41 @@ public class OperationalDashboardServiceImpl implements OperationalDashboardServ
         windowHours,
         evaluatedAt
     );
+  }
+
+  @Override
+  public OperationsMisReport getMisOperations(Long stateId, Long districtId, int days) {
+    var scope = resolveMisScope(stateId, districtId);
+    var now = LocalDateTime.now();
+    var period = misPeriod(days, now);
+    return new OperationsMisReport(dataQuality(period, scope, now), systemHealth(period, scope, now),
+        queryRepository.incidentTrend(scope, period.windowStart(), period.windowEndExclusive()));
+  }
+
+  @Override
+  public List<IncidentDay> getMisIncidentTrend(int days) {
+    var scope = resolveMisScope(null, null);
+    var period = misPeriod(days, LocalDateTime.now());
+    return queryRepository.incidentTrend(scope, period.windowStart(), period.windowEndExclusive());
+  }
+
+  private EffectiveDashboardScope resolveMisScope(Long stateId, Long districtId) {
+    var criteria = new AnalyticsFilterCriteria();
+    criteria.setStateId(stateId);
+    criteria.setDistrictId(districtId);
+    scopeValidator.applyGovernmentMisScope(criteria);
+    var state = criteria.getStateId();
+    var district = criteria.getDistrictId();
+    return new EffectiveDashboardScope(state == null && district == null, state, district, null, null);
+  }
+
+  private static OperationalDashboardFilter misPeriod(int days, LocalDateTime now) {
+    if (days < 7 || days > 90) {
+      throw new BadRequestException("Choose an operations period of 7 to 90 days.", "INVALID_DATE_RANGE");
+    }
+    var today = now.toLocalDate();
+    return OperationalDashboardFilter.parseAndValidate(today.minusDays(days - 1L).toString(), today.toString(),
+        null, null, null, now);
   }
 
   // =========================================================================

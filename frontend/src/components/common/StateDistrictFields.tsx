@@ -8,12 +8,14 @@ interface Props {
   onChange: (stateId: number, districtId: number) => void;
   required?: boolean;
   disabled?: boolean;
+  stateLocked?: boolean;
   showDistrict?: boolean;
   statePlaceholder?: string;
   districtPlaceholder?: string;
 }
 
-export function StateDistrictFields({ prefix, reference, stateId, districtId, onChange, required = false, disabled, showDistrict = true,
+export function StateDistrictFields({ prefix, reference, stateId, districtId, onChange, required = false, disabled,
+  stateLocked = false, showDistrict = true,
   statePlaceholder = required ? 'Select a state or union territory' : 'No state or territory assigned',
   districtPlaceholder = required ? 'Select a district' : 'No district assigned' }: Props) {
   const state = `${prefix}-state`;
@@ -23,7 +25,7 @@ export function StateDistrictFields({ prefix, reference, stateId, districtId, on
     <>
       <div className="min-w-0">
         <label htmlFor={state} className="form-label">State or union territory{required && ' *'}</label>
-        <select id={state} className="form-input" value={stateId || ''} disabled={disabled} required={required}
+        <select id={state} className="form-input" value={stateId || ''} disabled={disabled || stateLocked} required={required}
           onChange={(event) => onChange(Number(event.target.value), 0)}>
           <option value="">{statePlaceholder}</option>
           {reference?.states.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}

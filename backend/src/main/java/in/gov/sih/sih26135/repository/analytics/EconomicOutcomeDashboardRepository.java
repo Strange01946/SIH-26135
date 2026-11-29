@@ -249,19 +249,84 @@ public class EconomicOutcomeDashboardRepository {
   }
 
   public List<CourseWageProgressionProjection> getFormalQ11CourseWageProgression(AnalyticsFilterCriteria criteria) {
-    var filter = cohort(criteria, "sp");
+    var filter = cohort(criteria, "e");
     String sql = """
-        SELECT
-          sp.course_id, c.course_code, c.course_name,
-          COUNT(*) AS spell_count,
-          AVG(IF(%1$s, sp.first_recorded_salary, NULL)) AS avg_first_recorded_salary,
-          AVG(IF(%2$s, sp.latest_recorded_salary, NULL)) AS avg_latest_recorded_salary,
-          AVG(IF(%1$s AND %2$s, sp.salary_change_pct, NULL)) AS avg_salary_change_pct
-        """.formatted(FIRST_MONTHLY, LATEST_MONTHLY)
-        + SALARY_SOURCE.replace("WHERE tr.deleted_at IS NULL", "JOIN courses c ON c.course_id = sp.course_id WHERE tr.deleted_at IS NULL AND c.deleted_at IS NULL")
-        + filter.getSqlFragment() + """
-        GROUP BY sp.course_id, c.course_code, c.course_name
-        ORDER BY avg_salary_change_pct IS NULL, avg_salary_change_pct DESC, c.course_code ASC, sp.course_id ASC
+        WITH jobs AS (
+          SELECT e.employment_id,e.trainee_id,e.start_date,e.end_date,e.starting_salary,e.salary_frequency_id,
+            e.currency_code,en.course_id
+          FROM employment_records e JOIN trainees t USING(trainee_id)
+          JOIN training_enrollments en ON en.enrollment_id=e.enrollment_id AND en.trainee_id=e.trainee_id
+          JOIN courses c ON c.course_id=en.course_id
+          JOIN ref_record_verification_status vs ON vs.record_verification_status_id=e.record_verification_status_id
+          WHERE e.deleted_at IS NULL AND t.deleted_at IS NULL AND en.deleted_at IS NULL AND c.deleted_at IS NULL
+            AND e.start_date<=CURRENT_DATE AND vs.status_code<>'REJECTED'
+        """ + filter.getSqlFragment() + """
+        ), salary_entries AS (
+          SELECT j.employment_id,sh.effective_from,sh.salary_amount,sh.currency_code,sf.frequency_code
+          FROM jobs j JOIN salary_history sh USING(employment_id)
+          JOIN ref_salary_frequency sf ON sf.salary_frequency_id=sh.salary_frequency_id
+          JOIN ref_record_verification_status vs ON vs.record_verification_status_id=sh.record_verification_status_id
+          WHERE sh.effective_from BETWEEN j.start_date AND LEAST(COALESCE(j.end_date,CURRENT_DATE),CURRENT_DATE)
+            AND vs.status_code<>'REJECTED'
+          UNION ALL
+          SELECT j.employment_id,j.start_date,j.starting_salary,j.currency_code,sf.frequency_code
+          FROM jobs j JOIN ref_salary_frequency sf USING(salary_frequency_id)
+          WHERE j.starting_salary IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM salary_history sh WHERE sh.employment_id=j.employment_id AND sh.effective_from=j.start_date
+          )
+        ), dated_pay AS (
+          SELECT employment_id,effective_from,
+            CASE WHEN currency_code='INR' AND frequency_code='MONTHLY' THEN salary_amount
+                 WHEN currency_code='INR' AND frequency_code='ANNUAL' THEN salary_amount/12 END AS monthly_pay,
+            ROW_NUMBER() OVER(PARTITION BY employment_id ORDER BY effective_from) AS first_record,
+            ROW_NUMBER() OVER(PARTITION BY employment_id ORDER BY effective_from DESC) AS latest_record
+          FROM salary_entries
+        ), pay_by_job AS (
+          SELECT employment_id,MIN(effective_from) first_date,MAX(effective_from) latest_date,
+            MAX(IF(first_record=1,monthly_pay,NULL)) first_pay,MAX(IF(latest_record=1,monthly_pay,NULL)) latest_pay
+          FROM dated_pay GROUP BY employment_id
+        ), job_growth AS (
+          SELECT j.course_id,j.trainee_id,j.employment_id,j.start_date,p.first_pay,p.latest_pay,
+            CASE WHEN p.latest_date>p.first_date AND p.first_pay>0 AND p.latest_pay IS NOT NULL
+              THEN (p.latest_pay-p.first_pay)*100/p.first_pay END AS growth_pct
+          FROM jobs j LEFT JOIN pay_by_job p USING(employment_id)
+        ), ranked_jobs AS (
+          SELECT *,COUNT(*) OVER(PARTITION BY course_id,trainee_id) AS trainee_job_count,
+            ROW_NUMBER() OVER(PARTITION BY course_id,trainee_id
+              ORDER BY (growth_pct IS NOT NULL) DESC,(first_pay IS NOT NULL) DESC,start_date DESC,employment_id DESC) AS chosen
+          FROM job_growth
+        ), selected_jobs AS (
+          SELECT *,COUNT(growth_pct) OVER(PARTITION BY course_id) AS pair_count
+          FROM ranked_jobs WHERE chosen=1
+        ), pay_distribution AS (
+          SELECT course_id,first_pay,latest_pay,growth_pct,COUNT(*) OVER(course_window) AS sample_count,
+            ROW_NUMBER() OVER(course_window ORDER BY first_pay,trainee_id) AS first_position,
+            ROW_NUMBER() OVER(course_window ORDER BY latest_pay,trainee_id) AS latest_position,
+            ROW_NUMBER() OVER(course_window ORDER BY growth_pct,trainee_id) AS growth_position
+          FROM selected_jobs
+          WHERE growth_pct IS NOT NULL OR (pair_count=0 AND first_pay IS NOT NULL)
+          WINDOW course_window AS (PARTITION BY course_id)
+        ), median_positions AS (
+          SELECT *,(sample_count+1) DIV 2 AS lower_middle,(sample_count+2) DIV 2 AS upper_middle
+          FROM pay_distribution
+        ), course_medians AS (
+          SELECT course_id,MAX(sample_count) AS first_pay_sample_count,
+            AVG(IF(first_position IN (lower_middle,upper_middle),first_pay,NULL)) AS median_first_recorded_salary,
+            AVG(IF(latest_position IN (lower_middle,upper_middle) AND growth_pct IS NOT NULL,latest_pay,NULL)) AS median_latest_recorded_salary,
+            AVG(IF(growth_position IN (lower_middle,upper_middle),growth_pct,NULL)) AS median_salary_change_pct
+          FROM median_positions GROUP BY course_id
+        )
+        SELECT r.course_id,c.course_code,c.course_name,SUM(r.trainee_job_count) AS spell_count,
+          AVG(r.first_pay) AS avg_first_recorded_salary,
+          AVG(IF(r.growth_pct IS NOT NULL,r.latest_pay,NULL)) AS avg_latest_recorded_salary,
+          AVG(r.growth_pct) AS avg_salary_change_pct,
+          MAX(r.pair_count) AS paired_trainee_count,
+          m.median_salary_change_pct,m.median_first_recorded_salary,m.median_latest_recorded_salary,
+          COALESCE(m.first_pay_sample_count,0) AS first_pay_sample_count
+        FROM selected_jobs r JOIN courses c USING(course_id) LEFT JOIN course_medians m USING(course_id)
+        GROUP BY r.course_id,c.course_code,c.course_name,m.median_salary_change_pct,
+          m.median_first_recorded_salary,m.median_latest_recorded_salary,m.first_pay_sample_count
+        ORDER BY m.median_salary_change_pct IS NULL,m.median_salary_change_pct DESC,c.course_code,r.course_id
         """;
 
     return jdbcTemplate.query(sql, (rs, rowNum) -> new CourseWageProgressionProjection(
@@ -271,7 +336,12 @@ public class EconomicOutcomeDashboardRepository {
         getNullableLong(rs, "spell_count"),
         getScaledBigDecimal(rs, "avg_first_recorded_salary"),
         getScaledBigDecimal(rs, "avg_latest_recorded_salary"),
-        getScaledBigDecimal(rs, "avg_salary_change_pct")
+        getScaledBigDecimal(rs, "avg_salary_change_pct"),
+        getNullableLong(rs, "paired_trainee_count"),
+        getScaledBigDecimal(rs, "median_salary_change_pct"),
+        getScaledBigDecimal(rs, "median_first_recorded_salary"),
+        getScaledBigDecimal(rs, "median_latest_recorded_salary"),
+        getNullableLong(rs, "first_pay_sample_count")
     ), filter.getParameters().toArray());
   }
 

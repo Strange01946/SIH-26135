@@ -272,6 +272,10 @@ public class EmploymentVerificationServiceImpl implements EmploymentVerification
         cv.setIsCurrent(false);
         employmentVerificationRepository.save(cv);
       }
+      if (!currentVerifications.isEmpty()) {
+        // Retire the prior row before the new identity insert claims the unique current verification key.
+        employmentVerificationRepository.flush();
+      }
 
       employment.setRecordVerificationStatus(recordStatus);
       if ("VERIFIED".equalsIgnoreCase(recordStatus.getStatusCode())) {

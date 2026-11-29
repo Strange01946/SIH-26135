@@ -104,7 +104,7 @@ test('nationwide directory populates registration and persists the selected unio
 test('nationwide directory filters administrator provisioning and rejects a forged jurisdiction pair', async ({ page, request, smoke }) => {
   const pune = locationIds('MH', 'Pune');
   const karaikal = locationIds('PY', 'Karaikal');
-  const user = await smoke.signIn('admin', '/admin/users');
+  const user = await smoke.signIn('district', '/admin/users');
   await page.getByRole('button', { name: /provision.*(?:account|user)/i }).click();
   const state = page.locator('#assessor-state');
   const district = page.locator('#assessor-district');

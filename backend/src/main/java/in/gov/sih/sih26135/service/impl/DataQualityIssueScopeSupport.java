@@ -94,7 +94,7 @@ final class DataQualityIssueScopeSupport {
     User caller = scopeValidator.resolveAuthenticatedUser()
         .orElseThrow(() -> new AccessDeniedException("Authoritative user record not found"));
 
-    if (caller.getDeletedAt() != null || (caller.getUserStatusId() != null && caller.getUserStatusId() != 1)) {
+    if (caller.getDeletedAt() != null || hasInactiveAccountStatus(caller)) {
       throw new AccessDeniedException("Caller user account is deleted or inactive");
     }
 
@@ -103,6 +103,11 @@ final class DataQualityIssueScopeSupport {
     }
 
     return resolveNonNationwideCallerScope(caller, authorities);
+  }
+
+  static boolean hasInactiveAccountStatus(User user) {
+    // ref_user_status uses 1 for PENDING and 2 for ACTIVE.
+    return user.getUserStatusId() != null && user.getUserStatusId() != 2L;
   }
 
   private static CallerScope resolveNonNationwideCallerScope(User caller, Set<String> authorities) {

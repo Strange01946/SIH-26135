@@ -285,7 +285,8 @@ class EconomicOutcomeDashboardServiceTest {
     List<CourseWageProgressionProjection> courses = List.of(
         new CourseWageProgressionProjection(
             101L, "CRS-JAVA", "Full Stack Java",
-            120L, new BigDecimal("20000.00"), new BigDecimal("28000.00"), new BigDecimal("40.00")
+            120L, new BigDecimal("20000.00"), new BigDecimal("28000.00"), new BigDecimal("40.00"), 75L, new BigDecimal("35.00"),
+            new BigDecimal("19000.00"), new BigDecimal("25500.00"), 75L
         )
     );
 
@@ -313,6 +314,11 @@ class EconomicOutcomeDashboardServiceTest {
     assertThat(courseList.get(0).courseCode()).isEqualTo("CRS-JAVA");
     assertThat(courseList.get(0).spellCount()).isEqualTo(120L);
     assertThat(courseList.get(0).avgSalaryChangePct()).isEqualByComparingTo(new BigDecimal("40.00"));
+    assertThat(courseList.get(0).pairedTraineeCount()).isEqualTo(75L);
+    assertThat(courseList.get(0).medianSalaryChangePct()).isEqualByComparingTo(new BigDecimal("35.00"));
+    assertThat(courseList.get(0).medianFirstRecordedSalary()).isEqualByComparingTo(new BigDecimal("19000.00"));
+    assertThat(courseList.get(0).medianLatestRecordedSalary()).isEqualByComparingTo(new BigDecimal("25500.00"));
+    assertThat(courseList.get(0).firstPaySampleCount()).isEqualTo(75L);
   }
 
   @Test

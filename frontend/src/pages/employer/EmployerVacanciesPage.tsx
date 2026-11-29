@@ -1,8 +1,9 @@
 import { useDeferredValue, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import {
-  getEmployerVacancies, publishEmployerVacancy, searchEmployerSkills, recordPostedJobHire,
-  type EmployerReferences, type EmployerVacancy, type VacancyInput,
+  getEmployerRoleProfile, getEmployerVacancies, publishEmployerVacancy, recordPostedJobHire,
+  type EmployerReferences, type EmployerRoleSkill, type EmployerVacancy, type VacancyInput,
 } from '@/api/employerApi';
 import { Modal } from '@/components/common/Modal';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -10,6 +11,7 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { matchKeywords } from '@/lib/keywordSearch';
 import { EmployerFormError, EmployerPageHeading, EmployerPager, EmployerSelect, formatPay, indiaToday, showStatus, useEmployerReferences } from './EmployerUi';
+import { EmployerSkillFields } from './EmployerSkillFields';
 
 export function EmployerVacanciesPage() {
   const [page, setPage] = useState(0);
@@ -43,7 +45,10 @@ export function EmployerVacanciesPage() {
   return (
     <div className="space-y-5">
       <EmployerPageHeading title="Job vacancies">
-        <button type="button" className="btn-primary" onClick={() => setOpen(true)}>New vacancy</button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/employer/skills-catalog" className="btn-secondary">Skills and job role catalog</Link>
+          <button type="button" className="btn-primary" onClick={() => setOpen(true)}>New vacancy</button>
+        </div>
       </EmployerPageHeading>
       <label className="form-label max-w-md">Search by job title, role, or skill
         <input type="search" className="form-input" maxLength={120} value={search}
@@ -143,36 +148,26 @@ function VacancyForm({ references, onPublished, onPending }: {
   onPublished: (title: string) => Promise<void>;
   onPending: (pending: boolean) => void;
 }) {
-  const [search, setSearch] = useState('');
   const [roleSearch, setRoleSearch] = useState('');
   const [roleId, setRoleId] = useState('');
   const matchingRoles = matchKeywords(references.jobRoles, roleSearch, role => role.label);
   const selectedRole = references.jobRoles.find(role => String(role.id) === roleId);
   const roleOptions = selectedRole && !matchingRoles.includes(selectedRole) ? [selectedRole, ...matchingRoles] : matchingRoles;
-  const [skillId, setSkillId] = useState('');
-  const [skillLevel, setSkillLevel] = useState('');
-  const [selected, setSelected] = useState<{ skillId: number; levelId: number; label: string }[]>([]);
+  const [selected, setSelected] = useState<EmployerRoleSkill[]>([]);
   const [formError, setFormError] = useState('');
-  const searched = useDeferredValue(search.trim());
-  const skills = useQuery({
-    queryKey: ['employer', 'skills', searched],
-    queryFn: ({ signal }) => searchEmployerSkills(searched, signal),
+  const profile = useQuery({
+    queryKey: ['employer', 'role-profile', roleId],
+    queryFn: ({ signal }) => getEmployerRoleProfile(roleId, signal),
+    enabled: !!roleId,
+    retry: false,
   });
+  const savedSkills = profile.data?.skills ?? [];
   const submit = useMutation({
     mutationFn: publishEmployerVacancy,
     onMutate: () => onPending(true),
     onSuccess: (job) => onPublished(job.title),
     onSettled: () => onPending(false),
   });
-
-  function addSkill() {
-    const record = skills.data?.find(({ id }) => id === Number(skillId));
-    if (!record || !skillLevel || selected.some(({ skillId }) => skillId === record.id)) return;
-    setSelected([...selected, { skillId: record.id, levelId: Number(skillLevel), label: record.label }]);
-    setSkillId('');
-    setSkillLevel('');
-    setFormError('');
-  }
 
   function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -224,30 +219,19 @@ function VacancyForm({ references, onPublished, onPending }: {
         <label className="space-y-1 text-sm font-medium sm:col-span-2"><span>Job description</span>
           <textarea name="description" rows={3} maxLength={8000} className="form-input" /></label>
       </fieldset>
-      <fieldset disabled={submit.isPending} className="space-y-2 rounded-lg border border-slate-200 p-3">
-        <legend className="px-1 text-sm font-semibold">Required skills</legend>
-        <p className="text-sm text-slate-600">Skill requirements from open vacancies help trainees compare their skills with their job goal.</p>
-        <label className="block space-y-1 text-sm font-medium"><span>Search skills by name or code</span>
-          <input className="form-input" value={search} onChange={(event) => { setSearch(event.target.value); setSkillId(''); }} maxLength={100} /></label>
-        {skills.isError && <p role="alert" className="text-sm text-red-800">Skill search failed. <button type="button" className="underline" onClick={() => void skills.refetch()}>Retry</button></p>}
-        {skills.isSuccess && skills.data.length === 0 && <p className="text-sm text-slate-600">No active skills match this search.</p>}
-        <div className="grid items-end gap-2 sm:grid-cols-[2fr_1fr_auto]">
-          <EmployerSelect label="Skill" value={skillId} onChange={(event) => setSkillId(event.target.value)}
-            options={(skills.data ?? []).filter(({ id }) => !selected.some(({ skillId }) => skillId === id))} />
-          <EmployerSelect label="Skill level" value={skillLevel} onChange={(event) => setSkillLevel(event.target.value)} options={references.skillLevels} />
-          <button type="button" className="btn-outline" onClick={addSkill} disabled={!skillId || !skillLevel || selected.length >= 20}>Add skill</button>
-        </div>
-        {selected.length > 0 && (
-          <ul className="space-y-1">
-            {selected.map((skill) => (
-              <li key={skill.skillId} className="flex items-center justify-between gap-2 text-sm">
-                <span>{skill.label} · {references.skillLevels.find(({ id }) => id === skill.levelId)?.label}</span>
-                <button type="button" className="text-navy underline" aria-label={`Remove ${skill.label}`} onClick={() => setSelected(selected.filter(({ skillId }) => skillId !== skill.skillId))}>Remove</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </fieldset>
+      {savedSkills.length > 0 && (
+        <button type="button" className="btn-secondary" disabled={submit.isPending} onClick={() => {
+          setSelected(savedSkills);
+          setFormError('');
+        }}>{selected.length ? 'Replace skills with saved role profile' : 'Use saved role profile'}</button>
+      )}
+      {!!roleId && profile.isError && <p role="alert" className="text-sm text-red-800">
+        Could not load the saved role profile. <button type="button" className="underline" onClick={() => void profile.refetch()}>Retry</button>
+      </p>}
+      <EmployerSkillFields levels={references.skillLevels} selected={selected} disabled={submit.isPending} onChange={(skills) => {
+        setSelected(skills);
+        setFormError('');
+      }} />
       {formError && <p role="alert" className="text-sm text-red-800">{formError}</p>}
       {submit.isError && <EmployerFormError error={submit.error} />}
       <button type="submit" className="btn-primary" disabled={submit.isPending}>{submit.isPending ? 'Publishing…' : 'Publish vacancy'}</button>

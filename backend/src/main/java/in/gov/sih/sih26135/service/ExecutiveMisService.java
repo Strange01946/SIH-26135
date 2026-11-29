@@ -123,7 +123,7 @@ public class ExecutiveMisService {
         WITH cohort AS (
           SELECT v.enrollment_id, v.trainee_id, v.center_id, v.has_issued_certificate_flag AS certified,
                  v.has_joined_placement_flag AS placed,
-                 COALESCE(v.actual_completion_date, IF(v.is_completed_flag = 1, b.end_date, NULL)) AS completed_on,
+                 CASE WHEN v.is_completed_flag=1 THEN COALESCE(v.actual_completion_date,b.end_date) END AS completed_on,
                  EXISTS (SELECT 1 FROM trainee_assessments ta JOIN assessments a USING (assessment_id)
                          LEFT JOIN batch_assessment_publications pub USING (assessment_id)
                          WHERE ta.enrollment_id = v.enrollment_id AND ta.trainee_id = v.trainee_id
@@ -132,12 +132,11 @@ public class ExecutiveMisService {
                              AND COALESCE(ta.assessment_date, a.assessment_date) <= CURDATE()))) AS assessed
           FROM vw_enrollment_outcome_fact v LEFT JOIN training_batches b ON b.batch_id = v.batch_id WHERE 1 = 1
         """ + filter.getSqlFragment() + """
-        ), retention AS (
-          SELECT e.enrollment_id, MAX(r.retained_6m_flag) AS retained
-          FROM cohort v JOIN vw_employment_fact e ON e.enrollment_id = v.enrollment_id AND e.trainee_id = v.trainee_id
-          JOIN vw_employment_retention_fact r ON r.employment_id = e.employment_id
-          WHERE e.is_wage_employment = 1 AND e.start_date >= v.completed_on AND r.retained_6m_flag IS NOT NULL
-          GROUP BY e.enrollment_id
+        ),
+        """ + MisEmploymentOutcomes.wageJobs("cohort") + """
+        , retention AS (
+          SELECT enrollment_id,MAX(ends_on IS NULL OR ends_on >= DATE_ADD(start_date, INTERVAL 6 MONTH)) retained
+          FROM wage_jobs WHERE DATE_ADD(start_date, INTERVAL 6 MONTH)<=CURRENT_DATE GROUP BY enrollment_id
         )
         SELECT COUNT(DISTINCT v.trainee_id), COUNT(*),
           COUNT(DISTINCT IF(v.certified, v.trainee_id, NULL)),

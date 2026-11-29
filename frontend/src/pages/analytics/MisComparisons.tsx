@@ -193,11 +193,31 @@ export function WageProgression({ wages }: { wages?: Economic['wageProgression']
 const wageColumns: TableColumn<CourseWages>[] = [
   { key: 'course', title: 'Course', value: (row) => row.courseName, sortable: true },
   { key: 'spells', title: 'Employment spells', value: (row) => row.spellCount, format: 'count', sortable: true },
-  { key: 'first', title: 'First pay (₹/month)', value: (row) => row.avgFirstRecordedSalary, format: 'rupees', sortable: true, ambiguous: true },
-  { key: 'last', title: 'Latest pay (₹/month)', value: (row) => row.avgLatestRecordedSalary, format: 'rupees', sortable: true, ambiguous: true },
-  { key: 'growth', title: 'Average growth', value: (row) => row.avgSalaryChangePct, format: 'percent', sortable: true, ambiguous: true },
+  {
+    key: 'first', title: 'Median first pay (₹/month)', value: (row) => row.medianFirstRecordedSalary, sortable: true,
+    render: (row) => (
+      <>
+        <Value value={row.medianFirstRecordedSalary} format="rupees" noData />
+        {row.pairedTraineeCount === 0 && row.firstPaySampleCount != null && row.firstPaySampleCount > 0 && (
+          <span className="block text-xs text-slate-600">
+            Starting pay only · <Value value={row.firstPaySampleCount} /> {row.firstPaySampleCount === 1 ? 'trainee' : 'trainees'}
+          </span>
+        )}
+      </>
+    ),
+  },
+  { key: 'last', title: 'Median latest pay (₹/month)', value: (row) => row.medianLatestRecordedSalary, format: 'rupees', sortable: true },
+  { key: 'paired', title: 'Trainees with comparable pay', value: (row) => row.pairedTraineeCount, format: 'count', sortable: true },
+  { key: 'growth', title: 'Median wage growth', value: (row) => row.medianSalaryChangePct, format: 'percent', sortable: true },
 ];
 
 export function WageGrowthByCourse({ rows }: { rows: CourseWages[] }) {
-  return <Panel code="Q11" title="Wage progression by course"><MisTable title="Wage progression by course" rows={rows} columns={wageColumns} rowKey={(row) => row.courseId} initialSort="growth" missingAsNoData /></Panel>;
+  return (
+    <Panel code="Q11" title="Wage progression by course">
+      <p className="text-sm text-slate-600">Jobs count under their primary linked course. Each trainee contributes once per course, using their most recent job with two comparable pay dates when available.</p>
+      <p className="text-sm text-slate-600">When comparable pay records exist, all three medians use the same trainees. Median growth uses each trainee’s percentage change. Annual INR pay is converted to a monthly equivalent.</p>
+      <MisTable title="Wage progression by course" rows={rows} columns={wageColumns} rowKey={(row) => row.courseId}
+        initialSort="growth" missingAsNoData />
+    </Panel>
+  );
 }

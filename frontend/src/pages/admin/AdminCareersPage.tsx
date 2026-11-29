@@ -9,7 +9,6 @@ import { getTraineeSkillGapProfile } from '@/api/traineeApi';
 import { careerDate, RetentionPanel, SkillGapInsights } from '@/components/career/CareerInsights';
 import { ReportedCareer } from '@/components/career/ReportedCareer';
 import { StaffCareerSkills } from '@/components/career/CareerSkillsPanel';
-import { CareerSkillsCatalog } from '@/components/career/CareerSkillsCatalog';
 import { Modal } from '@/components/common/Modal';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
@@ -17,7 +16,6 @@ import { useAuth } from '@/context/AuthContext';
 import { CandidateFollowups } from './CandidateFollowups';
 
 export function AdminCareersPage() {
-  const { hasAuthority } = useAuth();
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const [traineeId, setTraineeId] = useState<number>();
@@ -42,7 +40,6 @@ export function AdminCareersPage() {
         <h1 className="page-title">Career progression</h1>
         <p className="mt-1 text-sm text-slate-600">Review employment, wages, and skill gaps, and record employment exits.</p>
       </header>
-      {hasAuthority('assessment.manage') && <CareerSkillsCatalog />}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
         <aside className="card space-y-4 p-4" aria-label="Candidate search">
           <form onSubmit={submitSearch} className="space-y-2">

@@ -8,7 +8,6 @@ import in.gov.sih.sih26135.dto.registration.ApplicationStatusResponse;
 import in.gov.sih.sih26135.dto.registration.OnboardingApplicationResponse;
 import in.gov.sih.sih26135.dto.registration.ProvisionAssessorRequest;
 import in.gov.sih.sih26135.dto.registration.ProvisionGovernmentAdminRequest;
-import in.gov.sih.sih26135.dto.registration.ProvisionSuperAdminRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterEmployerRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTraineeRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTrainingProviderRequest;
@@ -225,7 +224,7 @@ class OnboardingAndBootstrapIntegrationTest {
 
   @Test
   @Transactional
-  @DisplayName("5. Privileged provisioning creates active Assessor with role 10")
+  @DisplayName("5. Super Admin can provision an active Assessor with role 10")
   void testProvisionAssessor() {
     String suffix = randomSuffix();
     ProvisionAssessorRequest req = new ProvisionAssessorRequest();
@@ -236,7 +235,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
-    UserResponse resp = onboardingAdminService.provisionAssessor(req, 1L);
+    UserResponse resp = onboardingAdminService.provisionAssessor(req);
     assertThat(resp).isNotNull();
     assertThat(resp.getUserStatusId()).isEqualTo(2L); // ACTIVE
 
@@ -246,31 +245,24 @@ class OnboardingAndBootstrapIntegrationTest {
 
   @Test
   @Transactional
-  @DisplayName("6. Privileged provisioning creates Government Admin and Super Admin")
-  void testProvisionGovAndSuperAdmin() {
+  @DisplayName("6. A State Admin appointment occupies the state office")
+  void testProvisionStateAdmin() {
     String suffix = randomSuffix();
     ProvisionGovernmentAdminRequest govReq = new ProvisionGovernmentAdminRequest();
     govReq.setUsername("gov_" + suffix);
     govReq.setEmail("gov_" + suffix + "@example.com");
     govReq.setPassword("ValidPassword123!");
-    govReq.setRoleCode("district_officer");
-    govReq.setStateId(101L);
-    govReq.setDistrictId(1001L);
-
-    UserResponse govResp = onboardingAdminService.provisionGovernmentAdmin(govReq, 1L);
+    govReq.setRoleCode("state_admin");
+    var availableState = (Number) entityManager.createNativeQuery("""
+        SELECT s.state_id FROM states s WHERE s.deleted_at IS NULL AND s.lifecycle_status_id=1
+          AND NOT EXISTS (SELECT 1 FROM users u JOIN user_roles ur USING (user_id) JOIN roles r USING (role_id)
+            WHERE r.role_code='state_admin' AND u.deleted_at IS NULL AND u.user_status_id IN (2,3) AND u.state_id=s.state_id)
+        ORDER BY s.state_id LIMIT 1
+        """).getSingleResult();
+    govReq.setStateId(availableState.longValue());
+    UserResponse govResp = onboardingAdminService.provisionGovernmentAdmin(govReq);
     assertThat(govResp.getUserStatusId()).isEqualTo(2L);
-    boolean hasDistrictRole = userRoleRepository.existsByUserIdAndRoleId(govResp.getId(), 4L);
-    assertThat(hasDistrictRole).isTrue();
-
-    ProvisionSuperAdminRequest superReq = new ProvisionSuperAdminRequest();
-    superReq.setUsername("super_" + suffix);
-    superReq.setEmail("super_" + suffix + "@example.com");
-    superReq.setPassword("ValidPassword123!");
-
-    UserResponse superResp = onboardingAdminService.provisionSuperAdmin(superReq, 1L);
-    assertThat(superResp.getUserStatusId()).isEqualTo(2L);
-    boolean hasSuperRole = userRoleRepository.existsByUserIdAndRoleId(superResp.getId(), 1L);
-    assertThat(hasSuperRole).isTrue();
+    assertThrows(ConflictException.class, () -> onboardingAdminService.provisionGovernmentAdmin(govReq));
   }
 
   @Test
@@ -299,12 +291,12 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setUsername("invalid_gov_" + randomSuffix());
     req.setEmail("invalid_gov@example.com");
     req.setPassword("ValidPassword123!");
-    req.setRoleCode("trainee"); // Not in ALLOWED_GOVERNMENT_ROLES
+    req.setRoleCode("trainee");
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
-    BadRequestException ex = assertThrows(BadRequestException.class, () -> onboardingAdminService.provisionGovernmentAdmin(req, 1L));
-    assertThat(ex.getMessage()).contains("Role code must be one of");
+    BadRequestException ex = assertThrows(BadRequestException.class, () -> onboardingAdminService.provisionGovernmentAdmin(req));
+    assertThat(ex.getMessage()).contains("Choose State Admin or District Officer");
   }
 
   @Test

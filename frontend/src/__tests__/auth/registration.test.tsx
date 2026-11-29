@@ -288,9 +288,9 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       await userEvent.click(provisionBtn);
 
       expect(screen.getByText('Provision Privileged User Account')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^Assessor$/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^Government Admin$/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^Super Admin$/i })).toBeInTheDocument();
+      const role = screen.getByRole('combobox', { name: 'Role Classification' });
+      expect(Array.from((role as HTMLSelectElement).options, option => option.textContent))
+        .toEqual(['District Officer', 'State Admin']);
     });
   });
 });

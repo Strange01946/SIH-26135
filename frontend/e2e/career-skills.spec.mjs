@@ -1,7 +1,11 @@
-import { expect, test } from './support/browser.mjs';
+import { randomBytes } from 'node:crypto';
+import { expect, test as liveTest } from './support/browser.mjs';
 import { sql } from './support/database.mjs';
+import { cleanFixtures, seedFixtures } from './support/fixtures.mjs';
 
 const career = '/api/v1/career-skills';
+const catalog = '/api/v1/employer/skills-catalog';
+const report = '/api/v1/dashboards/specialized/outcomes';
 const bookings = '/api/v1/venue-bookings';
 const day = offset => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' })
   .format(new Date(Date.now() + offset * 86_400_000));
@@ -20,40 +24,103 @@ async function login(request, run, role) {
 
 const signOut = page => page.getByRole('button', { name: 'Sign Out' }).click();
 
-test('trainee skills, job requirements, assessed levels and upcoming training connect across roles', async ({ page, request, smoke }) => {
-  const { run } = smoke;
+const test = liveTest.extend({
+  careerFixtures: async ({}, use) => {
+    const id = 'p314_' + randomBytes(5).toString('hex');
+    try {
+      await use(seedFixtures(id));
+    } finally {
+      cleanFixtures(id);
+    }
+  },
+});
+
+test('trainee skills, employment profiles and training demand connect across roles', async ({ page, request, smoke, careerFixtures: run }) => {
   const skillName = 'Torque diagnostics ' + run.id;
+  const safetySkill = 'Workshop safety ' + run.id;
   const typedSkill = 'Torque diagnositcs ' + run.id;
   const typedRole = run.id + ' Torque Technicain';
-  await smoke.signIn('admin', '/admin/careers');
-  await page.getByText('Skills and job role catalog', { exact: true }).click();
+  await smoke.signIn('employer', '/employer/skills-catalog', run);
+  await page.getByText('Add a missing skill, category or job role', { exact: true }).click();
   const create = page.getByRole('button', { name: 'Add catalog entry' });
   await page.getByLabel('Category name').fill(run.id + ' Workshop Skills');
-  const [categoryResponse] = await Promise.all([smoke.waitApi('POST', `${career}/catalog/CATEGORY`), create.click()]);
+  const [categoryResponse] = await Promise.all([smoke.waitApi('POST', `${catalog}/CATEGORY`), create.click()]);
   const category = await result(categoryResponse, 201);
   await page.getByLabel('Entry type').selectOption('SKILL');
   await page.getByLabel('Skill name', { exact: true }).fill(skillName);
   await page.getByLabel('Skill category', { exact: true }).selectOption(String(category.id));
-  const [skillResponse] = await Promise.all([smoke.waitApi('POST', `${career}/catalog/SKILL`), create.click()]);
+  const [skillResponse] = await Promise.all([smoke.waitApi('POST', `${catalog}/SKILL`), create.click()]);
   const { id: skillId } = await result(skillResponse, 201);
+  await page.getByLabel('Skill name', { exact: true }).fill(safetySkill);
+  const [safetyResponse] = await Promise.all([smoke.waitApi('POST', `${catalog}/SKILL`), create.click()]);
+  const { id: safetyId } = await result(safetyResponse, 201);
   await page.getByLabel('Entry type').selectOption('ROLE');
   await page.getByLabel('Job role name').fill(run.id + ' Torque Technician');
   await page.getByLabel('Sector', { exact: true }).selectOption({ index: 1 });
-  const [roleResponse] = await Promise.all([smoke.waitApi('POST', `${career}/catalog/ROLE`), create.click()]);
+  const sectorId = Number(await page.getByLabel('Sector', { exact: true }).inputValue());
+  const [roleResponse] = await Promise.all([smoke.waitApi('POST', `${catalog}/ROLE`), create.click()]);
   const { id: roleId } = await result(roleResponse, 201);
-  expect(skillId).toBeGreaterThan(0);
-  expect(roleId).toBeGreaterThan(0);
-  await signOut(page);
+  const roleProfile = '/api/v1/employer/role-profiles/' + roleId;
+  const editor = page.getByRole('region', { name: 'Job role profiles' });
+  await editor.getByLabel('Job role', { exact: true }).selectOption(String(roleId));
+  async function addSkill(label, id, level) {
+    await editor.getByLabel('Search skills by name or code').fill(label);
+    await editor.getByLabel('Skill', { exact: true }).selectOption(String(id));
+    await editor.getByLabel('Skill level', { exact: true }).selectOption({ label: level });
+    await editor.getByRole('button', { name: 'Add skill', exact: true }).click();
+  }
+  await addSkill(skillName, skillId, 'Basic');
+  await addSkill(safetySkill, safetyId, 'Intermediate');
+  const [profileResponse] = await Promise.all([smoke.waitApi('PUT', roleProfile),
+    editor.getByRole('button', { name: 'Save role profile' }).click()]);
+  const profile = await result(profileResponse, 200);
+  expect(profile.skills).toHaveLength(2);
+  await expect(editor.getByRole('status')).toHaveText('Role profile saved.');
+
+  const root = await login(request, run, 'admin');
+  const filters = { stateId: run.state, districtId: run.district, sectorId };
+  expect((await result(await request.get(report, { headers: root, params: filters }), 200)).vacancySkillDemand).toEqual([]);
+  expect((await request.post(`${catalog}/ROLE`, { headers: root, data: { name: 'Admin edit', parentId: sectorId } })).status()).toBe(403);
+  expect((await request.put(roleProfile, { headers: root, data: { skills: profile.skills } })).status()).toBe(403);
+
+  const secondId = 'p314_' + randomBytes(5).toString('hex');
+  try {
+    const second = seedFixtures(secondId);
+    const other = await login(request, second, 'employer');
+    expect((await result(await request.get(roleProfile, { headers: other }), 200)).skills).toEqual([]);
+    const reused = await result(await request.post(`${catalog}/ROLE`, { headers: other,
+      data: { name: run.id.toUpperCase() + '  Torque Technician', parentId: sectorId } }), 201);
+    expect(reused.id).toBe(roleId);
+    const otherSkill = { skillId, levelId: profile.skills.find(skill => skill.skillId === safetyId).levelId };
+    expect((await result(await request.put(roleProfile, { headers: other, data: { skills: [otherSkill] } }), 200)).skills)
+      .toEqual([{ ...otherSkill, label: skillName }]);
+    expect((await request.delete(roleProfile, { headers: other })).status()).toBe(204);
+  } finally {
+    cleanFixtures(secondId);
+  }
 
   const employer = await login(request, run, 'employer');
-  const references = await result(await request.get('/api/v1/employer/reference-data', { headers: employer }), 200);
-  const vacancy = await result(await request.post('/api/v1/employer/job-postings', { headers: employer, data: {
-    title: run.id + ' career skills vacancy', jobRoleId: roleId, districtId: run.district, vacancies: 2,
-    engagementTypeId: references.engagementTypes[0].id, qualificationId: references.qualifications[0].id,
-    payFrequencyId: references.payFrequencies[0].id, minimumPay: 12000, maximumPay: 20000,
-    skills: [{ skillId, levelId: references.skillLevels.find(level => level.label === 'Basic').id }],
-  } }), 201);
-  expect(vacancy.skills).toEqual(expect.arrayContaining([expect.objectContaining({ id: skillId })]));
+  expect((await result(await request.get(roleProfile, { headers: employer }), 200)).skills).toEqual(profile.skills);
+  await page.getByRole('main').getByRole('link', { name: 'Job vacancies', exact: true }).click();
+  await page.getByRole('button', { name: 'New vacancy' }).click();
+  const vacancyForm = page.getByRole('dialog', { name: 'Publish a job vacancy' });
+  await vacancyForm.getByLabel('Vacancy title').fill(run.id + ' career skills vacancy');
+  await vacancyForm.getByLabel('Job role', { exact: true }).selectOption(String(roleId));
+  await vacancyForm.getByRole('button', { name: 'Use saved role profile' }).click();
+  await expect(vacancyForm.getByRole('list', { name: 'Selected skills' }).getByRole('listitem')).toHaveCount(2);
+  await vacancyForm.getByLabel('Engagement type').selectOption({ index: 1 });
+  await vacancyForm.getByLabel('Required qualification').selectOption({ index: 1 });
+  await vacancyForm.getByLabel('Work district').selectOption(String(run.district));
+  await vacancyForm.getByLabel('Number of openings').fill('2');
+  await vacancyForm.getByLabel('Pay frequency').selectOption({ index: 1 });
+  await vacancyForm.getByLabel('Minimum pay (INR)').fill('12000');
+  await vacancyForm.getByLabel('Maximum pay (INR)').fill('20000');
+  const [vacancyResponse] = await Promise.all([smoke.waitApi('POST', '/api/v1/employer/job-postings'),
+    vacancyForm.getByRole('button', { name: 'Publish vacancy', exact: true }).click()]);
+  const vacancy = await result(vacancyResponse, 201);
+  expect(vacancy.skills.map(skill => skill.id).sort()).toEqual([skillId, safetyId].sort());
+  const changedProfile = { skills: [{ skillId, levelId: profile.skills.find(skill => skill.skillId === safetyId).levelId }] };
+  await result(await request.put(roleProfile, { headers: employer, data: changedProfile }), 200);
   const skillMatches = await result(await request.get('/api/v1/employer/skills', {
     headers: employer, params: { search: typedSkill },
   }), 200);
@@ -61,7 +128,8 @@ test('trainee skills, job requirements, assessed levels and upcoming training co
   const vacancies = await result(await request.get('/api/v1/employer/job-postings', {
     headers: employer, params: { search: 'torque technicain' },
   }), 200);
-  expect(vacancies.content[0]).toMatchObject({ id: vacancy.id });
+  expect(vacancies.content[0]).toMatchObject({ id: vacancy.id, skills: vacancy.skills });
+  await signOut(page);
 
   const provider = await login(request, run, 'provider');
   const booking = await result(await request.post(bookings, { headers: provider, data: {
@@ -77,8 +145,22 @@ test('trainee skills, job requirements, assessed levels and upcoming training co
   }), 200);
   const batchId = approved.booking.batchId;
   expect(batchId).toBeGreaterThan(0);
+  const officer = await login(request, run, 'district');
+  const demand = (await result(await request.get(report, { headers: officer, params: filters }), 200)).vacancySkillDemand;
+  expect(demand).toHaveLength(2);
+  for (const row of demand) {
+    expect(row).toMatchObject({ roleId, districtId: run.district, postings: 1, openings: 2, upcomingBatches: 1 });
+  }
+  const exported = await request.get('/api/v1/analytics/export/specialized-outcomes/json', { headers: officer, params: filters });
+  expect(exported.status()).toBe(200);
+  expect((await exported.json()).vacancySkillDemand).toEqual(demand);
+  const csv = await request.get('/api/v1/analytics/export/specialized-outcomes/csv', { headers: officer, params: filters });
+  expect(csv.status()).toBe(200);
+  expect(await csv.text()).toContain('Employer skill demand,' + safetySkill);
+  const earlier = await result(await request.get(report, { headers: officer, params: { ...filters, fiscalYear: 'FY2000-01' } }), 200);
+  expect(earlier.vacancySkillDemand).toEqual([]);
 
-  const trainee = await smoke.signIn('trainee', '/trainee/profile');
+  const trainee = await smoke.signIn('trainee', '/trainee/profile', run);
   const own = page.getByRole('region', { name: 'My skills and job goal' });
   await own.getByLabel('Search desired job role', { exact: true }).fill(typedRole);
   await expect(own.getByLabel('Desired job role', { exact: true }).locator(`option[value="${roleId}"]`)).toHaveCount(1);
@@ -96,6 +178,7 @@ test('trainee skills, job requirements, assessed levels and upcoming training co
     expect.objectContaining({ name: typedSkill, skillId, level: 'Basic' })]));
   expect(savedProfile.requirements).toEqual(expect.arrayContaining([
     expect.objectContaining({ skillId, requiredLevel: 'Basic', needsTraining: false }),
+    expect.objectContaining({ skillId: safetyId, requiredLevel: 'Intermediate', needsTraining: true }),
   ]));
   const referenced = await result(await request.get(career + '/me', { headers: auth(trainee.accessToken) }), 200);
   expect(referenced.desiredRoleId).toBe(roleId);
@@ -110,35 +193,29 @@ test('trainee skills, job requirements, assessed levels and upcoming training co
   expect(stale.status()).toBe(409);
   await signOut(page);
 
-  await smoke.signIn('admin', '/admin/careers');
-  await page.getByText('Skills and job role catalog', { exact: true }).click();
-  const roleRequirements = page.getByRole('region', { name: 'Set a job role skill requirement' });
-  const saveRequirement = roleRequirements.getByRole('button', { name: 'Save role requirement' });
+  const admin = auth((await smoke.signIn('admin', '/admin/careers', run)).accessToken);
   await expect(page.getByText('Select a candidate to open their career record.')).toBeVisible();
-  await expect(saveRequirement).toBeDisabled();
-  await roleRequirements.getByLabel('Job role', { exact: true }).selectOption(String(roleId));
-  await roleRequirements.getByLabel('Skill', { exact: true }).selectOption(String(skillId));
-  await roleRequirements.getByLabel('Required skill level').selectOption({ label: 'Intermediate' });
-  const [requirement] = await Promise.all([smoke.waitApi('PUT', `${career}/roles/${roleId}/requirements`),
-    saveRequirement.click()]);
-  expect(requirement.status()).toBe(204);
-  await expect(roleRequirements.getByRole('status')).toHaveText('Role requirement saved.');
+  await expect(page.getByText('Skills and job role catalog', { exact: true })).toHaveCount(0);
 
   await page.getByLabel('Candidate name or registration number').fill(run.candidateCode);
   await page.getByRole('button', { name: 'Search candidates' }).click();
   await page.getByRole('button', { name: new RegExp(run.candidateCode) }).click();
   const staff = page.getByRole('region', { name: 'Candidate skills and job goal' });
   await expect(staff).toContainText('Workshop planning');
-  await expect(staff.getByText('Skill gap', { exact: true })).toBeVisible();
+  const missingLevel = staff.getByRole('listitem').filter({ hasText: safetySkill });
+  await expect(missingLevel).toContainText('Level unknown');
   await expect(staff.getByRole('combobox')).toHaveCount(0);
   await expect(staff.getByRole('button', { name: 'Save role requirement' })).toHaveCount(0);
-  const admin = { authorization: requirement.request().headers().authorization };
   for (const path of ['/api/v1/career-progress/recommendations/1/enrollment', '/api/v1/workflows/skill-gap-remediation/enroll-remediation-course']) {
     expect((await request.post(path, { headers: admin, data: {} })).ok()).toBe(false);
   }
+  await page.goto('/analytics/specialized?' + new URLSearchParams(filters));
+  const mis = page.getByRole('table', { name: 'Employer skill demand and local training' });
+  await expect(mis.getByRole('rowheader', { name: skillName })).toBeVisible();
+  await expect(mis.getByRole('rowheader', { name: safetySkill })).toBeVisible();
   await signOut(page);
 
-  const assessor = await smoke.signIn('assessor', '/assessor/assessments/' + run.assessment);
+  const assessor = await smoke.signIn('assessor', '/assessor/assessments/' + run.assessment, run);
   const assessmentMatches = await result(await request.get('/api/v1/assessor/assessments', {
     headers: auth(assessor.accessToken), params: { search: 'fixture crourse' },
   }), 200);
@@ -158,7 +235,7 @@ test('trainee skills, job requirements, assessed levels and upcoming training co
     { headers: auth(assessor.accessToken) })).status()).toBe(404);
   await signOut(page);
 
-  await smoke.signIn('trainee', '/trainee/journey');
+  await smoke.signIn('trainee', '/trainee/journey', run);
   await expect(page.getByRole('region', { name: 'My skills and job goal' })).toContainText('Awareness (assessed)');
   const section = page.getByRole('region', { name: 'Upcoming training suggestions' });
   const session = section.getByRole('listitem').filter({ hasText: 'Career skills workshop' });
@@ -174,7 +251,7 @@ test('trainee skills, job requirements, assessed levels and upcoming training co
   expect(sql(`SELECT COUNT(*) FROM training_enrollments WHERE batch_id=${batchId};`)).toBe('0');
   await signOut(page);
 
-  const ownProvider = await smoke.signIn('provider', '/provider/venue-bookings?booking=' + approved.booking.id);
+  const ownProvider = await smoke.signIn('provider', '/provider/venue-bookings?booking=' + approved.booking.id, run);
   await expect(page.getByText('Trainees interested', { exact: true }).locator('..')).toHaveText('Trainees interested 1');
   const denied = await request.get(`${career}/trainees/${run.trainee}`, { headers: auth(ownProvider.accessToken) });
   expect(denied.status()).toBe(403);
@@ -182,7 +259,7 @@ test('trainee skills, job requirements, assessed levels and upcoming training co
   expect((await request.get(`${career}/provider/batches/${batchId}/interest`, { headers: outsider })).status()).toBe(404);
 
   await signOut(page);
-  await smoke.signIn('trainee', '/trainee/profile');
+  await smoke.signIn('trainee', '/trainee/profile', run);
   await expect(own).toContainText('Workshop planning');
   await own.getByLabel('Desired job role', { exact: true }).selectOption('');
   await own.getByLabel('Desired job title').fill('Independent workshop planner');

@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 
 /**
  * Analytical query projection record representing formal Query Q11 results
- * from {@code vw_salary_progression_fact} joined with {@code courses}.
+ * from dated pay observations on employment linked to a primary course.
  */
 public record CourseWageProgressionProjection(
     Long courseId,
@@ -13,5 +13,10 @@ public record CourseWageProgressionProjection(
     Long spellCount,
     BigDecimal avgFirstRecordedSalary,
     BigDecimal avgLatestRecordedSalary,
-    BigDecimal avgSalaryChangePct
+    BigDecimal avgSalaryChangePct,
+    Long pairedTraineeCount,
+    BigDecimal medianSalaryChangePct,
+    BigDecimal medianFirstRecordedSalary,
+    BigDecimal medianLatestRecordedSalary,
+    Long firstPaySampleCount
 ) {}

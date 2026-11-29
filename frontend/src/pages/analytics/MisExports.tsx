@@ -12,6 +12,10 @@ import {
 } from '@/lib/streamMisExport';
 
 const reports: Record<Report, string> = {
+  'specialized-outcomes': 'Retention, skills and attrition',
+  'specialized-outreach': 'Outreach and verification',
+  'specialized-cohorts': 'Wages and early warnings',
+  'specialized-operations': 'Data quality and operations',
   candidates: 'De-identified candidate outcomes',
   dsdp: 'District Skill Development Plan',
   qpr: 'Ministry quarterly progress report',
@@ -31,7 +35,9 @@ const formatBytes = (bytes: number) => {
   return `${bytes} bytes`;
 };
 
-export function MisExports({ filters, options }: { filters: MisFilters; options?: MisOptions }) {
+export function MisExports({ filters, options, defaultReport, scopedReportsOnly, operationsDays = 30 }: {
+  filters: MisFilters; options?: MisOptions; defaultReport?: Report; scopedReportsOnly?: boolean; operationsDays?: number;
+}) {
   const [open, setOpen] = useState(false);
   const [job, setJob] = useState<Job>();
   const current = useRef<AbortController | null>(null);
@@ -63,7 +69,7 @@ export function MisExports({ filters, options }: { filters: MisFilters; options?
     setJob({ name, status: 'starting', progress: { bytes: 0 } });
     try {
       const destination = await prepareExportDestination(name, mediaType, input.direct);
-      const url = makeExportUrl(input.report, input.format, input.filters, input.columns, input.quarter);
+      const url = makeExportUrl(input.report, input.format, input.filters, input.columns, input.quarter, operationsDays);
       const result = await saveMisExport(destination, url, mediaType, controller.signal, (progress) => {
         if (!controller.signal.aborted) setJob({ name, status: 'streaming', progress });
       });
@@ -107,15 +113,17 @@ export function MisExports({ filters, options }: { filters: MisFilters; options?
         </div>
       )}
       {open && options && <ExportDialog filters={filters} options={options} allowCandidates={canExportCandidates}
+        defaultReport={defaultReport} scopedReportsOnly={scopedReportsOnly} operationsDays={operationsDays}
         onClose={() => setOpen(false)} onSubmit={(input) => { void start(input); }} />}
     </div>
   );
 }
 
-function ExportDialog({ filters, options, allowCandidates, onClose, onSubmit }: {
-  filters: MisFilters; options: MisOptions; allowCandidates: boolean; onClose: () => void; onSubmit: (request: ExportRequest) => void;
+function ExportDialog({ filters, options, allowCandidates, defaultReport, scopedReportsOnly, operationsDays, onClose, onSubmit }: {
+  filters: MisFilters; options: MisOptions; allowCandidates: boolean; defaultReport?: Report; scopedReportsOnly?: boolean;
+  operationsDays: number; onClose: () => void; onSubmit: (request: ExportRequest) => void;
 }) {
-  const [report, setReport] = useState<Report>(allowCandidates ? 'candidates' : 'qpr');
+  const [report, setReport] = useState<Report>(defaultReport ?? (allowCandidates ? 'candidates' : 'qpr'));
   const [format, setFormat] = useState<ExportFormat>('csv');
   const [quarter, setQuarter] = useState('Q1');
   const [fiscalYear, setFiscalYear] = useState(filters.fiscalYear ?? options.financialYears[0] ?? '');
@@ -129,14 +137,16 @@ function ExportDialog({ filters, options, allowCandidates, onClose, onSubmit }: 
     enabled: report === 'candidates', retry: false,
   });
   const selected = chosen ?? new Set(columns.data?.map((item) => item.key) ?? []);
+  const specialized = report.startsWith('specialized-');
+  const operations = report === 'specialized-operations';
   const eligibleDistricts = options.districts.filter((item) => !filters.stateId || item.stateId === filters.stateId);
   const cohortLabels = [
-    report === 'qpr' ? fiscalYear : filters.fiscalYear,
-    options.schemes.find((item) => item.id === filters.schemeId)?.name,
-    options.sectors.find((item) => item.id === filters.sectorId)?.name,
+    operations ? `Last ${operationsDays} calendar days` : report === 'qpr' ? fiscalYear : filters.fiscalYear,
+    !operations && options.schemes.find((item) => item.id === filters.schemeId)?.name,
+    !operations && options.sectors.find((item) => item.id === filters.sectorId)?.name,
     options.states.find((item) => item.id === filters.stateId)?.name,
     options.districts.find((item) => item.id === (report === 'dsdp' ? district : filters.districtId))?.name,
-    options.genders.find((item) => item.code === filters.gender)?.name,
+    !operations && options.genders.find((item) => item.code === filters.gender)?.name,
   ].filter(Boolean);
   const valid = (browser || direct) && (report !== 'candidates' || selected.size > 0)
     && (report !== 'dsdp' || district != null) && (report !== 'qpr' || Boolean(fiscalYear));
@@ -156,7 +166,8 @@ function ExportDialog({ filters, options, allowCandidates, onClose, onSubmit }: 
           <div>
             <label className="form-label" htmlFor="mis-export-report">Report</label>
             <select id="mis-export-report" className="form-input" value={report} onChange={(event) => setReport(event.target.value as Report)}>
-              {(Object.keys(reports) as Report[]).filter((key) => key !== 'candidates' || allowCandidates)
+              {(Object.keys(reports) as Report[]).filter((key) => scopedReportsOnly
+                ? key.startsWith('specialized-') : key !== 'candidates' || allowCandidates)
                 .map((key) => <option key={key} value={key}>{reports[key]}</option>)}
             </select>
           </div>
@@ -190,7 +201,9 @@ function ExportDialog({ filters, options, allowCandidates, onClose, onSubmit }: 
               </div>
             </fieldset>}
           </>
-        ) : <p className="text-sm text-slate-600">This statutory report uses its standard set of columns.</p>}
+        ) : specialized
+          ? <p className="text-sm text-slate-600">Exports the aggregate figures shown in {reports[report]} for the reporting cohort above.</p>
+          : <p className="text-sm text-slate-600">This statutory report uses its standard set of columns.</p>}
         {report === 'dsdp' && <div>
           <label className="form-label" htmlFor="mis-export-district">Report district</label>
           <select id="mis-export-district" className="form-input" value={district ?? ''} onChange={(event) => setDistrict(Number(event.target.value) || undefined)} required>

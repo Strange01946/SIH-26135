@@ -22,9 +22,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -39,6 +41,7 @@ import org.springframework.web.multipart.MultipartFile;
 @PreAuthorize("hasAuthority('ROLE_employer')")
 @SecurityRequirement(name = "bearerAuth")
 public class EmployerPortalController {
+  public static final String VACANCY_ACCESS = "hasAuthority('ROLE_employer') and hasAuthority('placement.manage')";
   private final EmployerPortalService employer;
   private final VerificationEvidenceFiles files;
 
@@ -56,6 +59,26 @@ public class EmployerPortalController {
   @PreAuthorize("hasAuthority('ROLE_employer') and hasAuthority('placement.manage')")
   public ApiResponse<List<EmployerPortal.Reference>> employerSkills(@RequestParam(defaultValue = "") @Size(max = 100) String search) {
     return ApiResponse.ok(employer.searchSkills(search));
+  }
+
+  @GetMapping("/role-profiles/{roleId}")
+  @PreAuthorize(VACANCY_ACCESS)
+  public ApiResponse<EmployerPortal.RoleProfile> employerRoleProfile(@PathVariable @Positive long roleId) {
+    return ApiResponse.ok(employer.roleProfile(roleId));
+  }
+
+  @PutMapping("/role-profiles/{roleId}")
+  @PreAuthorize(VACANCY_ACCESS)
+  public ApiResponse<EmployerPortal.RoleProfile> saveEmployerRoleProfile(@PathVariable @Positive long roleId,
+      @Valid @RequestBody EmployerPortal.RoleProfileInput request) {
+    return ApiResponse.ok(employer.saveRoleProfile(roleId, request));
+  }
+
+  @DeleteMapping("/role-profiles/{roleId}")
+  @PreAuthorize(VACANCY_ACCESS)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void deleteEmployerRoleProfile(@PathVariable @Positive long roleId) {
+    employer.deleteRoleProfile(roleId);
   }
 
   @GetMapping("/job-postings")

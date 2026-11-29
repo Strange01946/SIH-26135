@@ -77,9 +77,9 @@ export default function ExecutiveMisPage() {
           <h1 className="text-2xl font-semibold sm:text-3xl">Government MIS &amp; executive analytics</h1>
           <p className="mt-1 max-w-2xl text-sm text-blue-100">Track training, placement, retention, and wages across programmes and geographies.</p>
         </div>
-        {scope.stateId == null && <Link to={{ pathname: '/analytics/specialized', search: specializedParams.toString() }} className="btn-secondary">
+        <Link to={{ pathname: '/analytics/specialized', search: specializedParams.toString() }} className="btn-secondary">
           Specialized analytics &amp; exports
-        </Link>}
+        </Link>
       </header>
       {options.isPending && <LoadingSpinner label="Loading reporting filters" />}
       {options.isError && <ErrorState error={options.error} title="Unable to open the government dashboard" onRetry={() => void options.refetch()} />}

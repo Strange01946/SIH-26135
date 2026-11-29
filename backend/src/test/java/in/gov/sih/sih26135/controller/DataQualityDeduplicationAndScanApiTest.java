@@ -133,15 +133,15 @@ class DataQualityDeduplicationAndScanApiTest {
 
     jdbcTemplate.update("""
         INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, employer_id, created_at, updated_at)
-        VALUES (888991, 'dq_employer_user', 'dq_employer@test.gov.in', '$2a$10$hash', 'BCRYPT', 1, 888991, NOW(), NOW())
+        VALUES (888991, 'dq_employer_user', 'dq_employer@test.gov.in', '$2a$10$hash', 'BCRYPT', 2, 888991, NOW(), NOW())
     """);
     jdbcTemplate.update("""
         INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, employer_id, created_at, updated_at)
-        VALUES (888992, 'dq_unscoped_employer', 'dq_unscoped@test.gov.in', '$2a$10$hash', 'BCRYPT', 1, NULL, NOW(), NOW())
+        VALUES (888992, 'dq_unscoped_employer', 'dq_unscoped@test.gov.in', '$2a$10$hash', 'BCRYPT', 2, NULL, NOW(), NOW())
     """);
     jdbcTemplate.update("""
         INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, created_at, updated_at)
-        VALUES (888993, 'dq_unscoped_state_admin', 'dq_unscoped_sa@test.gov.in', '$2a$10$hash', 'BCRYPT', 1, NULL, NOW(), NOW())
+        VALUES (888993, 'dq_unscoped_state_admin', 'dq_unscoped_sa@test.gov.in', '$2a$10$hash', 'BCRYPT', 2, NULL, NOW(), NOW())
     """);
 
     employerToken = "Bearer " + jwtTokenProvider.generateAccessToken(

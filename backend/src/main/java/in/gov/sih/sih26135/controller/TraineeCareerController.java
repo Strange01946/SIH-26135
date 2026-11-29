@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -86,6 +88,13 @@ public class TraineeCareerController {
   public ApiResponse<Long> updateTraineeEmployment(@PathVariable @Positive long id,
       @Valid @RequestBody TraineeEmploymentService.JobInput input) {
     return ApiResponse.ok(traineeJobs.save(currentTrainee(), id, input));
+  }
+
+  @PostMapping("/employment-history/{id}/pay-changes")
+  @ResponseStatus(HttpStatus.CREATED)
+  public ApiResponse<Long> addTraineePayChange(@PathVariable @Positive long id,
+      @Valid @RequestBody TraineeEmploymentService.PayChange input) {
+    return ApiResponse.ok(traineeJobs.recordPayChange(currentTrainee(), id, input));
   }
 
   @GetMapping("/career-status")

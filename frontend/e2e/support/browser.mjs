@@ -44,15 +44,15 @@ export const test = playwright.extend({
 
     const waitApi = (method, path) => page.waitForResponse((response) =>
       new URL(response.url()).pathname === path && response.request().method() === method);
-    const signIn = async (role, destination) => {
+    const signIn = async (role, destination, accounts = run) => {
       await page.goto(destination);
       await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-      await page.locator('#usernameOrEmail').fill(run.users[role]);
-      await page.locator('#password').fill(run.password);
+      await page.locator('#usernameOrEmail').fill(accounts.users[role]);
+      await page.locator('#password').fill(accounts.password);
       const [response] = await Promise.all([waitApi('POST', '/api/v1/auth/login'),
         page.getByRole('button', { name: 'Sign In', exact: true }).click()]);
       const data = await expectJson(response, 'POST', '/api/v1/auth/login', 200, ['accessToken', 'refreshToken', 'authorities']);
-      assert.equal(data.username, run.users[role], 'Logged in as the fixture account');
+      assert.equal(data.username, accounts.users[role], 'Logged in as the fixture account');
       await expect(page.getByRole('banner').first()).toBeVisible();
       return data;
     };

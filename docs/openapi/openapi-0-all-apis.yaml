@@ -40,7 +40,7 @@ info:
     - **Statistical Disclosure Control (SDC)**: $k=5$ minimum cell suppression, complementary secondary suppression, partition anti-differencing, and zero canary credential leakage.
   version: v1.0.0
 servers:
-- url: http://localhost:28080/
+- url: http://localhost:29080/
   description: Local Development & Demonstration Server
 security:
 - bearerAuth: []
@@ -56,6 +56,9 @@ tags:
     cell suppression and multi-tenant security
 - name: Workflows - Verification
   description: "Trainee identity, credential, and employment verification workflows"
+- name: Admin User Provisioning
+  description: "Provision State Admins, District Officers, and Assessors within the\
+    \ caller’s permissions"
 - name: Operations - Bulk Staging & Ingestion
   description: "Bulk CSV dataset ingestion, staging tables, and processing pipelines"
 - name: Registration
@@ -66,9 +69,6 @@ tags:
   description: "Territorial metrics, district heatmaps, and spatial outcomes"
 - name: Authentication
   description: Authentication and session token lifecycle endpoints
-- name: Admin User Provisioning
-  description: "Privileged role provisioning endpoints for Assessors, Government Administrators,\
-    \ and Super Admins"
 - name: Trainees
   description: Trainee profile and lifecycle management
 - name: Provider Data Quality & Scorecards
@@ -2436,6 +2436,72 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
+  /api/v1/employer/role-profiles/{roleId}:
+    get:
+      tags:
+      - employer-portal-controller
+      operationId: employerRoleProfile
+      parameters:
+      - name: roleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseRoleProfile"
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - employer-portal-controller
+      operationId: saveEmployerRoleProfile
+      parameters:
+      - name: roleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleProfileInput"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseRoleProfile"
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - employer-portal-controller
+      operationId: deleteEmployerRoleProfile
+      parameters:
+      - name: roleId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
   /api/v1/data-quality/{id}:
     get:
       tags:
@@ -2886,30 +2952,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
-  /api/v1/career-skills/roles/{roleId}/requirements:
-    put:
-      tags:
-      - career-skills-controller
-      operationId: saveCareerRoleRequirement
-      parameters:
-      - name: roleId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RoleRequirement"
-        required: true
-      responses:
-        "204":
-          description: No Content
-      security:
-      - bearerAuth: []
   /api/v1/career-skills/me:
     get:
       tags:
@@ -4688,6 +4730,34 @@ paths:
       responses:
         "200":
           description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseLong"
+      security:
+      - bearerAuth: []
+  /api/v1/trainees/me/employment-history/{id}/pay-changes:
+    post:
+      tags:
+      - trainee-career-controller
+      operationId: addTraineePayChange
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayChange"
+        required: true
+      responses:
+        "201":
+          description: Created
           content:
             '*/*':
               schema:
@@ -7560,6 +7630,36 @@ paths:
                 $ref: "#/components/schemas/ApiResponseVerification"
       security:
       - bearerAuth: []
+  /api/v1/employer/skills-catalog/{kind}:
+    post:
+      tags:
+      - career-skills-catalog-controller
+      operationId: createCareerCatalogEntry
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum:
+          - CATEGORY
+          - SKILL
+          - ROLE
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareerCatalogEntry"
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCareerSkillsOption"
+      security:
+      - bearerAuth: []
   /api/v1/employer/placements/{placementId}/confirm:
     post:
       tags:
@@ -8765,36 +8865,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseCertificationResponse"
-  /api/v1/career-skills/catalog/{kind}:
-    post:
-      tags:
-      - career-skills-catalog-controller
-      operationId: createCareerCatalogEntry
-      parameters:
-      - name: kind
-        in: path
-        required: true
-        schema:
-          type: string
-          enum:
-          - CATEGORY
-          - SKILL
-          - ROLE
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CareerCatalogEntry"
-        required: true
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseCareerSkillsOption"
-      security:
-      - bearerAuth: []
   /api/v1/career-progress/candidates/{id}/surveys:
     get:
       tags:
@@ -9449,33 +9519,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseAssessmentResultResponse"
-  /api/v1/admin/users/provision-super-admin:
-    post:
-      tags:
-      - Admin User Provisioning
-      summary: Provision Super Admin
-      description: Provision a new Super Administrator account (strictly Super Admin
-        only)
-      operationId: provisionSuperAdmin
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProvisionSuperAdminRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseUserResponse"
   /api/v1/admin/users/provision-government-admin:
     post:
       tags:
       - Admin User Provisioning
-      summary: Provision Government Admin
-      description: Provision a Government Official or Analyst account
+      summary: Provision State Admin or District Officer
       operationId: provisionGovernmentAdmin
       requestBody:
         content:
@@ -11446,6 +11494,20 @@ paths:
                 $ref: "#/components/schemas/ApiResponseListReference"
       security:
       - bearerAuth: []
+  /api/v1/employer/skills-catalog:
+    get:
+      tags:
+      - career-skills-catalog-controller
+      operationId: careerCatalogOptions
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCareerCatalogOptions"
+      security:
+      - bearerAuth: []
   /api/v1/employer/reference-data:
     get:
       tags:
@@ -11718,6 +11780,250 @@ paths:
                 $ref: "#/components/schemas/ApiResponseWageDistributions"
       security:
       - bearerAuth: []
+  /api/v1/dashboards/specialized/outreach:
+    get:
+      tags:
+      - specialized-analytics-controller
+      operationId: getSpecializedOutreach
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseSpecializedOutreach"
+      security:
+      - bearerAuth: []
+  /api/v1/dashboards/specialized/outcomes:
+    get:
+      tags:
+      - specialized-analytics-controller
+      operationId: getSpecializedOutcomes
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseSpecializedOutcomes"
+      security:
+      - bearerAuth: []
+  /api/v1/dashboards/specialized/operations:
+    get:
+      tags:
+      - specialized-analytics-controller
+      operationId: getMisOperations
+      parameters:
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+          maximum: 90
+          minimum: 7
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseOperationsMisReport"
+      security:
+      - bearerAuth: []
   /api/v1/dashboards/specialized/incident-trend:
     get:
       tags:
@@ -11946,6 +12252,109 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseListDropoutSignal"
+      security:
+      - bearerAuth: []
+  /api/v1/dashboards/specialized/cohorts:
+    get:
+      tags:
+      - specialized-analytics-controller
+      operationId: getSpecializedCohorts
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCohortReport"
       security:
       - bearerAuth: []
   /api/v1/dashboards/skill-gaps:
@@ -12978,20 +13387,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseListCareerTrainingSuggestion"
-      security:
-      - bearerAuth: []
-  /api/v1/career-skills/catalog:
-    get:
-      tags:
-      - career-skills-catalog-controller
-      operationId: careerCatalogOptions
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseCareerCatalogOptions"
       security:
       - bearerAuth: []
   /api/v1/career-progress/exit-options:
@@ -15205,6 +15600,698 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseEmploymentExitFactResponse"
+  /api/v1/analytics/export/specialized-outreach/json:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportSpecializedOutreachJson
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpecializedOutreach"
+      security:
+      - bearerAuth: []
+  /api/v1/analytics/export/specialized-outreach/csv:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportSpecializedOutreachCsv
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StreamingResponseBody"
+      security:
+      - bearerAuth: []
+  /api/v1/analytics/export/specialized-outcomes/json:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportSpecializedOutcomesJson
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpecializedOutcomes"
+      security:
+      - bearerAuth: []
+  /api/v1/analytics/export/specialized-outcomes/csv:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportSpecializedOutcomesCsv
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                $ref: "#/components/schemas/StreamingResponseBody"
+      security:
+      - bearerAuth: []
+  /api/v1/analytics/export/specialized-operations/json:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportOperationsJson
+      parameters:
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationsMisReport"
+      security:
+      - bearerAuth: []
+  /api/v1/analytics/export/specialized-operations/csv:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportOperationsCsv
+      parameters:
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: days
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 30
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+      security:
+      - bearerAuth: []
+  /api/v1/analytics/export/specialized-cohorts/json:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportSpecializedCohortsJson
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CohortReport"
+      security:
+      - bearerAuth: []
+  /api/v1/analytics/export/specialized-cohorts/csv:
+    get:
+      tags:
+      - specialized-mis-export-controller
+      operationId: exportSpecializedCohortsCsv
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+      security:
+      - bearerAuth: []
   /api/v1/analytics/export/qpr/json:
     get:
       tags:
@@ -15640,6 +16727,18 @@ paths:
                 $ref: "#/components/schemas/ApiResponseListColumn"
       security:
       - bearerAuth: []
+  /api/v1/admin/users/provisioned:
+    get:
+      tags:
+      - Admin User Provisioning
+      operationId: getProvisionedAccounts
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListUserResponse"
   /api/v1/admin/onboarding/applications:
     get:
       tags:
@@ -20682,6 +21781,82 @@ components:
         deletedAt:
           type: string
           format: date-time
+    RoleProfileInput:
+      type: object
+      properties:
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkillTag"
+          maxItems: 20
+          minItems: 0
+      required:
+      - skills
+    SkillTag:
+      type: object
+      properties:
+        skillId:
+          type: integer
+          format: int64
+        levelId:
+          type: integer
+          format: int64
+      required:
+      - levelId
+      - skillId
+    ApiResponseRoleProfile:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/RoleProfile"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    RoleProfile:
+      type: object
+      properties:
+        jobRoleId:
+          type: integer
+          format: int64
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleProfileSkill"
+    RoleProfileSkill:
+      type: object
+      properties:
+        skillId:
+          type: integer
+          format: int64
+        label:
+          type: string
+        levelId:
+          type: integer
+          format: int64
     UpdateDataQualityRuleRequest:
       type: object
       properties:
@@ -21288,18 +22463,6 @@ components:
         deletedAt:
           type: string
           format: date-time
-    RoleRequirement:
-      type: object
-      properties:
-        skillId:
-          type: integer
-          format: int64
-        levelId:
-          type: integer
-          format: int64
-      required:
-      - levelId
-      - skillId
     SaveCareerSkills:
       type: object
       properties:
@@ -24080,6 +25243,21 @@ components:
         submittedAt:
           type: string
           format: date-time
+    PayChange:
+      type: object
+      properties:
+        effectiveFrom:
+          type: string
+          format: date
+        pay:
+          type: number
+        payFrequencyId:
+          type: integer
+          format: int64
+      required:
+      - effectiveFrom
+      - pay
+      - payFrequencyId
     CreateTraineeAssessmentRequest:
       type: object
       properties:
@@ -25435,6 +26613,58 @@ components:
           type:
           - string
           - "null"
+    CareerCatalogEntry:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 0
+        parentId:
+          type: integer
+          format: int64
+      required:
+      - name
+    ApiResponseCareerSkillsOption:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/CareerSkillsOption"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    CareerSkillsOption:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
     ConfirmPlacementRequest:
       type: object
       properties:
@@ -25454,18 +26684,6 @@ components:
       - joiningDate
       - offeredPay
       - payFrequencyId
-    SkillTag:
-      type: object
-      properties:
-        skillId:
-          type: integer
-          format: int64
-        levelId:
-          type: integer
-          format: int64
-      required:
-      - levelId
-      - skillId
     VacancyRequest:
       type: object
       properties:
@@ -26270,58 +27488,6 @@ components:
         jobId:
           type: integer
           format: int64
-    CareerCatalogEntry:
-      type: object
-      properties:
-        name:
-          type: string
-          maxLength: 200
-          minLength: 0
-        parentId:
-          type: integer
-          format: int64
-      required:
-      - name
-    ApiResponseCareerSkillsOption:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/CareerSkillsOption"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    CareerSkillsOption:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        name:
-          type: string
     ScheduleRequest:
       type: object
       properties:
@@ -27173,27 +28339,6 @@ components:
           format: int64
       required:
       - assessmentCode
-    ProvisionSuperAdminRequest:
-      type: object
-      properties:
-        username:
-          type: string
-          maxLength: 80
-          minLength: 3
-        email:
-          type: string
-          format: email
-          minLength: 1
-        password:
-          type: string
-          maxLength: 100
-          minLength: 8
-        fullName:
-          type: string
-      required:
-      - email
-      - password
-      - username
     ProvisionGovernmentAdminRequest:
       type: object
       properties:
@@ -27214,7 +28359,7 @@ components:
         roleCode:
           type: string
           minLength: 1
-          pattern: ^(government_admin|state_admin|government_officer|district_officer|analyst)$
+          pattern: ^(state_admin|district_officer)$
         organizationId:
           type: integer
           format: int64
@@ -31107,6 +32252,49 @@ components:
           format: int64
         label:
           type: string
+    ApiResponseCareerCatalogOptions:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/CareerCatalogOptions"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    CareerCatalogOptions:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/CareerSkillsOption"
+        sectors:
+          type: array
+          items:
+            $ref: "#/components/schemas/CareerSkillsOption"
     ApiResponseReferences:
       type: object
       description: Standard generic envelope for REST API responses
@@ -31934,6 +33122,18 @@ components:
         count:
           type: integer
           format: int64
+    PairedWages:
+      type: object
+      properties:
+        trainees:
+          type: integer
+          format: int64
+        medianBeforePay:
+          type: number
+        medianAfterPay:
+          type: number
+        medianChangePct:
+          type: number
     WageDistributions:
       type: object
       properties:
@@ -31953,6 +33153,415 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Bucket"
+        pairedWages:
+          $ref: "#/components/schemas/PairedWages"
+    ApiResponseSpecializedOutreach:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/SpecializedOutreach"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    CurrentVerificationMethodCounts:
+      type: object
+      properties:
+        methodCode:
+          type: string
+        method:
+          type: string
+        recorded:
+          type: integer
+          format: int64
+        verified:
+          type: integer
+          format: int64
+        rejected:
+          type: integer
+          format: int64
+        other:
+          type: integer
+          format: int64
+        withEvidence:
+          type: integer
+          format: int64
+    DirectJobRecordCounts:
+      type: object
+      properties:
+        traineeReported:
+          type: integer
+          format: int64
+        employerConfirmed:
+          type: integer
+          format: int64
+    OutreachAssignmentCounts:
+      type: object
+      properties:
+        source:
+          type: string
+        scheduled:
+          type: integer
+          format: int64
+        due:
+          type: integer
+          format: int64
+        upcoming:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+        unavailable:
+          type: integer
+          format: int64
+        cancelled:
+          type: integer
+          format: int64
+    OutreachSurveyCounts:
+      type: object
+      properties:
+        purposeCode:
+          type: string
+        purpose:
+          type: string
+        assigned:
+          type: integer
+          format: int64
+        due:
+          type: integer
+          format: int64
+        assignedSubmitted:
+          type: integer
+          format: int64
+        directSubmitted:
+          type: integer
+          format: int64
+    SpecializedOutreach:
+      type: object
+      properties:
+        followups:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutreachAssignmentCounts"
+        surveys:
+          type: array
+          items:
+            $ref: "#/components/schemas/OutreachSurveyCounts"
+        requests:
+          $ref: "#/components/schemas/VerificationRequestCounts"
+        directJobs:
+          $ref: "#/components/schemas/DirectJobRecordCounts"
+        methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/CurrentVerificationMethodCounts"
+    VerificationRequestCounts:
+      type: object
+      properties:
+        open:
+          type: integer
+          format: int64
+        overdue:
+          type: integer
+          format: int64
+        verified:
+          type: integer
+          format: int64
+        rejected:
+          type: integer
+          format: int64
+        otherOutcomes:
+          type: integer
+          format: int64
+        closedWithoutOutcome:
+          type: integer
+          format: int64
+    ApiResponseSpecializedOutcomes:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/SpecializedOutcomes"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    EmploymentFollowupCoverage:
+      type: object
+      properties:
+        source:
+          type: string
+        scheduled:
+          type: integer
+          format: int64
+        due:
+          type: integer
+          format: int64
+        completed:
+          type: integer
+          format: int64
+    EmploymentSeparations:
+      type: object
+      properties:
+        voluntary:
+          type: integer
+          format: int64
+        involuntary:
+          type: integer
+          format: int64
+        other:
+          type: integer
+          format: int64
+    JobGoalSkillGap:
+      type: object
+      properties:
+        skillId:
+          type: integer
+          format: int64
+        skill:
+          type: string
+        trainees:
+          type: integer
+          format: int64
+        missingLevels:
+          type: integer
+          format: int64
+        belowRequiredLevels:
+          type: integer
+          format: int64
+    JobRetentionMilestone:
+      type: object
+      properties:
+        months:
+          type: integer
+          format: int32
+        eligibleTrainees:
+          type: integer
+          format: int64
+        retainedTrainees:
+          type: integer
+          format: int64
+        ratePct:
+          type: number
+    ScopedEmploymentExit:
+      type: object
+      properties:
+        reason:
+          type: string
+        nature:
+          type: string
+        events:
+          type: integer
+          format: int64
+        trainees:
+          type: integer
+          format: int64
+    ScopedUnemploymentReason:
+      type: object
+      properties:
+        reason:
+          type: string
+        periods:
+          type: integer
+          format: int64
+        trainees:
+          type: integer
+          format: int64
+        averageDays:
+          type: number
+    SpecializedOutcomes:
+      type: object
+      properties:
+        retention:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobRetentionMilestone"
+        followups:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmploymentFollowupCoverage"
+        skillGaps:
+          type: array
+          items:
+            $ref: "#/components/schemas/JobGoalSkillGap"
+        vacancySkillDemand:
+          type: array
+          items:
+            $ref: "#/components/schemas/VacancySkillDemand"
+        trainingChoices:
+          $ref: "#/components/schemas/TrainingSuggestionChoices"
+        unemployment:
+          $ref: "#/components/schemas/UnemploymentOutcomes"
+        unemploymentReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScopedUnemploymentReason"
+        exitReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScopedEmploymentExit"
+        separations:
+          $ref: "#/components/schemas/EmploymentSeparations"
+    TrainingSuggestionChoices:
+      type: object
+      properties:
+        interested:
+          type: integer
+          format: int64
+        dismissed:
+          type: integer
+          format: int64
+        interestedAndEnrolled:
+          type: integer
+          format: int64
+    UnemploymentOutcomes:
+      type: object
+      properties:
+        currentTrainees:
+          type: integer
+          format: int64
+        periods:
+          type: integer
+          format: int64
+        reemployedPeriods:
+          type: integer
+          format: int64
+        averageDays:
+          type: number
+        reemploymentRatePct:
+          type: number
+    VacancySkillDemand:
+      type: object
+      properties:
+        skillId:
+          type: integer
+          format: int64
+        skill:
+          type: string
+        roleId:
+          type: integer
+          format: int64
+        role:
+          type: string
+        sector:
+          type: string
+        districtId:
+          type: integer
+          format: int64
+        district:
+          type: string
+        state:
+          type: string
+        postings:
+          type: integer
+          format: int64
+        openings:
+          type: integer
+          format: int64
+        upcomingBatches:
+          type: integer
+          format: int64
+    ApiResponseOperationsMisReport:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/OperationsMisReport"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    IncidentDay:
+      type: object
+      properties:
+        day:
+          type: string
+          format: date
+        errors:
+          type: integer
+          format: int64
+        critical:
+          type: integer
+          format: int64
+    OperationsMisReport:
+      type: object
+      properties:
+        scorecard:
+          $ref: "#/components/schemas/OperationalDataQualityScorecardResponse"
+        health:
+          $ref: "#/components/schemas/OperationalSystemHealthResponse"
+        incidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncidentDay"
     ApiResponseListIncidentDay:
       type: object
       description: Standard generic envelope for REST API responses
@@ -31987,18 +33596,6 @@ components:
           type: string
           description: Unique correlation identifier for request tracing across services
           example: c8f9b2a1-0000-4000-a000-000000000001
-    IncidentDay:
-      type: object
-      properties:
-        day:
-          type: string
-          format: date
-        errors:
-          type: integer
-          format: int64
-        critical:
-          type: integer
-          format: int64
     ApiResponseExitAreas:
       type: object
       description: Standard generic envelope for REST API responses
@@ -32104,6 +33701,52 @@ components:
         candidatesWithSignal:
           type: integer
           format: int64
+        candidatesMonitored:
+          type: integer
+          format: int64
+    ApiResponseCohortReport:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/CohortReport"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    CohortReport:
+      type: object
+      properties:
+        wages:
+          $ref: "#/components/schemas/WageDistributions"
+        exits:
+          $ref: "#/components/schemas/ExitAreas"
+        signals:
+          type: array
+          items:
+            $ref: "#/components/schemas/DropoutSignal"
     ApiResponseSkillGapDashboardResponse:
       type: object
       description: Standard generic envelope for REST API responses
@@ -33211,6 +34854,18 @@ components:
           type: number
         avgSalaryChangePct:
           type: number
+        pairedTraineeCount:
+          type: integer
+          format: int64
+        medianSalaryChangePct:
+          type: number
+        medianFirstRecordedSalary:
+          type: number
+        medianLatestRecordedSalary:
+          type: number
+        firstPaySampleCount:
+          type: integer
+          format: int64
     EconomicOutcomeSummaryResponse:
       type: object
       properties:
@@ -34482,49 +36137,6 @@ components:
           type: boolean
         relatedToJobGoal:
           type: boolean
-    ApiResponseCareerCatalogOptions:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/CareerCatalogOptions"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    CareerCatalogOptions:
-      type: object
-      properties:
-        categories:
-          type: array
-          items:
-            $ref: "#/components/schemas/CareerSkillsOption"
-        sectors:
-          type: array
-          items:
-            $ref: "#/components/schemas/CareerSkillsOption"
     ApiResponseExitOptions:
       type: object
       description: Standard generic envelope for REST API responses
@@ -38370,6 +39982,40 @@ components:
           type: string
         label:
           type: string
+    ApiResponseListUserResponse:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          type: array
+          description: Payload data of type T
+          items:
+            $ref: "#/components/schemas/UserResponse"
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
     ApiResponseListOnboardingApplicationResponse:
       type: object
       description: Standard generic envelope for REST API responses

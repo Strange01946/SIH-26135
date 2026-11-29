@@ -23,7 +23,7 @@ public class ProvisionGovernmentAdminRequest {
 
   @NotBlank(message = "Role code is required")
   @Pattern(
-      regexp = "^(government_admin|state_admin|government_officer|district_officer|analyst)$",
+      regexp = "^(state_admin|district_officer)$",
       message = "Select a supported government role"
   )
   private String roleCode;

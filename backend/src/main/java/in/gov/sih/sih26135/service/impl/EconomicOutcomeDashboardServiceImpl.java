@@ -270,7 +270,12 @@ public class EconomicOutcomeDashboardServiceImpl implements EconomicOutcomeDashb
           p.spellCount(),
           p.avgFirstRecordedSalary(),
           p.avgLatestRecordedSalary(),
-          p.avgSalaryChangePct()
+          p.avgSalaryChangePct(),
+          p.pairedTraineeCount(),
+          p.medianSalaryChangePct(),
+          p.medianFirstRecordedSalary(),
+          p.medianLatestRecordedSalary(),
+          p.firstPaySampleCount()
       ));
     }
 

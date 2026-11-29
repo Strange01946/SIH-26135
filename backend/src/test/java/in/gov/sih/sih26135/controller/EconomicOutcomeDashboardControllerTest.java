@@ -110,7 +110,8 @@ class EconomicOutcomeDashboardControllerTest {
     List<CourseWageProgressionResponse> courses = List.of(
         new CourseWageProgressionResponse(
             101L, "CRS-JAVA", "Full Stack Java", 200L,
-            new BigDecimal("20000.00"), new BigDecimal("28000.00"), new BigDecimal("40.00")
+            new BigDecimal("20000.00"), new BigDecimal("28000.00"), new BigDecimal("40.00"), 120L, new BigDecimal("35.00"),
+            new BigDecimal("19000.00"), new BigDecimal("25500.00"), 120L
         )
     );
 

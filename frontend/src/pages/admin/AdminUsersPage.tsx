@@ -1,539 +1,190 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { StateDistrictFields } from '@/components/common/StateDistrictFields';
-import {
-  listUsers,
-  provisionAssessor,
-  provisionGovernmentAdmin,
-  provisionSuperAdmin,
-  type AdminUserResponse,
-} from '@/api/adminApi';
-import {
-  getRegistrationReferenceData,
-  type RegistrationReferenceData,
-} from '@/api/registrationApi';
-import { useAuth } from '@/context/AuthContext';
-import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { listProvisionedUsers, listUsers, provisionAssessor, provisionGovernmentAdmin, type AdminUserResponse } from '@/api/adminApi';
+import { getRegistrationReferenceData, type RegistrationReferenceData } from '@/api/registrationApi';
 import type { ApiError } from '@/api/types';
+import { Modal } from '@/components/common/Modal';
+import { StateDistrictFields } from '@/components/common/StateDistrictFields';
+import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
+import { useAuth } from '@/context/AuthContext';
 
-export function AdminUsersPage(): React.JSX.Element {
-  const { hasRole, hasAuthority } = useAuth();
-  const isSuperAdmin = hasRole('ROLE_super_admin') || hasRole('super_admin');
-  const canProvisionGovAdmin = isSuperAdmin || hasAuthority('user.manage');
-  const canProvisionAssessor =
-    isSuperAdmin ||
-    hasRole('ROLE_government_admin') ||
-    hasRole('ROLE_government_officer') ||
-    hasAuthority('user.manage');
-  const canProvisionAny = isSuperAdmin || canProvisionGovAdmin || canProvisionAssessor;
+const roles = { district_officer: 'District Officer', state_admin: 'State Admin', assessor: 'Assessor' } as const;
+type ProvisioningRole = keyof typeof roles;
 
+export function AdminUsersPage() {
+  const { user, hasRole } = useAuth();
+  const superAdmin = hasRole('ROLE_super_admin');
+  const stateAdmin = hasRole('ROLE_state_admin');
+  const districtOfficer = hasRole('ROLE_district_officer');
+  const allowedRoles: ProvisioningRole[] = superAdmin ? ['district_officer', 'state_admin', 'assessor']
+    : stateAdmin ? ['district_officer', 'assessor'] : districtOfficer ? ['assessor'] : [];
   const [users, setUsers] = useState<AdminUserResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [directoryError, setDirectoryError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
-  // Geographic Reference Data State
-  const [refData, setRefData] = useState<RegistrationReferenceData | null>(null);
-  const [refError, setRefError] = useState(false);
-
-  // Modal State
-  const [showModal, setShowModal] = useState(false);
-  const [provisionTab, setProvisionTab] = useState<'assessor' | 'gov' | 'super'>('assessor');
-  const [submitting, setSubmitting] = useState(false);
-
-  // Assessor Form
-  const [assessorForm, setAssessorForm] = useState({
-    username: '',
-    email: '',
-    password: '',
-    fullName: '',
-    phone: '',
-    stateId: 0,
-    districtId: 0,
-  });
-
-  // Gov Admin Form
-  const [govForm, setGovForm] = useState({
-    username: '',
-    email: '',
-    password: '',
-    fullName: '',
-    roleCode: 'district_officer' as 'government_admin' | 'state_admin' | 'government_officer' | 'district_officer' | 'analyst',
-    stateId: 0,
-    districtId: 0,
-  });
-
-  // Super Admin Form
-  const [superForm, setSuperForm] = useState({
-    username: '',
-    email: '',
-    password: '',
-    fullName: '',
-  });
-
-  const loadGeography = useCallback(async () => {
-    setRefError(false);
-    try {
-      const data = await getRegistrationReferenceData();
-      if (!data.states.length || !data.districts.length) setRefError(true);
-      else setRefData(data);
-    } catch {
-      setRefError(true);
-    }
-  }, []);
-  useEffect(() => { void loadGeography(); }, [loadGeography]);
-  const requiresJurisdiction = ['district_officer', 'government_officer', 'state_admin'].includes(govForm.roleCode);
-
-  const fetchUsers = useCallback(async () => {
+  const refresh = useCallback(async () => {
     setLoading(true);
-    setErrorMsg(null);
+    setDirectoryError('');
     try {
-      const data = await listUsers();
-      setUsers(data);
-    } catch (err) {
-      const apiErr = err as ApiError;
-      setErrorMsg(apiErr.message || 'Failed to load users.');
+      setUsers(await (superAdmin ? listUsers() : listProvisionedUsers()));
+    } catch (error) {
+      setDirectoryError((error as ApiError).message || 'Unable to load the user directory.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [superAdmin, user?.id]);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [fetchUsers]);
-
-  const handleProvisionAssessor = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await provisionAssessor({
-        username: assessorForm.username.trim(),
-        email: assessorForm.email.trim(),
-        password: assessorForm.password,
-        fullName: assessorForm.fullName || undefined,
-        phone: assessorForm.phone || undefined,
-        stateId: assessorForm.stateId || undefined,
-        districtId: assessorForm.districtId || undefined,
-      });
-      setSuccessMsg(`Assessor "${res.username}" provisioned successfully with assessor authorities.`);
-      setShowModal(false);
-      setAssessorForm({ username: '', email: '', password: '', fullName: '', phone: '', stateId: 0, districtId: 0 });
-      await fetchUsers();
-    } catch (err) {
-      const apiErr = err as ApiError;
-      setErrorMsg(apiErr.message || 'Failed to provision assessor.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleProvisionGov = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await provisionGovernmentAdmin({
-        username: govForm.username.trim(),
-        email: govForm.email.trim(),
-        password: govForm.password,
-        fullName: govForm.fullName || undefined,
-        roleCode: govForm.roleCode,
-        stateId: govForm.stateId || undefined,
-        districtId: govForm.districtId || undefined,
-      });
-      setSuccessMsg(`Government officer "${res.username}" provisioned with role "${govForm.roleCode}".`);
-      setShowModal(false);
-      setGovForm({ username: '', email: '', password: '', fullName: '', roleCode: 'district_officer', stateId: 0, districtId: 0 });
-      await fetchUsers();
-    } catch (err) {
-      const apiErr = err as ApiError;
-      setErrorMsg(apiErr.message || 'Failed to provision government user.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleProvisionSuper = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setErrorMsg(null);
-    setSuccessMsg(null);
-    try {
-      const res = await provisionSuperAdmin({
-        username: superForm.username.trim(),
-        email: superForm.email.trim(),
-        password: superForm.password,
-        fullName: superForm.fullName || undefined,
-      });
-      setSuccessMsg(`Super Administrator "${res.username}" provisioned successfully.`);
-      setShowModal(false);
-      setSuperForm({ username: '', email: '', password: '', fullName: '' });
-      await fetchUsers();
-    } catch (err) {
-      const apiErr = err as ApiError;
-      setErrorMsg(apiErr.message || 'Failed to provision super admin.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  useEffect(() => { void refresh(); }, [refresh]);
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-navy">
-            User Accounts & Role Provisioning
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Manage platform users and provision specialized assessor, officer, and administrative accounts.
-          </p>
+          <h1 className="text-2xl font-bold text-navy">User Accounts &amp; Role Provisioning</h1>
+          {!superAdmin && <p className="mt-1 text-sm text-slate-600">Accounts you provisioned</p>}
         </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={fetchUsers}
-            disabled={loading}
-            className="btn-secondary text-xs px-3 py-2"
-          >
-            Refresh
-          </button>
-          {canProvisionAny && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowModal(true);
-                setErrorMsg(null);
-                setSuccessMsg(null);
-                if (canProvisionAssessor) setProvisionTab('assessor');
-                else if (canProvisionGovAdmin) setProvisionTab('gov');
-                else if (isSuperAdmin) setProvisionTab('super');
-              }}
-              className="btn-primary text-xs px-4 py-2 font-medium"
-            >
-              + Provision Privileged User
-            </button>
-          )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-secondary" disabled={loading} onClick={() => void refresh()}>Refresh</button>
+          {allowedRoles.length > 0 && <button type="button" className="btn-primary" onClick={() => {
+            setSuccess('');
+            setFormOpen(true);
+          }}>+ Provision Privileged User</button>}
         </div>
-      </div>
-
-      {/* Notifications */}
-      {successMsg && (
-        <div className="p-4 rounded-md bg-emerald-50 border border-emerald-200 text-sm text-emerald-800">
-          {successMsg}
-        </div>
-      )}
-      {errorMsg && (
-        <div className="p-4 rounded-md bg-red-50 border border-red-200 text-sm text-red-800">
-          {errorMsg}
-        </div>
-      )}
-
-      {/* User Table */}
-      {loading ? (
-        <div className="py-12 flex flex-col items-center gap-3">
-          <LoadingSpinner size="lg" />
-          <span className="text-sm text-gray-500">Loading user directory...</span>
-        </div>
-      ) : users.length === 0 ? (
-        <div className="text-center py-12 bg-white rounded-lg border border-dashed p-8">
-          <p className="text-gray-500 text-sm">No user records found.</p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200 text-sm">
-              <thead className="bg-gray-50 text-gray-700 uppercase font-semibold text-xs tracking-wider">
-                <tr>
-                  <th scope="col" className="px-4 py-3 text-left">User ID</th>
-                  <th scope="col" className="px-4 py-3 text-left">Username</th>
-                  <th scope="col" className="px-4 py-3 text-left">Email Address</th>
-                  <th scope="col" className="px-4 py-3 text-left">Status</th>
-                  <th scope="col" className="px-4 py-3 text-left">Last Login</th>
-                  <th scope="col" className="px-4 py-3 text-left">Created</th>
+      </header>
+      {success && <p role="status" className="rounded-md border border-green-200 bg-green-50 p-3 text-sm text-green-900">{success}</p>}
+      {directoryError && <p role="alert" className="form-error">{directoryError}</p>}
+      {loading ? <LoadingSpinner label="Loading user directory" /> : users.length > 0 ? (
+        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <table className="w-full text-left text-sm" aria-label="User directory">
+            <thead className="bg-slate-50 text-slate-700">
+              <tr>{['User ID', 'Username', 'Email address', 'Status', 'Last login', 'Created'].map(label => (
+                <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
+              ))}</tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200">
+              {users.map(account => (
+                <tr key={account.id}>
+                  <td className="px-4 py-3 text-slate-600">#{account.id}</td>
+                  <th scope="row" className="px-4 py-3 font-medium">{account.username}</th>
+                  <td className="px-4 py-3">{account.email}</td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2 py-1 text-xs font-semibold ${account.userStatusId === 2
+                      ? 'bg-green-100 text-green-900' : 'bg-slate-100 text-slate-700'}`}>
+                      {account.userStatusCode ?? 'Unknown'}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                    {account.lastLoginAt ? new Date(account.lastLoginAt).toLocaleString('en-IN') : 'Never'}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">{new Date(account.createdAt).toLocaleDateString('en-IN')}</td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 bg-white">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-gray-50/80 transition-colors">
-                    <td className="px-4 py-3 font-mono text-xs text-gray-500">#{u.id}</td>
-                    <td className="px-4 py-3 font-medium text-gray-900">{u.username}</td>
-                    <td className="px-4 py-3 text-gray-600">{u.email}</td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex px-2 py-0.5 rounded-full text-xs font-bold ${
-                          u.userStatusId === 2
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : u.userStatusId === 1
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}
-                      >
-                        {u.userStatusCode || (u.userStatusId === 2 ? 'ACTIVE' : u.userStatusId === 1 ? 'PENDING' : 'INACTIVE')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
-                      {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never'}
-                    </td>
-                    <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
-                      {new Date(u.createdAt).toLocaleDateString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
-      )}
-
-      {/* Provisioning Modal */}
-      {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white rounded-lg shadow-xl max-w-lg w-full p-6">
-            <div className="flex items-center justify-between border-b pb-3 mb-4">
-              <h3 className="text-lg font-bold text-gray-900">Provision Privileged User Account</h3>
-              <button
-                type="button"
-                onClick={() => setShowModal(false)}
-                className="text-gray-400 hover:text-gray-600 font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Role Provision Tabs */}
-            <div className="flex border-b mb-4 text-xs font-semibold">
-              {canProvisionAssessor && (
-                <button
-                  type="button"
-                  onClick={() => setProvisionTab('assessor')}
-                  className={`flex-1 py-2 text-center border-b-2 ${
-                    provisionTab === 'assessor'
-                      ? 'border-navy text-navy font-bold'
-                      : 'border-transparent text-gray-500 hover:text-navy'
-                  }`}
-                >
-                  Assessor
-                </button>
-              )}
-              {canProvisionGovAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setProvisionTab('gov')}
-                  className={`flex-1 py-2 text-center border-b-2 ${
-                    provisionTab === 'gov'
-                      ? 'border-navy text-navy font-bold'
-                      : 'border-transparent text-gray-500 hover:text-navy'
-                  }`}
-                >
-                  Government Admin
-                </button>
-              )}
-              {isSuperAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setProvisionTab('super')}
-                  className={`flex-1 py-2 text-center border-b-2 ${
-                    provisionTab === 'super'
-                      ? 'border-navy text-navy font-bold'
-                      : 'border-transparent text-gray-500 hover:text-navy'
-                  }`}
-                >
-                  Super Admin
-                </button>
-              )}
-            </div>
-
-            {/* Assessor Form */}
-            {provisionTab !== 'super' && refError && (
-              <div className="flex flex-wrap items-center gap-2 text-sm text-red-800" role="alert">
-                <span>The location directory is unavailable.</span>
-                <button type="button" className="btn-secondary" onClick={() => void loadGeography()}>Retry locations</button>
-              </div>
-            )}
-            {provisionTab === 'assessor' && (
-              <form onSubmit={handleProvisionAssessor} className="space-y-4 text-sm">
-                <p className="text-xs text-gray-500">
-                  Assigns role 10 (ROLE_assessor) with authorities to conduct evaluations and manage trainee assessments.
-                </p>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Username *</label>
-                  <input
-                    type="text"
-                    required
-                    value={assessorForm.username}
-                    onChange={(e) => setAssessorForm({ ...assessorForm, username: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={assessorForm.email}
-                    onChange={(e) => setAssessorForm({ ...assessorForm, email: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Password *</label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={assessorForm.password}
-                    onChange={(e) => setAssessorForm({ ...assessorForm, password: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Full Name</label>
-                  <input
-                    type="text"
-                    value={assessorForm.fullName}
-                    onChange={(e) => setAssessorForm({ ...assessorForm, fullName: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <StateDistrictFields prefix="assessor" reference={refData}
-                    stateId={assessorForm.stateId} districtId={assessorForm.districtId} disabled={!refData || refError}
-                    onChange={(stateId, districtId) => setAssessorForm((form) => ({ ...form, stateId, districtId }))} />
-                </div>
-                <div className="flex justify-end gap-3 pt-3 border-t">
-                  <button type="button" onClick={() => setShowModal(false)} className="btn-secondary text-xs">
-                    Cancel
-                  </button>
-                  <button type="submit" disabled={submitting} className="btn-primary text-xs">
-                    {submitting ? 'Provisioning...' : 'Provision Assessor'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Gov Admin Form */}
-            {provisionTab === 'gov' && (
-              <form onSubmit={handleProvisionGov} className="space-y-4 text-sm">
-                <p className="text-xs text-gray-500">
-                  Provision government department officers and state analysts.
-                </p>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Role Classification *</label>
-                  <select
-                    value={govForm.roleCode}
-                    onChange={(e) => setGovForm({ ...govForm, roleCode: e.target.value as typeof govForm.roleCode,
-                      districtId: e.target.value === 'state_admin' ? 0 : govForm.districtId })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none bg-white"
-                  >
-                    <option value="district_officer">District Officer (district_officer)</option>
-                    <option value="government_officer">Government Officer (government_officer)</option>
-                    <option value="government_admin">Government Administrator (government_admin)</option>
-                    <option value="state_admin">State Administrator (state_admin)</option>
-                    <option value="analyst">Policy Analyst (analyst)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Username *</label>
-                  <input
-                    type="text"
-                    required
-                    value={govForm.username}
-                    onChange={(e) => setGovForm({ ...govForm, username: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={govForm.email}
-                    onChange={(e) => setGovForm({ ...govForm, email: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Password *</label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={govForm.password}
-                    onChange={(e) => setGovForm({ ...govForm, password: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <StateDistrictFields prefix="gov" reference={refData} required={requiresJurisdiction}
-                    showDistrict={govForm.roleCode !== 'state_admin'}
-                    stateId={govForm.stateId} districtId={govForm.districtId} disabled={!refData || refError}
-                    onChange={(stateId, districtId) => setGovForm((form) => ({ ...form, stateId, districtId }))} />
-                </div>
-                <div className="flex justify-end gap-3 pt-3 border-t">
-                  <button type="button" onClick={() => setShowModal(false)} className="btn-secondary text-xs">
-                    Cancel
-                  </button>
-                  <button type="submit" disabled={submitting || (requiresJurisdiction && (!refData || refError))} className="btn-primary text-xs">
-                    {submitting ? 'Provisioning...' : 'Provision Officer'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Super Admin Form */}
-            {provisionTab === 'super' && (
-              <form onSubmit={handleProvisionSuper} className="space-y-4 text-sm">
-                <p className="text-xs text-amber-700 bg-amber-50 p-2 rounded border border-amber-200">
-                  Warning: Super Administrators have unrestricted platform permissions across all tenants and security settings.
-                </p>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Username *</label>
-                  <input
-                    type="text"
-                    required
-                    value={superForm.username}
-                    onChange={(e) => setSuperForm({ ...superForm, username: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Email *</label>
-                  <input
-                    type="email"
-                    required
-                    value={superForm.email}
-                    onChange={(e) => setSuperForm({ ...superForm, email: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Password *</label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={superForm.password}
-                    onChange={(e) => setSuperForm({ ...superForm, password: e.target.value })}
-                    className="w-full px-3 py-2 border rounded-md text-xs focus:ring-1 focus:ring-navy focus:outline-none"
-                  />
-                </div>
-                <div className="flex justify-end gap-3 pt-3 border-t">
-                  <button type="button" onClick={() => setShowModal(false)} className="btn-secondary text-xs">
-                    Cancel
-                  </button>
-                  <button type="submit" disabled={submitting} className="btn-primary text-xs bg-red-600 hover:bg-red-700 border-red-700">
-                    {submitting ? 'Provisioning...' : 'Provision Super Admin'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+      ) : !directoryError && <p className="card text-sm text-slate-600">No user records found.</p>}
+      {formOpen && allowedRoles.length > 0 && (
+        <ProvisionUserForm allowedRoles={allowedRoles} assignedState={stateAdmin ? user?.stateId ?? 0 : undefined}
+          onClose={() => setFormOpen(false)} onCreated={(account, role) => {
+            setSuccess(`${roles[role]} “${account.username}” created.`);
+            setFormOpen(false);
+            void refresh();
+          }} />
       )}
     </div>
+  );
+}
+
+function ProvisionUserForm({ allowedRoles, assignedState, onClose, onCreated }: {
+  allowedRoles: ProvisioningRole[]; assignedState?: number;
+  onClose: () => void; onCreated: (account: AdminUserResponse, role: ProvisioningRole) => void;
+}) {
+  const [role, setRole] = useState(allowedRoles[0]);
+  const [location, setLocation] = useState({ stateId: 0, districtId: 0 });
+  const [reference, setReference] = useState<RegistrationReferenceData | null>(null);
+  const [locationError, setLocationError] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const assessor = role === 'assessor';
+  const lockState = role === 'district_officer' && assignedState != null;
+  const stateId = lockState ? assignedState : location.stateId;
+  const districtId = location.districtId;
+  const locationAvailable = reference != null && !locationError;
+  const ready = assessor || (locationAvailable && stateId > 0 && (role === 'state_admin' || districtId > 0));
+
+  const loadLocations = useCallback(async () => {
+    setLocationError(false);
+    try {
+      const data = await getRegistrationReferenceData();
+      if (!data.states.length || !data.districts.length) setLocationError(true);
+      else setReference(data);
+    } catch {
+      setLocationError(true);
+    }
+  }, []);
+  useEffect(() => { void loadLocations(); }, [loadLocations]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending || !ready) return;
+    const form = new FormData(event.currentTarget);
+    const payload = {
+      username: String(form.get('username')).trim(),
+      email: String(form.get('email')).trim(),
+      password: String(form.get('password')),
+      stateId: stateId || undefined,
+      districtId: role === 'state_admin' ? undefined : districtId || undefined,
+    };
+    setPending(true);
+    setError('');
+    try {
+      const account = role === 'assessor' ? await provisionAssessor(payload)
+        : await provisionGovernmentAdmin({ ...payload, roleCode: role });
+      onCreated(account, role);
+    } catch (failure) {
+      setError((failure as ApiError).message || 'Unable to create the account.');
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal open title="Provision Privileged User Account" onClose={() => { if (!pending) onClose(); }}>
+      <form onSubmit={submit} className="space-y-4 p-6">
+        <label className="form-label" htmlFor="provisioning-role">Role Classification</label>
+        <select id="provisioning-role" className="form-input" value={role} disabled={pending} onChange={(event) => {
+          setRole(event.target.value as ProvisioningRole);
+          setLocation({ stateId: 0, districtId: 0 });
+          setError('');
+        }}>
+          {allowedRoles.map(code => <option key={code} value={code}>{roles[code]}</option>)}
+        </select>
+        <label className="form-label">Username *
+          <input className="form-input" name="username" autoComplete="off" required minLength={3} maxLength={80} />
+        </label>
+        <label className="form-label">Email address *
+          <input className="form-input" name="email" type="email" autoComplete="off" required maxLength={255} />
+        </label>
+        <label className="form-label">Password *
+          <input className="form-input" name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={100} />
+        </label>
+        {assessor && <p className="text-sm text-slate-600">You can select any district for an assessor.</p>}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <StateDistrictFields prefix={assessor ? 'assessor' : 'officer'} reference={reference}
+            stateId={stateId} districtId={districtId} disabled={!locationAvailable || pending}
+            stateLocked={lockState} required={!assessor} showDistrict={role !== 'state_admin'}
+            onChange={(nextState, nextDistrict) => setLocation({ stateId: nextState, districtId: nextDistrict })} />
+        </div>
+        {locationError && <p role="alert" className="form-error">Unable to load locations.{' '}
+          <button type="button" className="underline" onClick={() => void loadLocations()}>Retry</button>
+        </p>}
+        {error && <p role="alert" className="form-error">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className="btn-secondary" disabled={pending} onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn-primary" disabled={pending || !ready}>Create {roles[role]}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }

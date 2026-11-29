@@ -34,7 +34,7 @@ test('admin console shows live outcomes and updates the pending queue after appr
   const importTotals = (await importResponse.json()).data;
   const intake = page.getByRole('region', { name: 'Bulk CSV and JSON intake' });
   await expect(intake.locator('dd').nth(1)).toHaveText(display(importTotals.failedRecordCount));
-  await expect(page.getByRole('region', { name: 'Follow-up and verification' }).getByText('Claims pending verification')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Follow-up and verification' }).getByText('Open verification requests')).toBeVisible();
 
   const queue = page.getByRole('region', { name: 'Organisation onboarding' });
   const reference = `${run.id}-application`;
@@ -105,6 +105,10 @@ test('admin console gives district officers scoped operations and an onboarding 
     WHERE trainee_district_id=${smoke.run.district};`));
   expect((await districtKpis.json()).data.enrollmentCount).toBe(districtEnrollments);
   expect((await request.get(onboarding + '/' + smoke.run.application, { headers })).status()).toBe(200);
+  const outreach = page.getByRole('region', { name: 'Follow-up and verification' });
+  await expect(outreach.getByText('Open verification requests').locator('..').locator('dd')).toHaveText('1');
+  await outreach.getByRole('link', { name: 'Open outreach and verification reports' }).click();
+  await expect(page.getByRole('heading', { name: 'Employment verification requests' })).toBeVisible();
 });
 
 test('admin console retries one failed card while other live sections remain usable', async ({ page, smoke }) => {

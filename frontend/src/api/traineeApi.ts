@@ -341,6 +341,10 @@ export function saveTraineeEmployment(input: TraineeJobInput, id?: number) {
   return id ? apiPut<TraineeJobInput, number>(`${path}/${id}`, input) : apiPost<TraineeJobInput, number>(path, input);
 }
 
+export function addTraineePayChange(employmentId: number, input: { effectiveFrom: string; pay: number; payFrequencyId: number }) {
+  return apiPost<typeof input, number>(`/api/v1/trainees/me/employment-history/${employmentId}/pay-changes`, input);
+}
+
 export function getEmploymentHistory(page: number, signal?: AbortSignal) {
   return apiGetPaged<EmploymentPeriod>('/api/v1/trainees/me/employment-history', { params: { page }, signal });
 }

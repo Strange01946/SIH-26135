@@ -387,7 +387,7 @@ test('training registration, attendance, assessor evaluation and published PDFs 
   expect(openedTimetable.attendanceLocked).toBe(true);
   expect(openedTimetable.sessions.map(session => session.canMark)).toEqual([false, false]);
   await page.getByRole('link', { name: 'View locked training attendance' }).click();
-  await expect(page.getByText('Attendance is read-only because this batch is open for assessment.')).toBeVisible();
+  await expect(page.getByText(/Attendance is read-only after the batch opens for assessment/)).toBeVisible();
   await expect(traineeMark).toBeDisabled();
   await expect(remarks).toBeDisabled();
   await expect(traineeMark).toHaveValue('PRESENT');
@@ -586,4 +586,41 @@ test('training registration, attendance, assessor evaluation and published PDFs 
   expect((await historical.body()).toString('latin1')).toContain('/Title (Certificate of Competency');
   const denied = await request.get(`/api/v1/assessment-results/${pass.resultId}/document`, { headers: await login(request, run, 'trainee2') });
   expect(denied.status()).toBe(403);
+
+  await signOut(page);
+  const reviewedAsProvider = await smoke.signIn('provider', `/provider/batches/${batchId}/attendance`);
+  const lockedProvider = auth(reviewedAsProvider.accessToken);
+  await expect(traineeMark).toBeDisabled();
+  await expect(traineeMark).toHaveValue('PRESENT');
+  await expect(remarks).toBeDisabled();
+  await expect(remarks).toHaveValue('Completed the morning practical.');
+  await expect(saveButton).toHaveCount(0);
+  const finalizedTimetable = await result(await request.get(sessionsPath, { headers: lockedProvider }), 200);
+  expect(finalizedTimetable).toMatchObject({ batchStatus: 'COMPLETED', attendanceLocked: true });
+  expect(finalizedTimetable.sessions.every(session => !session.canMark)).toBe(true);
+  const rejected = await saveAt(morning, [{ enrollmentId: enrollment.id, status: 'ABSENT' }], lockedProvider);
+  expect(rejected.status()).toBe(409);
+  expect((await rejected.json()).code).toBe('ASSESSMENT_ATTENDANCE_LOCKED');
+  expect((await result(await request.get(`${sessionsPath}/${morning}`, { headers: lockedProvider }), 200)).rows)
+    .toEqual(expect.arrayContaining([expect.objectContaining({
+      enrollmentId: enrollment.id, status: 'PRESENT', remarks: 'Completed the morning practical.',
+    })]));
+
+  const [legacyBatch, legacyAttendance] = sql(`
+    SET @enrollment=(SELECT enrollment_id FROM training_enrollments WHERE enrollment_number='${run.id}-assess-enroll');
+    INSERT INTO certifications(certificate_number,trainee_id,enrollment_id,course_id,program_id,issue_date,
+      certificate_status_id,certificate_verification_status_id)
+    SELECT '${run.id}-legacy-certificate',trainee_id,enrollment_id,course_id,program_id,CURRENT_DATE,1,1
+    FROM training_enrollments WHERE enrollment_id=@enrollment;
+    SELECT e.batch_id,(SELECT MIN(a.attendance_id) FROM attendance_records a WHERE a.enrollment_id=e.enrollment_id)
+    FROM training_enrollments e WHERE e.enrollment_id=@enrollment;
+  `).split('\t').map(Number);
+  expect(sql(`SELECT COUNT(*) FROM batch_assessment_publications WHERE batch_id=${legacyBatch};`)).toBe('0');
+  expect(await result(await request.get(`${batchApi}/${legacyBatch}/attendance/sessions`, { headers: lockedProvider }), 200))
+    .toMatchObject({ attendanceLocked: true });
+  const rejectedLegacy = await request.put(`/api/v1/attendance-records/${legacyAttendance}`, {
+    headers: lockedProvider, data: { attendanceStatusId: lateStatus },
+  });
+  expect(rejectedLegacy.status()).toBe(409);
+  expect((await rejectedLegacy.json()).code).toBe('ASSESSMENT_ATTENDANCE_LOCKED');
 });

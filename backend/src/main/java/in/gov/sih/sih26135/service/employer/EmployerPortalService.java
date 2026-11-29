@@ -190,16 +190,7 @@ public class EmployerPortalService {
         input.districtId(), "Work district");
     requiredReference("SELECT engagement_type_id FROM ref_engagement_type WHERE requires_employer = 1 AND engagement_type_id = ?",
         input.engagementTypeId(), "Engagement type");
-    for (var skill : input.skills()) {
-      requiredReference("""
-          SELECT sk.skill_id FROM skills sk JOIN ref_lifecycle_status s ON s.lifecycle_status_id = sk.lifecycle_status_id
-          WHERE sk.skill_id = ? AND sk.deleted_at IS NULL AND s.status_code = 'ACTIVE'
-          """, skill.skillId(), "Skill");
-      requiredReference("SELECT skill_level_id FROM skill_levels WHERE skill_level_id = ?", skill.levelId(), "Skill level");
-    }
-    if (new HashSet<>(input.skills().stream().map(EmployerPortal.SkillTag::skillId).toList()).size() != input.skills().size()) {
-      throw new BadRequestException("Each skill may be added once.", "DUPLICATE_JOB_SKILL");
-    }
+    validateSkills(input.skills());
 
     var request = new CreateJobPostingRequest(number("JOB"), input.title().strip(), input.jobRoleId(),
         input.engagementTypeId(), stateId, input.districtId(), LocalDate.now(),
@@ -221,6 +212,61 @@ public class EmployerPortalService {
         VALUES (?, ?, ?, ?)
         """, input.skills().stream().map(skill -> new Object[] {job.id(), skill.skillId(), skill.levelId(), mandatory}).toList());
     return jdbc.queryForObject(JOB_SELECT + " AND p.job_posting_id = ?", this::vacancy, employer.id(), job.id());
+  }
+
+  public long requireActiveEmployer() {
+    return employer().id();
+  }
+
+  public EmployerPortal.RoleProfile roleProfile(long roleId) {
+    long employerId = requireActiveEmployer();
+    activeJobRole(roleId);
+    return roleProfile(employerId, roleId);
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public EmployerPortal.RoleProfile saveRoleProfile(long roleId, EmployerPortal.RoleProfileInput input) {
+    long employerId = requireActiveEmployer();
+    activeJobRole(roleId);
+    validateSkills(input.skills());
+    // The unique parent row serializes whole-profile replacements for this employer and role.
+    jdbc.update("""
+        INSERT INTO employer_role_profiles(employer_id,job_role_id) VALUES (?,?)
+        ON DUPLICATE KEY UPDATE job_role_id=employer_role_profiles.job_role_id
+        """, employerId, roleId);
+    jdbc.update("DELETE FROM employer_role_profile_skills WHERE employer_id=? AND job_role_id=?", employerId, roleId);
+    jdbc.batchUpdate("""
+        INSERT INTO employer_role_profile_skills(employer_id,job_role_id,skill_id,required_skill_level_id)
+        VALUES (?,?,?,?)
+        """, input.skills().stream().map(skill -> new Object[] {employerId, roleId, skill.skillId(), skill.levelId()}).toList());
+    return roleProfile(employerId, roleId);
+  }
+
+  @Transactional
+  public void deleteRoleProfile(long roleId) {
+    jdbc.update("DELETE FROM employer_role_profiles WHERE employer_id=? AND job_role_id=?", requireActiveEmployer(), roleId);
+  }
+
+  private EmployerPortal.RoleProfile roleProfile(long employerId, long roleId) {
+    return new EmployerPortal.RoleProfile(roleId, jdbc.query("""
+        SELECT s.skill_id,s.skill_name,x.required_skill_level_id
+        FROM employer_role_profile_skills x JOIN skills s USING (skill_id)
+        WHERE x.employer_id=? AND x.job_role_id=? AND s.deleted_at IS NULL AND s.lifecycle_status_id=1
+        ORDER BY s.skill_name,s.skill_id
+        """, (rs, row) -> new EmployerPortal.RoleProfileSkill(rs.getLong(1), rs.getString(2), rs.getLong(3)), employerId, roleId));
+  }
+
+  private void validateSkills(List<EmployerPortal.SkillTag> skills) {
+    if (new HashSet<>(skills.stream().map(EmployerPortal.SkillTag::skillId).toList()).size() != skills.size()) {
+      throw new BadRequestException("Each skill may be added once.", "DUPLICATE_JOB_SKILL");
+    }
+    for (var skill : skills) {
+      requiredReference("""
+          SELECT sk.skill_id FROM skills sk JOIN ref_lifecycle_status s ON s.lifecycle_status_id = sk.lifecycle_status_id
+          WHERE sk.skill_id = ? AND sk.deleted_at IS NULL AND s.status_code = 'ACTIVE'
+          """, skill.skillId(), "Skill");
+      requiredReference("SELECT skill_level_id FROM skill_levels WHERE skill_level_id = ?", skill.levelId(), "Skill level");
+    }
   }
 
   public PagedResponse<EmployerPortal.Placement> placements(int page, int size) {

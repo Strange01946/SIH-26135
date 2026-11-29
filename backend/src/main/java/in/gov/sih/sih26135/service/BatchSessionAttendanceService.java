@@ -28,6 +28,15 @@ public class BatchSessionAttendanceService {
   private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
   private static final Set<String> MARKABLE_BATCH_STATUSES = Set.of("ONGOING", "COMPLETED");
   private static final Set<String> NEW_MARKS = Set.of("PRESENT", "ABSENT");
+  private static final String LOCKED_FOR_ASSESSMENT = """
+      (EXISTS(SELECT 1 FROM batch_assessment_publications pub WHERE pub.batch_id=b.batch_id)
+        OR EXISTS(
+          SELECT 1 FROM training_enrollments e JOIN certifications c USING (enrollment_id)
+          JOIN ref_certificate_status s USING (certificate_status_id)
+          WHERE e.batch_id=b.batch_id AND e.trainee_id=c.trainee_id AND c.deleted_at IS NULL
+            AND s.status_code IN ('ISSUED','SUPERSEDED','REVOKED','EXPIRED')
+        ))
+      """;
   static final String SCHEDULE = """
       SELECT s.session_id,s.starts_at,s.ends_at,v.batch_id,
              ROW_NUMBER() OVER (PARTITION BY v.batch_id,DATE(s.starts_at) ORDER BY s.starts_at,s.session_id) sequence_number
@@ -73,9 +82,9 @@ public class BatchSessionAttendanceService {
   public record ScheduledTimes(LocalDateTime startsAt, LocalDateTime endsAt) {}
 
   public void requireAttendanceEditable(long batchId) {
-    if (Boolean.TRUE.equals(jdbc.queryForObject("""
-        SELECT EXISTS(SELECT 1 FROM batch_assessment_publications WHERE batch_id=?)
-        """, Boolean.class, batchId))) {
+    if (Boolean.TRUE.equals(jdbc.queryForObject(
+        "SELECT EXISTS(SELECT 1 FROM training_batches b WHERE b.batch_id=? AND " + LOCKED_FOR_ASSESSMENT + ")",
+        Boolean.class, batchId))) {
       throw attendanceLocked();
     }
   }
@@ -183,9 +192,8 @@ public class BatchSessionAttendanceService {
   private Batch ownBatch(long batchId, boolean lock) {
     var user = scope.resolveAuthenticatedUser().filter(account -> account.getTrainingProviderId() != null)
         .orElseThrow(() -> new AccessDeniedException("A training provider assignment is required."));
-    return jdbc.query("""
-        SELECT b.batch_code,c.course_name,s.status_code,
-          EXISTS(SELECT 1 FROM batch_assessment_publications pub WHERE pub.batch_id=b.batch_id) locked
+    return jdbc.query("SELECT b.batch_code,c.course_name,s.status_code," + LOCKED_FOR_ASSESSMENT + """
+          AS locked
         FROM training_batches b
         JOIN courses c USING (course_id) JOIN ref_batch_status s USING (batch_status_id)
         WHERE b.batch_id=? AND b.provider_id=? AND b.deleted_at IS NULL
@@ -197,7 +205,8 @@ public class BatchSessionAttendanceService {
   private record Batch(long id, long providerId, long actorId, String code, String title, String status, boolean attendanceLocked) {}
 
   private static ConflictException attendanceLocked() {
-    return new ConflictException("Training attendance is locked after the batch is opened for assessment.", "ASSESSMENT_ATTENDANCE_LOCKED");
+    return new ConflictException("Training attendance is locked after the batch opens for assessment or a certificate is issued.",
+        "ASSESSMENT_ATTENDANCE_LOCKED");
   }
 
   private record Slot(long id, LocalDateTime startsAt, LocalDateTime endsAt, int sequence) {

@@ -486,7 +486,7 @@ public class AuditDataQualityAndOperationsRegressionTest {
       String roleCode) {
     String sql = "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, "
         + "state_id, district_id, training_provider_id, employer_id, deleted_at, created_at, updated_at) "
-        + "VALUES (?, ?, ?, 'hash', 'argon2id', 1, ?, ?, ?, ?, "
+        + "VALUES (?, ?, ?, 'hash', 'argon2id', 2, ?, ?, ?, ?, "
         + (deletedAtExpr == null ? "NULL" : "NOW()") + ", NOW(), NOW())";
     jdbcTemplate.update(sql, userId, username, email, stateId, districtId, providerId, employerId);
     if (roleCode != null) {

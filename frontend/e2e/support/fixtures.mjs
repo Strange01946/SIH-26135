@@ -289,7 +289,8 @@ export function cleanFixtures(id) {
     ${removePublicOrganizations}
     DELETE FROM organizations WHERE organization_code IN ('${id}-provider','${id}-outsider','${id}-employer',${publicOrganizationCodes});
     DELETE FROM job_roles WHERE job_role_code='${id}-role' OR job_role_name='${id} Torque Technician';
-    DELETE FROM skills WHERE skill_code='${id}-career-skill' OR skill_name IN ('Torque diagnostics ${id}','${id} Solar panel installation and electrical wiring');
+    DELETE FROM skills WHERE skill_code='${id}-career-skill'
+      OR skill_name IN ('Torque diagnostics ${id}','Workshop safety ${id}','${id} Solar panel installation and electrical wiring');
     DELETE FROM skill_categories WHERE category_name='${id} Workshop Skills';
     DELETE c FROM courses c JOIN sectors s USING(sector_id)
       WHERE s.sector_code='SKILLS-UNCLASSIFIED' AND c.course_code LIKE 'SKL-%'
@@ -306,7 +307,8 @@ export function cleanFixtures(id) {
       (SELECT COUNT(*) FROM venue_bookings WHERE LEFT(batch_code,LENGTH('${id}-venue-'))='${id}-venue-') +
       (SELECT COUNT(*) FROM training_batches WHERE LEFT(batch_code,LENGTH('${id}-venue-'))='${id}-venue-') +
       (SELECT COUNT(*) FROM training_centers WHERE center_id IN (@venue_shared,@venue_race,@venue_temporary,@venue_shared_admin,@venue_enrollment,@venue_career)) +
-      (SELECT COUNT(*) FROM skills WHERE skill_code='${id}-career-skill' OR skill_name IN ('Torque diagnostics ${id}','${id} Solar panel installation and electrical wiring')) +
+      (SELECT COUNT(*) FROM skills WHERE skill_code='${id}-career-skill'
+        OR skill_name IN ('Torque diagnostics ${id}','Workshop safety ${id}','${id} Solar panel installation and electrical wiring')) +
       (SELECT COUNT(*) FROM skill_categories WHERE category_name='${id} Workshop Skills') +
       (SELECT COUNT(*) FROM job_roles WHERE job_role_name='${id} Torque Technician') +
       (SELECT COUNT(*) FROM training_centers WHERE LEFT(center_code,LENGTH('${id}-gov-lab-'))='${id}-gov-lab-') +

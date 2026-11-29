@@ -40,9 +40,10 @@ export function MeasureValue({ measure, format = 'count', focusable = true }: { 
 export function Panel({ code, title, children, className }: {
   code: string; title: string; children: ReactNode; className?: string;
 }) {
+  const headingId = `mis-${code.replace(/\s+/g, '-')}`;
   return (
-    <section className={`card min-w-0 space-y-4 p-4 sm:p-5 ${className ?? ''}`} aria-labelledby={`mis-${code}`}>
-      <h2 id={`mis-${code}`} className="section-title flex flex-wrap items-center gap-x-3 gap-y-1 text-navy">
+    <section className={`card min-w-0 space-y-4 p-4 sm:p-5 ${className ?? ''}`} aria-labelledby={headingId}>
+      <h2 id={headingId} className="section-title flex flex-wrap items-center gap-x-3 gap-y-1 text-navy">
         {title}<span className="text-xs font-semibold tracking-wide text-slate-500">{code}</span>
       </h2>
       {children}

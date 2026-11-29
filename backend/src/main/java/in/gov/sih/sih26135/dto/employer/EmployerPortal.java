@@ -43,6 +43,12 @@ public final class EmployerPortal {
 
   public record VacancySkill(long id, String name, String level) {}
 
+  public record RoleProfileInput(@NotEmpty @Size(max = 20) List<@NotNull @Valid SkillTag> skills) {}
+
+  public record RoleProfileSkill(long skillId, String label, long levelId) {}
+
+  public record RoleProfile(long jobRoleId, List<RoleProfileSkill> skills) {}
+
   public record Vacancy(long id, String code, String title, String jobRole, String qualification,
                         String district, int vacancies, BigDecimal minimumPay, BigDecimal maximumPay,
                         String payFrequency, String currency, String status, LocalDate closesOn,

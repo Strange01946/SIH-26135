@@ -6,67 +6,56 @@ import { apiBaseUrl } from '@/lib/apiEnvironment';
 export type Schema = components['schemas'];
 const dashboards = '/api/v1/dashboards';
 const specialized = `${dashboards}/specialized`;
-const operations = '/api/v1/operational';
 const exportsApi = '/api/v1/analytics/export';
-export type Bucket = { label: string; count: number | null };
+export type Bucket = { label: string; count: number };
 export type WageDistributions = {
   currentWages: Bucket[]; beforeTraining: Bucket[]; afterTraining: Bucket[]; pairedChange: Bucket[];
+  pairedWages: { trainees: number; medianBeforePay?: number; medianAfterPay?: number; medianChangePct?: number };
 };
-export type ExitArea = { key: string; name: string; exits: number | null };
+export type ExitArea = { key: string; name: string; exits: number };
 export type ExitAreas = { sectors: ExitArea[]; districts: ExitArea[] };
 export type DropoutSignal = {
   key: string; district: string; provider: string;
-  attendanceDips: number | null; assessmentLags: number | null; candidatesWithSignal: number | null;
+  attendanceDips: number; assessmentLags: number; candidatesWithSignal: number; candidatesMonitored: number;
 };
 export type IncidentDay = { day: string; errors: number; critical: number };
+export type OperationsScope = Pick<MisFilters, 'stateId' | 'districtId'>;
 export type ExportColumn = { key: string; label: string };
-export type Report = 'candidates' | 'dsdp' | 'qpr' | 'provider-scorecard';
+export type Report = 'specialized-outcomes' | 'specialized-outreach' | 'specialized-cohorts' | 'specialized-operations'
+  | 'candidates' | 'dsdp' | 'qpr' | 'provider-scorecard';
 export type ExportFormat = 'csv' | 'json';
 
-export async function getSpecializedOutcomes(signal?: AbortSignal) {
-  const [retention, skills, attrition] = await Promise.all([
-    apiGet<Schema['LongitudinalRetentionResponse']>(`${dashboards}/retention`, { signal }),
-    apiGet<Schema['SkillGapDashboardResponse']>(`${dashboards}/skill-gaps`, { signal }),
-    apiGet<Schema['AttritionDashboardResponse']>(`${dashboards}/attrition`, { signal }),
-  ]);
-  return { retention, skills, attrition };
-}
+export const getSpecializedOutcomes = (filters: MisFilters, signal?: AbortSignal) =>
+  apiGet<Schema['SpecializedOutcomes']>(`${specialized}/outcomes`, { params: filters, signal });
 
-export async function getSpecializedOutreach(signal?: AbortSignal) {
-  const [followups, surveys, verifications] = await Promise.all([
-    apiGet<Schema['FollowupDashboardResponse']>(`${dashboards}/followups`, { signal }),
-    apiGet<Schema['SurveyDashboardResponse']>(`${dashboards}/surveys`, { signal }),
-    apiGet<Schema['VerificationDashboardResponse']>(`${dashboards}/verifications`, { signal }),
-  ]);
-  return { followups, surveys, verifications };
-}
+export const getSpecializedOutreach = (filters: MisFilters, signal?: AbortSignal) =>
+  apiGet<Schema['SpecializedOutreach']>(`${specialized}/outreach`, { params: filters, signal });
 
-export async function getSpecializedCohort(filters: MisFilters, signal?: AbortSignal) {
-  const [wages, exits, signals] = await Promise.all([
-    apiGet<WageDistributions>(`${specialized}/wage-distributions`, { params: filters, signal }),
-    apiGet<ExitAreas>(`${specialized}/exit-areas`, { params: filters, signal }),
-    apiGet<DropoutSignal[]>(`${specialized}/dropout-signals`, { params: filters, signal }),
-  ]);
-  return { wages, exits, signals };
-}
+export const getSpecializedCohort = (filters: MisFilters, signal?: AbortSignal) =>
+  apiGet<{ wages: WageDistributions; exits: ExitAreas; signals: DropoutSignal[] }>(
+    `${specialized}/cohorts`, { params: filters, signal });
+
+export const getMisOperations = (filters: OperationsScope, days: number, signal?: AbortSignal) =>
+  apiGet<{
+    scorecard: Schema['OperationalDataQualityScorecardResponse'];
+    health: Schema['OperationalSystemHealthResponse'];
+    incidents: IncidentDay[];
+  }>(`${specialized}/operations`, { params: { ...filters, days }, signal });
 
 export const getCleanlinessScore = (signal?: AbortSignal) =>
-  apiGet<Schema['OperationalDataQualityScorecardResponse']>(`${operations}/data-quality-scorecard`, { signal });
-
-export const getIncidentTrend = (days: number, signal?: AbortSignal) =>
-  apiGet<IncidentDay[]>(`${specialized}/incident-trend`, { params: { days }, signal });
-
-export const getSystemHealth = (signal?: AbortSignal) =>
-  apiGet<Schema['OperationalSystemHealthResponse']>(`${operations}/system-health`, { signal });
+  apiGet<Schema['OperationalDataQualityScorecardResponse']>('/api/v1/operational/data-quality-scorecard', { signal });
 
 export const getCandidateExportColumns = (signal?: AbortSignal) =>
   apiGet<ExportColumn[]>(`${exportsApi}/candidates/columns`, { signal });
 
-export function makeExportUrl(report: Report, format: ExportFormat, filters: MisFilters, columns: string[], quarter: string) {
+export function makeExportUrl(report: Report, format: ExportFormat, filters: MisFilters, columns: string[], quarter: string,
+  operationsDays = 30) {
   const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(filters)) {
+  const reportFilters = report === 'specialized-operations' ? { stateId: filters.stateId, districtId: filters.districtId } : filters;
+  for (const [name, value] of Object.entries(reportFilters)) {
     if (value != null) params.set(name, String(value));
   }
+  if (report === 'specialized-operations') params.set('days', String(operationsDays));
   if (report === 'qpr') params.set('quarter', quarter);
   if (report === 'candidates') params.set('columns', columns.join(','));
   const base = apiBaseUrl().replace(/\/$/, '');

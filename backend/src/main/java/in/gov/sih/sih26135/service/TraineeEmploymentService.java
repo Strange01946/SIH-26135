@@ -13,6 +13,7 @@ import in.gov.sih.sih26135.repository.TrainingEnrollmentRepository;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 @Service
 public class TraineeEmploymentService {
@@ -118,6 +120,43 @@ public class TraineeEmploymentService {
         "Trainee saved employment details", null, Map.of("traineeId", traineeId, "trainingEnrollmentIds", linkedIds), List.of());
     analytics.evictOnPlacementTransition(this);
     return jobId;
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public long recordPayChange(long traineeId, long employmentId, PayChange input) {
+    jdbc.queryForObject("SELECT trainee_id FROM trainees WHERE trainee_id=? FOR UPDATE", Long.class, traineeId);
+    consent.validateConsent(traineeId, "DATA_PROCESSING");
+    var ownedJob = jdbc.queryForList("""
+        SELECT e.employment_id FROM employment_records e JOIN ref_record_verification_status v USING(record_verification_status_id)
+        WHERE e.employment_id=? AND e.trainee_id=? AND e.deleted_at IS NULL AND v.status_code<>'REJECTED'
+        FOR UPDATE OF e
+        """, Long.class, employmentId, traineeId);
+    if (ownedJob.isEmpty()) {
+      throw new ResourceNotFoundException("Employment record was not found.");
+    }
+    var job = records.findById(employmentId).orElseThrow();
+    var date = input.effectiveFrom();
+    if (!date.isAfter(job.getStartDate()) || date.isAfter(LocalDate.now(ZoneId.of("Asia/Kolkata")))
+        || (job.getEndDate() != null && date.isAfter(job.getEndDate()))) {
+      throw new BadRequestException("Choose a date after joining and within the recorded employment period.",
+          "INVALID_PAY_CHANGE_DATE");
+    }
+    var change = new CreateSalaryHistoryRequest();
+    change.setEmploymentId(employmentId);
+    change.setTraineeId(traineeId);
+    change.setEffectiveFrom(date);
+    change.setSalaryAmount(input.pay());
+    change.setSalaryFrequencyId(input.payFrequencyId());
+    change.setCurrencyCode("INR");
+    change.setEmploymentInfoSourceId(jdbc.queryForObject(
+        "SELECT employment_info_source_id FROM ref_employment_info_source WHERE source_code='TRAINEE_DECLARATION'", Long.class));
+    change.setRecordVerificationStatusId(jdbc.queryForObject(
+        "SELECT record_verification_status_id FROM ref_record_verification_status WHERE status_code='SELF_REPORTED'", Long.class));
+    var saved = wages.createSalaryHistory(change);
+    audit.recordStateChange("CREATE", "SalaryHistory", saved.id(), "Trainee recorded a pay change",
+        null, Map.of("employmentId", employmentId, "effectiveFrom", date.toString()), List.of());
+    analytics.evictOnWageObservation(this);
+    return saved.id();
   }
 
   private List<Long> validateTrainingLinks(JobInput input, long traineeId, EmploymentRecord record) {
@@ -245,6 +284,9 @@ public class TraineeEmploymentService {
                          @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal pay,
                          @NotNull @Positive Long payFrequencyId, @Positive Long enrollmentId,
                          List<@NotNull @Positive Long> trainingEnrollmentIds) {}
+  public record PayChange(@NotNull LocalDate effectiveFrom,
+                          @NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal pay,
+                          @NotNull @Positive Long payFrequencyId) {}
   public record PayFrequency(long id, String label) {}
   public record CompletedTraining(long id, String name, String batchCode, LocalDate completedOn) {}
   public record LinkedTraining(long id, String name, String batchCode, LocalDate completedOn, boolean primary) {}

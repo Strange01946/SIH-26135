@@ -129,29 +129,29 @@ class DataQualityWorkflowApiTest {
     // User 9980: Admin
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, created_at, updated_at) " +
-            "VALUES (9980, 'wf_admin_test', 'wf_admin@test.gov.in', 'hash', 'argon2id', 1, NOW(), NOW())"
+            "VALUES (9980, 'wf_admin_test', 'wf_admin@test.gov.in', 'hash', 'argon2id', 2, NOW(), NOW())"
     );
     // User 9981: Reviewer in validStateId
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, created_at, updated_at) " +
-            "VALUES (9981, 'wf_reviewer_test', 'wf_reviewer@test.gov.in', 'hash', 'argon2id', 1, ?, NOW(), NOW())",
+            "VALUES (9981, 'wf_reviewer_test', 'wf_reviewer@test.gov.in', 'hash', 'argon2id', 2, ?, NOW(), NOW())",
         validStateId
     );
     // User 9982: Unscoped user (null tenancy fields)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, created_at, updated_at) " +
-            "VALUES (9982, 'wf_unscoped_test', 'wf_unscoped@test.gov.in', 'hash', 'argon2id', 1, NOW(), NOW())"
+            "VALUES (9982, 'wf_unscoped_test', 'wf_unscoped@test.gov.in', 'hash', 'argon2id', 2, NOW(), NOW())"
     );
     // User 9983: Reviewer in otherStateId
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, created_at, updated_at) " +
-            "VALUES (9983, 'wf_state2_test', 'wf_state2@test.gov.in', 'hash', 'argon2id', 1, ?, NOW(), NOW())",
+            "VALUES (9983, 'wf_state2_test', 'wf_state2@test.gov.in', 'hash', 'argon2id', 2, ?, NOW(), NOW())",
         otherStateId
     );
     // User 9984: Auditor in validStateId (has audit.read only)
     jdbcTemplate.update(
         "INSERT INTO users (user_id, username, email, password_hash, password_algo, user_status_id, state_id, created_at, updated_at) " +
-            "VALUES (9984, 'wf_auditor_test', 'wf_auditor@test.gov.in', 'hash', 'argon2id', 1, ?, NOW(), NOW())",
+            "VALUES (9984, 'wf_auditor_test', 'wf_auditor@test.gov.in', 'hash', 'argon2id', 2, ?, NOW(), NOW())",
         validStateId
     );
 

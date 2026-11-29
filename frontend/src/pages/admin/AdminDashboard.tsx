@@ -36,12 +36,14 @@ function consoleAccess(user: AuthenticatedUserResponse | null) {
     && (has('role_district_officer') ? user.districtId != null : has('role_state_admin') && user.districtId == null);
   return {
     national,
-    outcomes: national && has('analytics.read'),
+    outcomes: (national && has('analytics.read', 'role_super_admin'))
+      || (assignedOperations && (has('role_state_admin', 'role_district_officer')
+        || (has('role_government_admin') && has('analytics.read')))),
     onboarding: (national && centralAdmin) || scopedOnboarding,
     operations: (national || assignedOperations)
       && has('analytics.read', 'audit.read', 'system.manage', 'system.event.read', 'system.event.manage'),
     careers: national && centralAdmin && has('employment.manage'),
-    users: centralAdmin && has('user.manage'),
+    users: (national && has('role_super_admin')) || scopedOnboarding,
     centers: national && centralAdmin && has('center.manage'),
     venueReview: (national || assignedOperations) && has('venue.booking.review'),
     delivery: national && centralAdmin && has('communication.manage', 'survey.manage', 'system.manage'),
@@ -61,7 +63,7 @@ export function AdminDashboard() {
   const workspaces = [
     { show: access.careers, title: 'Candidate career records', to: '/admin/careers', detail: 'Find a candidate, review employment, wages and skill gaps, or record an employment exit.' },
     { show: access.outcomes, title: 'Retention, skill gaps and attrition', to: '/analytics/specialized?view=outcomes', detail: 'Compare longer-term employment outcomes and identify where candidates need more support.' },
-    { show: access.outcomes, title: 'Data quality reports', to: '/analytics/specialized?view=operations', detail: 'Inspect data-quality rules, system health and incident trends.' },
+    { show: access.outcomes && access.national, title: 'Data quality reports', to: '/analytics/specialized?view=operations', detail: 'Inspect data-quality rules, system health and incident trends.' },
     { show: access.users, title: 'User provisioning', to: '/admin/users', detail: 'Review accounts and provision roles within your permissions.' },
     { show: access.centers, title: 'Training center management', to: '/admin/centers', detail: 'Register centers for training providers and manage their details and operational status.' },
     { show: access.venueReview, title: 'Venue booking review', to: '/admin/venue-bookings', detail: 'Review temporary locations, approve session requests and manage shared availability.' },
@@ -82,7 +84,7 @@ export function AdminDashboard() {
         {scope && <span className="rounded-md border border-white/30 px-2.5 py-1 text-sm font-medium text-white">{scope}</span>}
       </header>
 
-      {access.outcomes && <SkillingOutcomes userId={user?.id} />}
+      {access.outcomes && access.national && <SkillingOutcomes userId={user?.id} />}
       {showOperations && (
         <section aria-labelledby="admin-operations" className="space-y-3">
           <h2 id="admin-operations" className="section-title">Operations overview</h2>
@@ -190,15 +192,16 @@ function PendingOnboarding({ userId }: { userId: number | undefined }) {
 }
 
 function Outreach({ userId }: { userId: number | undefined }) {
-  const query = useQuery({ queryKey: ['admin', 'outreach', userId], queryFn: ({ signal }) => getSpecializedOutreach(signal) });
+  const query = useQuery({ queryKey: ['admin', 'outreach', userId], queryFn: ({ signal }) => getSpecializedOutreach({}, signal) });
   return (
-    <SummaryCard id="admin-outreach" title="Follow-up and verification" caption="Nationwide · all reporting periods"
+    <SummaryCard id="admin-outreach" title="Follow-up and verification" caption="All reporting periods"
       link={{ to: '/analytics/specialized?view=outreach', label: 'Open outreach and verification reports' }}>
-      <SummaryData query={query} label="outreach and verification">{({ followups, surveys, verifications }) => (
+      <SummaryData query={query} label="outreach and verification">{({ followups, surveys, requests }) => (
         <dl className="divide-y divide-slate-200">
-          <Metric label="Pending follow-ups"><Value value={followups.pendingTasks} ambiguous /></Metric>
-          <Metric label="Submitted surveys"><Value value={surveys.submittedCount} ambiguous /></Metric>
-          <Metric label="Claims pending verification"><Value value={verifications.pendingCount} ambiguous /></Metric>
+          <Metric label="Follow-ups open and due"><Value value={(followups ?? []).reduce((sum, row) => sum + (row.due ?? 0), 0)} /></Metric>
+          <Metric label="Survey submissions"><Value value={(surveys ?? []).reduce((sum, row) =>
+            sum + (row.assignedSubmitted ?? 0) + (row.directSubmitted ?? 0), 0)} /></Metric>
+          <Metric label="Open verification requests"><Value value={requests?.open} /></Metric>
         </dl>
       )}</SummaryData>
     </SummaryCard>
