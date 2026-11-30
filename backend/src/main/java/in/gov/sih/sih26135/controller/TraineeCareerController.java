@@ -9,6 +9,7 @@ import in.gov.sih.sih26135.response.ApiResponse;
 import in.gov.sih.sih26135.response.PagedResponse;
 import in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator;
 import in.gov.sih.sih26135.service.EmploymentRecordService;
+import in.gov.sih.sih26135.service.EmploymentUpdatesService;
 import in.gov.sih.sih26135.service.CareerRecordStatus;
 import in.gov.sih.sih26135.service.LatestCareerUpdate;
 import in.gov.sih.sih26135.service.TraineeEmploymentService;
@@ -46,13 +47,15 @@ public class TraineeCareerController {
   private final EmploymentRecordService employments;
   private final JdbcTemplate jdbc;
   private final TraineeEmploymentService traineeJobs;
+  private final EmploymentUpdatesService employmentUpdates;
 
   public TraineeCareerController(WorkflowSecurityScopeValidator scope, EmploymentRecordService employments,
-      JdbcTemplate jdbc, TraineeEmploymentService traineeJobs) {
+      JdbcTemplate jdbc, TraineeEmploymentService traineeJobs, EmploymentUpdatesService employmentUpdates) {
     this.scope = scope;
     this.employments = employments;
     this.jdbc = jdbc;
     this.traineeJobs = traineeJobs;
+    this.employmentUpdates = employmentUpdates;
   }
 
   @GetMapping("/employment-history")
@@ -62,15 +65,20 @@ public class TraineeCareerController {
     long traineeId = currentTrainee();
     var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "startDate", "id"));
     var history = employments.getEmploymentRecordsByTrainee(traineeId, pageable);
-    var training = traineeJobs.linkedTraining(traineeId, history.getContent().stream().map(EmploymentRecordResponse::id).toList());
-    var records = history.map(record ->
-        new EmploymentPeriod(record.id(), record.employerName(), record.jobRoleName(), record.engagementTypeCode(),
+    var ids = history.getContent().stream().map(EmploymentRecordResponse::id).toList();
+    var training = traineeJobs.linkedTraining(traineeId, ids);
+    var updates = employmentUpdates.forTrainee(traineeId, ids);
+    var records = history.map(record -> {
+      var details = updates.get(record.id());
+      return new EmploymentPeriod(record.id(), record.employerName(), record.jobRoleName(), record.engagementTypeCode(),
             record.startDate(), record.endDate(), record.employmentSpellStatusName(), record.recordVerificationStatusCode(),
             record.startingSalary(), record.currencyCode(), record.salaryFrequencyCode(), record.salaryFrequencyId(),
             record.enrollmentId(), record.employmentInfoSourceCode(), record.placementId() == null
                 && "TRAINEE_DECLARATION".equals(record.employmentInfoSourceCode())
                 && "SELF_REPORTED".equals(record.recordVerificationStatusCode()),
-            training.getOrDefault(record.id(), List.of())));
+            training.getOrDefault(record.id(), List.of()), details == null ? null : details.workLocation(),
+            details == null ? List.of() : details.updates());
+    });
     return ApiResponse.ok(PagedResponse.of(records));
   }
 
@@ -122,7 +130,8 @@ public class TraineeCareerController {
                                  LocalDate startDate, LocalDate endDate, String status, String verificationStatus,
                                  BigDecimal startingPay, String currency, String payFrequency, Long payFrequencyId,
                                  Long enrollmentId, String employmentSource, boolean editable,
-                                 List<TraineeEmploymentService.LinkedTraining> relatedTraining) {}
+                                 List<TraineeEmploymentService.LinkedTraining> relatedTraining,
+                                 String workLocation, List<EmploymentUpdatesService.EmploymentChangeEntry> updates) {}
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record CareerStatus(CareerRecordStatus status, List<UnemploymentPeriod> unemploymentPeriods,
                              TraineeSurvey.CareerUpdate reportedUpdate) {}

@@ -474,30 +474,39 @@ test('expired access is rejected and concurrent portal reads share one live refr
   expect(refreshes).toHaveLength(1);
 });
 
-test('provider uploads a CSV with an invalid row, quarantines it and downloads the errors', async ({ page, smoke }) => {
+test('provider presentation hides internal operations while the import API still works', async ({ page, request, smoke }) => {
   const imports = '/api/v1/import-batches';
   const { run } = smoke;
+  const provider = await smoke.signIn('provider', '/provider/dashboard');
+  await expect(page.getByRole('heading', { name: 'Training Provider Portal' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Candidate Enrollment', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /bulk|quarantine|quality remediation|data quality|scorecards/i })).toHaveCount(0);
+
   const csv = Buffer.from('registrationNumber,firstName,lastName,genderId,stateId,districtId,currentEmploymentStatusId,profileStatusId\n'
     + `${run.uploadCandidate},,Smoke,2,${run.state},${run.district},1,3\n`);
-  await smoke.signIn('provider', '/provider/imports');
-  await page.locator('input[type=file]').setInputFiles({ name: 'smoke-roster.csv', mimeType: 'text/csv', buffer: csv });
-  const [response] = await Promise.all([smoke.waitApi('POST', imports),
-    page.getByRole('button', { name: 'Upload & Stage Import Batch' }).click()]);
-  expect(response.request().headers()['content-type']).toContain('multipart/form-data; boundary=');
+  const headers = auth(provider.accessToken);
+  const response = await request.post(imports, {
+    headers,
+    params: { entityType: 'Trainee', sourceSystem: 'PORTAL_UPLOAD' },
+    multipart: { file: { name: 'smoke-roster.csv', mimeType: 'text/csv', buffer: csv } },
+  });
   const upload = await expectJson(response, 'POST', imports, 201, ['id', 'importBatchStatusCode']);
   const base = `${imports}/${upload.id}`;
-  const [processed] = await Promise.all([smoke.waitApi('POST', base + '/process'),
-    page.getByRole('button', { name: 'Execute Batch Processing' }).click()]);
+  const processed = await request.post(base + '/process', { headers, data: {} });
   const result = await expectJson(processed, 'POST', imports + '/{id}/process', 200, ['status', 'rowCount', 'failureCount']);
   expect(result).toMatchObject({ rowCount: 1, failureCount: 1, successCount: 0 });
-  await page.getByRole('link', { name: /Inspect Quarantined Records \(1 rows\)/ }).click({ timeout: 25_000 });
-  const [download, report] = await Promise.all([page.waitForEvent('download'), smoke.waitApi('GET', base + '/quarantine/export'),
-    page.getByRole('button', { name: 'Export Error CSV' }).click()]);
+  const report = await request.get(base + '/quarantine/export', { headers: { ...headers, Accept: 'text/csv' } });
   expect(report.status()).toBe(200);
   expect(report.headers()['content-type']).toContain('text/csv');
-  const output = await readFile(await download.path(), 'utf8');
+  const output = await report.text();
   expect(output.trim().split(/\r?\n/)).toHaveLength(2);
   expect(output).toMatch(/first.?name|required|validation/i);
+
+  for (const path of ['/provider/imports', '/provider/quarantine', '/provider/data-quality', '/provider/scorecards', '/import', '/data-quality']) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe(path);
+  }
 });
 
 test('analytics renders a controlled service failure and retries against Spring Boot', async ({ page, smoke }) => {

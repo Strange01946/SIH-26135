@@ -9,6 +9,9 @@ import { NotFoundPage } from '@/pages/NotFound';
 import { PendingFeaturePage } from '@/pages/placeholder/PlaceholderPage';
 import { PageLoading } from '@/components/feedback/LoadingSpinner';
 import { onboardingViewAuthorities } from '@/api/adminApi';
+import { sharedProfilePath } from '@/api/profileShareApi';
+const SharedTraineeProfilePage = React.lazy(() => import('@/pages/SharedTraineeProfilePage'));
+const PublicCertificatePage = React.lazy(() => import('@/pages/PublicCertificatePage'));
 const ExecutiveMisPage = React.lazy(() => import('@/pages/analytics/ExecutiveMisPage'));
 const SpecializedAnalyticsPage = React.lazy(() => import('@/pages/analytics/SpecializedAnalyticsPage'));
 const CommunicationCenterPage = React.lazy(() => import('@/pages/communication/CommunicationCenterPage'));
@@ -29,10 +32,6 @@ const ProviderBatchesPage = React.lazy(() => import('@/pages/provider/ProviderBa
 const ProviderBatchAttendancePage = React.lazy(() => import('@/pages/provider/ProviderBatchAttendancePage').then((module) => ({ default: module.ProviderBatchAttendancePage })));
 const ProviderBatchAssessmentPage = React.lazy(() => import('@/pages/provider/ProviderBatchAssessmentPage').then((module) => ({ default: module.ProviderBatchAssessmentPage })));
 const ProviderEnrollmentPage = React.lazy(() => import('@/pages/provider/ProviderEnrollmentPage').then((module) => ({ default: module.ProviderEnrollmentPage })));
-const ProviderBulkImportPage = React.lazy(() => import('@/pages/provider/ProviderBulkImportPage').then((module) => ({ default: module.ProviderBulkImportPage })));
-const ProviderQuarantinePage = React.lazy(() => import('@/pages/provider/ProviderQuarantinePage').then((module) => ({ default: module.ProviderQuarantinePage })));
-const ProviderDataQualityPage = React.lazy(() => import('@/pages/provider/ProviderDataQualityPage').then((module) => ({ default: module.ProviderDataQualityPage })));
-const ProviderScorecardsPage = React.lazy(() => import('@/pages/provider/ProviderScorecardsPage').then((module) => ({ default: module.ProviderScorecardsPage })));
 const TraineeOverviewPage = React.lazy(() => import('@/pages/trainee/TraineeOverviewPage').then((module) => ({ default: module.TraineeOverviewPage })));
 const TraineeProfilePage = React.lazy(() => import('@/pages/trainee/TraineeProfilePage').then((module) => ({ default: module.TraineeProfilePage })));
 const TraineeTrainingPage = React.lazy(() => import('@/pages/trainee/TraineeTrainingPage').then((module) => ({ default: module.TraineeTrainingPage })));
@@ -43,6 +42,9 @@ const TraineeAssessmentsPage = React.lazy(() => import('@/pages/trainee/TraineeA
 const TraineeJourneyPage = React.lazy(() => import('@/pages/trainee/TraineeJourneyPage').then((module) => ({ default: module.TraineeJourneyPage })));
 const EmployerDashboardPage = React.lazy(() => import('@/pages/employer/EmployerDashboardPage').then((module) => ({ default: module.EmployerDashboardPage })));
 const EmployerVacanciesPage = React.lazy(() => import('@/pages/employer/EmployerVacanciesPage').then((module) => ({ default: module.EmployerVacanciesPage })));
+const EmployerRecruitmentPage = React.lazy(() => import('@/pages/employer/EmployerRecruitmentPage'));
+const EmployerEmploymentPage = React.lazy(() => import('@/pages/employer/EmployerEmploymentPage'));
+const TraineeJobsPage = React.lazy(() => import('@/pages/trainee/TraineeJobsPage'));
 const EmployerSkillsCatalogPage = React.lazy(() => import('@/pages/employer/EmployerSkillsCatalogPage')
   .then((module) => ({ default: module.EmployerSkillsCatalogPage })));
 const EmployerPlacementsPage = React.lazy(() => import('@/pages/employer/EmployerPlacementsPage').then((module) => ({ default: module.EmployerPlacementsPage })));
@@ -144,7 +146,7 @@ function ImportRouteRedirect(): React.JSX.Element {
   const { activePersona, primaryPersona } = useAuth();
   const currentPersona = activePersona || primaryPersona;
   if (currentPersona === 'TRAINING_PROVIDER') {
-    return <Navigate to="/provider/imports" replace />;
+    return <NotFoundPage />;
   }
   if (isAdministrativePersona(currentPersona)) {
     return (
@@ -164,7 +166,7 @@ function DataQualityRouteRedirect(): React.JSX.Element {
   const { activePersona, primaryPersona } = useAuth();
   const currentPersona = activePersona || primaryPersona;
   if (currentPersona === 'TRAINING_PROVIDER') {
-    return <Navigate to="/provider/data-quality" replace />;
+    return <NotFoundPage />;
   }
   if (isAdministrativePersona(currentPersona)) {
     return (
@@ -187,6 +189,8 @@ export function AppRouter(): React.JSX.Element {
         {/* Public Routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegistrationPage />} />
+        <Route path={sharedProfilePath} element={<SharedTraineeProfilePage />} />
+        <Route path="/certificates/verify" element={<PublicCertificatePage />} />
         <Route path="/" element={<RootRedirect />} />
 
         {/* Protected App Shell */}
@@ -263,10 +267,6 @@ export function AppRouter(): React.JSX.Element {
               <RoleGuard allowedAuthorities={['enrollment.manage']}><ProviderBatchAssessmentPage /></RoleGuard>
             } />
             <Route path="enrollment" element={<ProviderEnrollmentPage />} />
-            <Route path="imports" element={<ProviderBulkImportPage />} />
-            <Route path="quarantine" element={<ProviderQuarantinePage />} />
-            <Route path="data-quality" element={<ProviderDataQualityPage />} />
-            <Route path="scorecards" element={<ProviderScorecardsPage />} />
             <Route index element={<Navigate to="dashboard" replace />} />
           </Route>
 
@@ -285,10 +285,16 @@ export function AppRouter(): React.JSX.Element {
           >
             <Route path="dashboard" element={<EmployerDashboardPage />} />
             <Route path="vacancies" element={<EmployerVacanciesPage />} />
+            <Route path="vacancies/:postingId" element={
+              <RoleGuard allowedAuthorities={['placement.manage']}><EmployerRecruitmentPage /></RoleGuard>
+            } />
             <Route path="skills-catalog" element={
               <RoleGuard allowedAuthorities={['placement.manage']}><EmployerSkillsCatalogPage /></RoleGuard>
             } />
             <Route path="placements" element={<EmployerPlacementsPage />} />
+            <Route path="employments" element={
+              <RoleGuard allowedAuthorities={['employment.manage']}><EmployerEmploymentPage /></RoleGuard>
+            } />
             <Route path="verifications" element={<EmployerVerificationsPage />} />
             <Route index element={<Navigate to="dashboard" replace />} />
           </Route>
@@ -303,6 +309,7 @@ export function AppRouter(): React.JSX.Element {
               <Route path="training" element={<TraineeTrainingPage />} />
               <Route path="find-training" element={<TraineeFindTrainingPage />} />
               <Route path="find-training/:batchId" element={<TraineeTrainingBatchPage />} />
+              <Route path="jobs" element={<TraineeJobsPage />} />
               <Route path="consent" element={<TraineeConsentPage />} />
               <Route path="assessments" element={<TraineeAssessmentsPage />} />
               <Route path="journey" element={<TraineeJourneyPage />} />

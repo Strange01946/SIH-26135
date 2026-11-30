@@ -23,7 +23,7 @@ final class LandscapeAssessmentPdf {
   private LandscapeAssessmentPdf() {}
 
   static byte[] render(String title, String outcome, String name, String registration, List<Field> fields, List<String> marks,
-                       String authority, String footer, String warning) {
+                       String authority, String footer, String warning, String verificationUrl) {
     // Render through the local font system to preserve names in Indian scripts.
     var image = new BufferedImage(WIDTH * 2, HEIGHT * 2, BufferedImage.TYPE_INT_RGB);
     var graphics = image.createGraphics();
@@ -37,16 +37,24 @@ final class LandscapeAssessmentPdf {
       graphics.setColor(NAVY);
       graphics.fillRect(22, 22, WIDTH - 44, 5);
       Color accent = switch (outcome) {
-        case "PASS" -> new Color(22, 106, 79);
+        case "PASS", "ISSUED" -> new Color(22, 106, 79);
         case "FAIL" -> new Color(152, 48, 48);
         default -> new Color(129, 83, 23);
       };
       text(graphics, "National Skill & Placement Tracking Platform", 48, 63, 570, 13, true, SLATE);
-      text(graphics, title, 48, 109, 620, 32, true, NAVY);
-      text(graphics, outcome, 678, 109, 116, 24, true, accent);
-      line(graphics, 127);
+      boolean hasQr = verificationUrl != null;
+      text(graphics, title, 48, 109, hasQr ? 502 : 620, 32, true, NAVY);
+      text(graphics, outcome, hasQr ? 552 : 678, 109, 116, 24, true, accent);
+      if (hasQr) {
+        graphics.setColor(RULE);
+        graphics.drawLine(48, 127, 663, 127);
+        CertificateQrCode.paint(graphics, verificationUrl, 684, 39, 108);
+        text(graphics, "Scan to verify", 707, 157, 84, 9, true, SLATE);
+      } else {
+        line(graphics, 127);
+      }
       text(graphics, name, 48, 173, 746, 28, true, NAVY);
-      text(graphics, "Registration " + registration, 48, 196, 746, 12, false, SLATE);
+      if (registration != null) text(graphics, "Registration " + registration, 48, 196, 746, 12, false, SLATE);
       for (int i = 0; i < fields.size(); i++) {
         int left = i % 2 == 0 ? 48 : 428;
         int top = 232 + (i / 2) * 48;
@@ -54,13 +62,15 @@ final class LandscapeAssessmentPdf {
         text(graphics, fields.get(i).value(), left, top + 19, 350, 14, false, NAVY);
       }
       line(graphics, 368);
-      String[] names = {"THEORY", "PRACTICAL", "VIVA", "TOTAL"};
-      graphics.setColor(new Color(244, 247, 251));
-      graphics.fillRect(48, 387, 746, 65);
-      for (int i = 0; i < names.length; i++) {
-        int left = 62 + i * 185;
-        text(graphics, names[i], left, 410, 175, 10, true, SLATE);
-        text(graphics, marks.get(i), left, 434, 175, 17, true, i == 3 ? accent : NAVY);
+      if (!marks.isEmpty()) {
+        String[] names = {"THEORY", "PRACTICAL", "VIVA", "TOTAL"};
+        graphics.setColor(new Color(244, 247, 251));
+        graphics.fillRect(48, 387, 746, 65);
+        for (int i = 0; i < names.length; i++) {
+          int left = 62 + i * 185;
+          text(graphics, names[i], left, 410, 175, 10, true, SLATE);
+          text(graphics, marks.get(i), left, 434, 175, 17, true, i == 3 ? accent : NAVY);
+        }
       }
       text(graphics, authority, 48, 493, 746, 13, true, NAVY);
       text(graphics, footer, 48, 519, 746, 11, false, SLATE);

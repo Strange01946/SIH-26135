@@ -129,10 +129,10 @@ describe('Navigation, Layout & Multi-Persona Sidebar Filtering', () => {
       expect(screen.getByText('Training Opportunities')).toBeInTheDocument();
       expect(screen.getByText('Batch Management')).toBeInTheDocument();
       expect(screen.getByText('Candidate Enrollment')).toBeInTheDocument();
-      expect(screen.getByText('Bulk Ingestion')).toBeInTheDocument();
-      expect(screen.getByText('Import Quarantine')).toBeInTheDocument();
-      expect(screen.getByText('Quality Remediation')).toBeInTheDocument();
-      expect(screen.getByText('Center Scorecards')).toBeInTheDocument();
+      expect(screen.queryByText('Bulk Ingestion')).not.toBeInTheDocument();
+      expect(screen.queryByText('Import Quarantine')).not.toBeInTheDocument();
+      expect(screen.queryByText('Quality Remediation')).not.toBeInTheDocument();
+      expect(screen.queryByText('Center Scorecards')).not.toBeInTheDocument();
 
       // Must not leak Admin, Assessor, or Trainee portals
       expect(screen.queryByText('Admin Console')).toBeNull();

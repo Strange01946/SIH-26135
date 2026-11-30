@@ -143,30 +143,6 @@ export const NAV_ITEMS: NavItem[] = [
     icon: '✍️',
     persona: 'TRAINING_PROVIDER',
   },
-  {
-    label: 'Bulk Ingestion',
-    to: '/provider/imports',
-    icon: '📥',
-    persona: 'TRAINING_PROVIDER',
-  },
-  {
-    label: 'Import Quarantine',
-    to: '/provider/quarantine',
-    icon: '⚠️',
-    persona: 'TRAINING_PROVIDER',
-  },
-  {
-    label: 'Quality Remediation',
-    to: '/provider/data-quality',
-    icon: '🔍',
-    persona: 'TRAINING_PROVIDER',
-  },
-  {
-    label: 'Center Scorecards',
-    to: '/provider/scorecards',
-    icon: '📊',
-    persona: 'TRAINING_PROVIDER',
-  },
 
   // Assessor Persona Console
   {
@@ -208,6 +184,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: '✓',
     persona: 'EMPLOYER',
   },
+  {
+    label: 'Employment records',
+    to: '/employer/employments',
+    icon: '📂',
+    persona: 'EMPLOYER',
+    authorities: ['employment.manage'],
+  },
 
   // Trainee Persona Console
   {
@@ -232,6 +215,12 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'My Training & Attendance',
     to: '/trainee/training',
     icon: '📖',
+    persona: 'TRAINEE',
+  },
+  {
+    label: 'Jobs and applications',
+    to: '/trainee/jobs',
+    icon: '💼',
     persona: 'TRAINEE',
   },
   {

@@ -768,6 +768,14 @@ public class GlobalExceptionHandler {
       case "INVALID_SORT_DIRECTION" -> "Invalid sort direction provided";
       case "INVALID_SEARCH_TERM" -> "Search term is invalid or exceeds maximum length";
       case "RESOURCE_CONFLICT" -> "A resource with the specified unique attributes already exists";
+      case "ACTIVE_SPELL_ALREADY_EXISTS" -> "The trainee already has an active employment record of this type.";
+      case "RECRUITMENT_ACTIVE_SELF_REPORT" -> "The trainee has an active self-reported job that differs from this joining.";
+      case "INVALID_EMPLOYMENT_UPDATE_DATE" -> "Choose an effective date between the joining date and today.";
+      case "EMPLOYMENT_UPDATE_OUT_OF_ORDER" -> "The effective date must be on or after the most recent change of this kind.";
+      case "INVALID_EMPLOYMENT_LOCATION" -> "Select a state and district for the new work location.";
+      case "EMPLOYMENT_LOCATION_UNCHANGED" -> "This is already the recorded work location.";
+      case "INVALID_EMPLOYMENT_TITLE" -> "Enter the new job title for this change.";
+      case "EMPLOYMENT_TITLE_UNCHANGED" -> "This is already the recorded job title.";
       case "DUPLICATE_PLACEMENT_EMPLOYMENT" -> "Placement record is already linked to another employment record";
       case "DUPLICATE_ENROLLMENT" -> "Trainee is already enrolled in this training batch";
       case "BATCH_CAPACITY_EXCEEDED" -> "Training batch capacity has been reached";

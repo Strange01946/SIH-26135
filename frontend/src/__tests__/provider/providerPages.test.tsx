@@ -73,7 +73,7 @@ describe('Training Provider Portal Frontend Components', () => {
   });
 
   describe('Sidebar Navigation for Training Provider', () => {
-    it('renders all Phase 30.4 provider navigation links', () => {
+    it('renders provider training links and omits internal operations links', () => {
       setupAuth({ ...mockUser, authorities: [...mockUser.authorities, 'center.manage', 'venue.booking.request'] });
       renderWithProviders(<Sidebar />);
 
@@ -82,8 +82,10 @@ describe('Training Provider Portal Frontend Components', () => {
       expect(screen.getByText('Training Opportunities')).toBeInTheDocument();
       expect(screen.getByText('Batch Management')).toBeInTheDocument();
       expect(screen.getByText('Candidate Enrollment')).toBeInTheDocument();
-      expect(screen.getByText('Bulk Ingestion')).toBeInTheDocument();
-      expect(screen.getByText('Import Quarantine')).toBeInTheDocument();
+      expect(screen.queryByText('Bulk Ingestion')).not.toBeInTheDocument();
+      expect(screen.queryByText('Import Quarantine')).not.toBeInTheDocument();
+      expect(screen.queryByText('Quality Remediation')).not.toBeInTheDocument();
+      expect(screen.queryByText('Center Scorecards')).not.toBeInTheDocument();
     });
   });
 

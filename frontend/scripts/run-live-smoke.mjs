@@ -116,6 +116,7 @@ try {
       SPRING_DATASOURCE_USERNAME: user, SPRING_DATASOURCE_PASSWORD: password,
       JWT_SECRET: randomBytes(32).toString('hex'),
       SIH_VERIFICATION_EVIDENCE_ROOT: join(workspace, 'evidence'),
+      CERTIFICATE_PUBLIC_ORIGIN: loopbackFrontend,
       SPRING_APPLICATION_JSON: '{}',
     }, ['ignore', file, file]);
   } finally {

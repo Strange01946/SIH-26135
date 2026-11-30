@@ -3,6 +3,7 @@ package in.gov.sih.sih26135.service.employer;
 import in.gov.sih.sih26135.service.KeywordSearch;
 
 import in.gov.sih.sih26135.service.ActiveGeography;
+import in.gov.sih.sih26135.config.cache.AnalyticsCacheEvictionService;
 
 import in.gov.sih.sih26135.dto.employer.EmployerPortal;
 import in.gov.sih.sih26135.dto.request.CreateEmploymentExitEventRequest;
@@ -12,12 +13,14 @@ import in.gov.sih.sih26135.dto.request.CreateEmploymentVerificationRequest;
 import in.gov.sih.sih26135.dto.request.CreateJobPostingRequest;
 import in.gov.sih.sih26135.dto.request.CreatePlacementRecordRequest;
 import in.gov.sih.sih26135.dto.request.CreateSalaryHistoryRequest;
+import in.gov.sih.sih26135.dto.request.CreateTraineeUnemploymentEventRequest;
 import in.gov.sih.sih26135.dto.request.EmploymentExitAndUnemploymentRequest;
 import in.gov.sih.sih26135.dto.request.PlacementToEmploymentTransitionRequest;
 import in.gov.sih.sih26135.dto.request.RecordVerificationVerdictRequest;
 import in.gov.sih.sih26135.dto.request.UpdateEmploymentRecordRequest;
 import in.gov.sih.sih26135.dto.request.UpdatePlacementRecordRequest;
 import in.gov.sih.sih26135.dto.response.PlacementToEmploymentTransitionResponse;
+import in.gov.sih.sih26135.dto.response.JobPostingResponse;
 import in.gov.sih.sih26135.exception.BadRequestException;
 import in.gov.sih.sih26135.exception.ConflictException;
 import in.gov.sih.sih26135.exception.ResourceNotFoundException;
@@ -25,8 +28,10 @@ import in.gov.sih.sih26135.response.PagedResponse;
 import in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator;
 import in.gov.sih.sih26135.service.CandidateLifecycleOrchestratorService;
 import in.gov.sih.sih26135.service.EmploymentRecordService;
+import in.gov.sih.sih26135.service.EmploymentUpdatesService;
 import in.gov.sih.sih26135.service.JobPostingService;
 import in.gov.sih.sih26135.service.PlacementRecordService;
+import in.gov.sih.sih26135.service.SalaryHistoryService;
 import in.gov.sih.sih26135.service.TraineeConsentService;
 import jakarta.persistence.EntityManager;
 import java.sql.ResultSet;
@@ -52,14 +57,16 @@ import org.springframework.web.multipart.MultipartFile;
 public class EmployerPortalService {
   private static final Set<String> CONFIRMABLE_PLACEMENTS = Set.of("OFFERED", "ACCEPTED", "JOINED");
   private static final String JOB_SELECT = """
-      SELECT p.job_posting_id, p.posting_code, p.posting_title, j.job_role_name, q.level_name,
+      SELECT p.job_posting_id, p.posting_code, p.posting_title, j.job_role_name, COALESCE(el.education_name, q.level_name),
         d.district_name, p.vacancies, p.min_salary, p.max_salary, f.frequency_name, p.currency_code,
-        s.status_code, p.closing_date
+        s.status_code, p.closing_date, r.degree_name, r.stage
       FROM job_postings p JOIN job_roles j ON j.job_role_id = p.job_role_id
       JOIN districts d ON d.district_id = p.district_id
       JOIN ref_job_posting_status s ON s.job_posting_status_id = p.job_posting_status_id
       LEFT JOIN ref_qualification_level q ON q.qualification_level_id = p.qualification_level_id
       LEFT JOIN ref_salary_frequency f ON f.salary_frequency_id = p.salary_frequency_id
+      LEFT JOIN job_recruitments r ON r.job_posting_id = p.job_posting_id
+      LEFT JOIN ref_education_level el ON el.education_level_id = r.education_level_id
       WHERE p.employer_id = ? AND p.deleted_at IS NULL
       """;
   private static final String CASE_JOINS = """
@@ -73,7 +80,8 @@ public class EmployerPortalService {
   private static final String CASE_SCOPE = CASE_JOINS + " WHERE r.employer_id = ? ";
   private static final String CASE_SELECT = """
       SELECT r.employment_verification_request_id, r.request_number, CONCAT_WS(' ', t.first_name, t.last_name),
-        e.employment_number, j.job_role_name, e.start_date, e.end_date, e.starting_salary, f.frequency_name, e.currency_code,
+        e.employment_number, COALESCE(NULLIF(TRIM(e.reported_job_title),''),j.job_role_name), e.start_date, e.end_date,
+        e.starting_salary, f.frequency_name, e.currency_code,
         r.requested_at, r.due_at, rs.status_code, current_status.status_code, verdict_status.status_code,
         rs.is_open_flag AND v.employment_verification_id IS NULL, e.is_current,
         proof.employment_verification_evidence_id, proof.original_filename
@@ -98,11 +106,15 @@ public class EmployerPortalService {
   private final VerificationEvidenceFiles files;
   private final EntityManager entityManager;
   private final TraineeConsentService consent;
+  private final SalaryHistoryService wages;
+  private final AnalyticsCacheEvictionService analytics;
+  private final EmploymentUpdatesService employmentUpdates;
 
   public EmployerPortalService(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, JobPostingService jobs,
       PlacementRecordService placements, EmploymentRecordService employment,
       CandidateLifecycleOrchestratorService lifecycle, VerificationEvidenceFiles files, EntityManager entityManager,
-      TraineeConsentService consent) {
+      TraineeConsentService consent, SalaryHistoryService wages, AnalyticsCacheEvictionService analytics,
+      EmploymentUpdatesService employmentUpdates) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.jobs = jobs;
@@ -112,6 +124,9 @@ public class EmployerPortalService {
     this.files = files;
     this.entityManager = entityManager;
     this.consent = consent;
+    this.wages = wages;
+    this.analytics = analytics;
+    this.employmentUpdates = employmentUpdates;
   }
 
   public EmployerPortal.References references() {
@@ -123,6 +138,7 @@ public class EmployerPortalService {
             WHERE j.deleted_at IS NULL AND s.status_code = 'ACTIVE' ORDER BY j.job_role_name, j.job_role_id
             """),
         references("SELECT qualification_level_id, level_name FROM ref_qualification_level ORDER BY sort_order, level_name"),
+        references("SELECT education_level_id, education_name FROM ref_education_level ORDER BY sort_order, education_level_id"),
         references("SELECT d.district_id, CONCAT(d.district_name, ' · ', s.state_name) " + ActiveGeography.DISTRICTS
             + " ORDER BY s.state_name, d.district_name"),
         references("SELECT engagement_type_id, type_name FROM ref_engagement_type WHERE requires_employer = 1 ORDER BY sort_order"),
@@ -185,6 +201,22 @@ public class EmployerPortalService {
   @Transactional
   public EmployerPortal.Vacancy publish(EmployerPortal.VacancyRequest input) {
     Employer employer = employer();
+    String degree = input.degreeName() == null || input.degreeName().isBlank() ? null : input.degreeName().strip();
+    long selectedRequirements = java.util.stream.Stream.of(input.qualificationId(), input.educationLevelId(), degree)
+        .filter(java.util.Objects::nonNull).count();
+    if (selectedRequirements != 1) {
+      throw new BadRequestException("Choose either an education level or a degree name.", "QUALIFICATION_CHOICE_REQUIRED");
+    }
+    if (input.rounds() == null && (degree != null || input.educationLevelId() != null)) {
+      throw new BadRequestException("Add selection rounds for the vacancy.", "SELECTION_ROUNDS_REQUIRED");
+    }
+    if (input.educationLevelId() != null) {
+      requiredReference("SELECT education_level_id FROM ref_education_level WHERE education_level_id=?",
+          input.educationLevelId(), "Education level");
+    }
+    if (input.rounds() != null && (input.description() == null || input.description().isBlank())) {
+      throw new BadRequestException("Add a job description.", "JOB_DESCRIPTION_REQUIRED");
+    }
     activeJobRole(input.jobRoleId());
     long stateId = requiredReference("SELECT d.state_id " + ActiveGeography.DISTRICTS + " AND d.district_id = ?",
         input.districtId(), "Work district");
@@ -211,6 +243,17 @@ public class EmployerPortalService {
         INSERT INTO job_posting_skills (job_posting_id, skill_id, required_skill_level_id, skill_importance_id)
         VALUES (?, ?, ?, ?)
         """, input.skills().stream().map(skill -> new Object[] {job.id(), skill.skillId(), skill.levelId(), mandatory}).toList());
+    if (input.rounds() != null) {
+      jdbc.update("INSERT INTO job_recruitments (job_posting_id, degree_name, education_level_id) VALUES (?,?,?)",
+          job.id(), degree, input.educationLevelId());
+      var rounds = new java.util.ArrayList<Object[]>();
+      for (var round : input.rounds()) {
+        rounds.add(new Object[]{job.id(), rounds.size() + 1, round.name().strip(), round.description().strip()});
+      }
+      jdbc.batchUpdate("""
+          INSERT INTO job_selection_rounds (job_posting_id, round_number, round_name, description) VALUES (?,?,?,?)
+          """, rounds);
+    }
     return jdbc.queryForObject(JOB_SELECT + " AND p.job_posting_id = ?", this::vacancy, employer.id(), job.id());
   }
 
@@ -307,8 +350,20 @@ public class EmployerPortalService {
       throw new ResourceNotFoundException("Job posting for this employer was not found");
     }
     var posting = jobs.getJobPostingById(postingId);
-    if (!"OPEN".equals(posting.jobPostingStatusCode())) {
+    if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM job_recruitments WHERE job_posting_id=?)",
+        Boolean.class, postingId))) {
+      throw new ConflictException("Record joining from the accepted offer.", "RECRUITMENT_OFFER_REQUIRED");
+    }
+    if (!"OPEN".equals(posting.jobPostingStatusCode())
+        || (posting.closingDate() != null && posting.closingDate().isBefore(LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))))) {
       throw new ConflictException("This vacancy is closed.", "JOB_POSTING_CLOSED");
+    }
+    var joined = jdbc.queryForObject("""
+        SELECT COUNT(*) FROM placement_records p JOIN ref_joining_status s USING (joining_status_id)
+        WHERE p.job_posting_id=? AND p.deleted_at IS NULL AND s.is_joined_flag=1
+        """, Long.class, postingId);
+    if (joined >= posting.vacancies()) {
+      throw new ConflictException("Every opening for this vacancy has been filled.", "JOB_CAPACITY_REACHED");
     }
     if (input.joiningDate().isBefore(posting.postedDate())) {
       throw new BadRequestException("Joining date must be on or after the posting date.", "JOIN_BEFORE_JOB_POSTING");
@@ -348,6 +403,292 @@ public class EmployerPortalService {
   }
 
   private record HireEnrollment(long enrollmentId, long traineeId) {}
+
+  long recordRecruitmentJoining(long postingId, long application, long trainee, Long enrollment, LocalDate joined) {
+    var owner = employer();
+    var posting = jobs.getJobPostingById(postingId);
+    var offer = acceptedOffer(application, joined);
+    jdbc.queryForObject("SELECT trainee_id FROM trainees WHERE trainee_id=? FOR UPDATE", Long.class, trainee);
+    var existing = jdbc.query("""
+        SELECT j.employment_id,j.enrollment_id,
+          j.employer_id IS NULL AND j.placement_id IS NULL
+            AND src.source_code='TRAINEE_DECLARATION' AND v.status_code='SELF_REPORTED' AS editable_report,
+          j.start_date=? AND TRIM(j.reported_employer_name)=? AS matches_joining
+        FROM employment_records j
+        JOIN ref_employment_info_source src USING(employment_info_source_id)
+        JOIN ref_record_verification_status v USING(record_verification_status_id)
+        WHERE j.trainee_id=? AND j.engagement_type_id=? AND j.is_current=1 AND j.deleted_at IS NULL
+        FOR UPDATE OF j
+        """, (rs, row) -> new ActiveJob(rs.getLong(1), rs.getObject(2, Long.class), rs.getBoolean(3), rs.getBoolean(4)),
+        joined, owner.name(), trainee, posting.engagementTypeId()).stream().findFirst().orElse(null);
+    if (existing != null && !existing.editableReport()) {
+      throw new ConflictException("The trainee already has an active employment record of this type.", "ACTIVE_SPELL_ALREADY_EXISTS");
+    }
+    if (existing != null && !existing.matchesJoining()) {
+      throw new ConflictException("The trainee has an active self-reported job that differs from this joining.", "RECRUITMENT_ACTIVE_SELF_REPORT");
+    }
+    Long effectiveEnrollment = enrollment == null && existing != null ? existing.enrollment() : enrollment;
+    if (effectiveEnrollment != null && enrollment == null) validateCompletedTraining(trainee, effectiveEnrollment, joined);
+    long verified = lookup("SELECT record_verification_status_id FROM ref_record_verification_status WHERE status_code='VERIFIED'");
+    Long placement = effectiveEnrollment == null ? null :
+        createRecruitmentPlacement(posting, application, effectiveEnrollment, offer, joined, verified, owner.userId());
+    if (effectiveEnrollment != null && enrollment == null) {
+      jdbc.update("UPDATE job_applications SET enrollment_id=? WHERE job_application_id=?", effectiveEnrollment, application);
+    }
+
+    long source = lookup("SELECT employment_info_source_id FROM ref_employment_info_source WHERE source_code='EMPLOYER_CONFIRMATION'");
+    var now = LocalDateTime.now();
+    long id;
+    if (existing == null) {
+      long active = lookup("SELECT employment_spell_status_id FROM ref_employment_spell_status WHERE status_code='ACTIVE'");
+      var spell = new CreateEmploymentRecordRequest(number("EMP"), trainee, posting.engagementTypeId(), active, joined, source, verified);
+      spell.setEmployerId(owner.id());
+      spell.setPlacementId(placement);
+      spell.setEnrollmentId(effectiveEnrollment);
+      spell.setJobRoleId(posting.jobRoleId());
+      spell.setWorkStateId(posting.stateId());
+      spell.setWorkDistrictId(posting.districtId());
+      spell.setIsCurrent(true);
+      spell.setStartingSalary(offer.pay());
+      spell.setSalaryFrequencyId(offer.frequency());
+      spell.setCurrencyCode(posting.currencyCode());
+      spell.setVerifiedAt(now);
+      spell.setVerifiedByUserId(owner.userId());
+      id = employment.createEmploymentRecord(spell).id();
+    } else {
+      id = existing.id();
+      jdbc.update("""
+          UPDATE employment_records SET employer_id=?,placement_id=?,enrollment_id=?,job_role_id=?,
+            work_state_id=?,work_district_id=?,starting_salary=?,salary_frequency_id=?,currency_code=?,
+            employment_info_source_id=?,record_verification_status_id=?,verified_at=?,verified_by_user_id=?
+          WHERE employment_id=?
+          """, owner.id(), placement, effectiveEnrollment, posting.jobRoleId(), posting.stateId(), posting.districtId(),
+          offer.pay(), offer.frequency(), posting.currencyCode(), source, verified, now, owner.userId(), id);
+      if (effectiveEnrollment != null) {
+        jdbc.update("DELETE FROM employment_training_links WHERE employment_id=? AND enrollment_id=?", id, effectiveEnrollment);
+      }
+      int baseline = jdbc.update("""
+          UPDATE salary_history SET salary_amount=?,salary_frequency_id=?,currency_code=?,observation_month_offset=0,
+            employment_info_source_id=?,record_verification_status_id=?,verified_at=?,verified_by_user_id=?
+          WHERE employment_id=? AND effective_from=?
+          """, offer.pay(), offer.frequency(), posting.currencyCode(), source, verified, now, owner.userId(), id, joined);
+      if (baseline > 0) {
+        closeUnemployment(trainee, id, joined);
+        analytics.evictOnPlacementTransition(this);
+        return id;
+      }
+    }
+    var pay = new CreateSalaryHistoryRequest();
+    pay.setEmploymentId(id);
+    pay.setTraineeId(trainee);
+    pay.setEffectiveFrom(joined);
+    pay.setSalaryAmount(offer.pay());
+    pay.setSalaryFrequencyId(offer.frequency());
+    pay.setCurrencyCode(posting.currencyCode());
+    pay.setObservationMonthOffset(0);
+    pay.setEmploymentInfoSourceId(source);
+    pay.setRecordVerificationStatusId(verified);
+    pay.setVerifiedAt(now);
+    pay.setVerifiedByUserId(owner.userId());
+    wages.createSalaryHistory(pay);
+    closeUnemployment(trainee, id, joined);
+    analytics.evictOnPlacementTransition(this);
+    return id;
+  }
+
+  void linkRecruitmentTraining(long application, Long employmentId, long trainee, long enrollment) {
+    if (employmentId == null) throw new ResourceNotFoundException("Employment record not found.");
+    var record = employment.getEmploymentRecordById(employmentId);
+    if (!record.traineeId().equals(trainee) || record.placementId() != null || record.enrollmentId() != null
+        || !"EMPLOYER_CONFIRMATION".equals(record.employmentInfoSourceCode())
+        || "REJECTED".equals(record.recordVerificationStatusCode())) {
+      throw new ConflictException("This employment cannot be linked to training.", "EMPLOYMENT_TRAINING_NOT_LINKABLE");
+    }
+    validateCompletedTraining(trainee, enrollment, record.startDate());
+    long postingId = jdbc.queryForObject("SELECT job_posting_id FROM job_applications WHERE job_application_id=?", Long.class, application);
+    var posting = jobs.getJobPostingById(postingId);
+    var offer = acceptedOffer(application, record.startDate());
+    long verified = lookup("SELECT record_verification_status_id FROM ref_record_verification_status WHERE status_code='VERIFIED'");
+    long placement = createRecruitmentPlacement(posting, application, enrollment, offer, record.startDate(), verified, record.verifiedByUserId());
+    jdbc.update("UPDATE employment_records SET enrollment_id=?,placement_id=? WHERE employment_id=?", enrollment, placement, employmentId);
+    analytics.evictOnPlacementTransition(this);
+  }
+
+  private RecruitmentPay acceptedOffer(long application, LocalDate joined) {
+    return jdbc.query("""
+        SELECT pay,salary_frequency_id,expected_joining_date,DATE(accepted_at_utc + INTERVAL 330 MINUTE)
+        FROM job_recruitment_offers WHERE job_application_id=? AND accepted_at_utc IS NOT NULL
+        """, (rs, row) -> new RecruitmentPay(rs.getBigDecimal(1), rs.getLong(2),
+        rs.getObject(3, LocalDate.class), rs.getObject(4, LocalDate.class)), application)
+        .stream().filter(offer -> !joined.isBefore(offer.accepted()))
+        .findFirst().orElseThrow(() -> new BadRequestException("Joining cannot be before offer acceptance.", "JOIN_BEFORE_ACCEPTANCE"));
+  }
+
+  private long createRecruitmentPlacement(JobPostingResponse posting, long application, long enrollment,
+      RecruitmentPay offer, LocalDate joined, long verified, Long actor) {
+    var request = new CreatePlacementRecordRequest(number("PLC"), enrollment, posting.engagementTypeId(),
+        lookup("SELECT placement_source_id FROM ref_placement_source WHERE source_code='JOB_PORTAL'"),
+        lookup("SELECT placement_status_id FROM ref_placement_status WHERE status_code='JOINED'"),
+        lookup("SELECT joining_status_id FROM ref_joining_status WHERE status_code='JOINED'"), verified);
+    request.setEmployerId(posting.employerId());
+    request.setJobPostingId(posting.id());
+    request.setJobApplicationId(application);
+    request.setJobRoleId(posting.jobRoleId());
+    request.setWorkStateId(posting.stateId());
+    request.setWorkDistrictId(posting.districtId());
+    request.setCurrencyCode(posting.currencyCode());
+    request.setExpectedJoiningDate(offer.expected());
+    request.setActualJoiningDate(joined);
+    request.setOfferedSalary(offer.pay());
+    request.setJoiningSalary(offer.pay());
+    request.setSalaryFrequencyId(offer.frequency());
+    request.setVerifiedAt(LocalDateTime.now());
+    request.setVerifiedByUserId(actor);
+    return placements.createPlacementRecord(request).id();
+  }
+
+  private void validateCompletedTraining(long trainee, long enrollment, LocalDate joined) {
+    if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM training_enrollments e JOIN ref_enrollment_status s USING(enrollment_status_id)
+          LEFT JOIN training_batches b USING(batch_id) WHERE e.enrollment_id=? AND e.trainee_id=?
+          AND e.deleted_at IS NULL AND s.is_completed_flag=1 AND COALESCE(e.actual_completion_date,b.end_date)<=?)
+        """, Boolean.class, enrollment, trainee, joined))) {
+      throw new BadRequestException("Choose your own training completed by the joining date.", "INVALID_EMPLOYMENT_ENROLLMENT");
+    }
+  }
+
+  private record ActiveJob(long id, Long enrollment, boolean editableReport, boolean matchesJoining) {}
+  private record RecruitmentPay(java.math.BigDecimal pay, long frequency, LocalDate expected, LocalDate accepted) {}
+
+  private void closeUnemployment(long trainee, long employmentId, LocalDate joined) {
+    jdbc.update("""
+        UPDATE trainee_unemployment_events SET is_current=0,end_date=?,succeeding_employment_id=?
+        WHERE trainee_id=? AND is_current=1 AND start_date<=?
+        """, joined, employmentId, trainee, joined);
+  }
+
+  public PagedResponse<EmployerPortal.Employment> employments(int page, int size) {
+    return paged("""
+        SELECT e.employment_id,CONCAT_WS(' ',t.first_name,t.last_name),
+          COALESCE(NULLIF(TRIM(e.reported_job_title),''),j.job_role_name),e.start_date,e.end_date,
+          CASE WHEN v.status_code='REJECTED' THEN 'DISPUTED' ELSE s.status_code END,
+          COALESCE(pay.salary_amount,e.starting_salary),f.frequency_name,COALESCE(pay.currency_code,e.currency_code),
+          e.is_current AND v.status_code<>'REJECTED',e.work_state_id,e.work_district_id,
+          NULLIF(CONCAT_WS(', ',d.district_name,ws.state_name),'')
+        FROM employment_records e JOIN trainees t USING(trainee_id)
+        JOIN ref_employment_spell_status s USING(employment_spell_status_id)
+        JOIN ref_record_verification_status v ON v.record_verification_status_id=e.record_verification_status_id
+        LEFT JOIN job_roles j ON j.job_role_id=e.job_role_id
+        LEFT JOIN states ws ON ws.state_id=e.work_state_id
+        LEFT JOIN districts d ON d.district_id=e.work_district_id
+        LEFT JOIN salary_history pay ON pay.salary_history_id=(
+          SELECT x.salary_history_id FROM salary_history x JOIN ref_record_verification_status xv USING(record_verification_status_id)
+          WHERE x.employment_id=e.employment_id AND xv.status_code<>'REJECTED' AND x.effective_from<=CURRENT_DATE
+          ORDER BY x.effective_from DESC,x.salary_history_id DESC LIMIT 1)
+        LEFT JOIN ref_salary_frequency f ON f.salary_frequency_id=COALESCE(pay.salary_frequency_id,e.salary_frequency_id)
+        WHERE e.employer_id=? AND e.deleted_at IS NULL AND t.deleted_at IS NULL
+        """, """
+        SELECT COUNT(*) FROM employment_records e JOIN trainees t USING(trainee_id)
+        WHERE e.employer_id=? AND e.deleted_at IS NULL AND t.deleted_at IS NULL
+        """, "e.is_current DESC,e.start_date DESC,e.employment_id DESC", page, size, (rs, row) ->
+        new EmployerPortal.Employment(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getObject(4, LocalDate.class),
+            rs.getObject(5, LocalDate.class), rs.getString(6), rs.getBigDecimal(7), rs.getString(8), rs.getString(9),
+            rs.getBoolean(10), rs.getObject(11, Long.class), rs.getObject(12, Long.class), rs.getString(13)), employer().id());
+  }
+
+  public EmployerPortal.EmploymentTrainee employmentTrainee(long id) {
+    long employerId = employer().id();
+    return jdbc.query("""
+        SELECT t.trainee_id,CONCAT_WS(' ',t.first_name,t.middle_name,t.last_name),t.registration_number,
+          ed.education_name,COALESCE(NULLIF(t.email,''),u.email),t.phone
+        FROM employment_records e JOIN trainees t USING(trainee_id)
+        LEFT JOIN users u ON u.user_id=t.user_id AND u.deleted_at IS NULL
+        LEFT JOIN ref_education_level ed ON ed.education_level_id=t.education_level_id
+        WHERE e.employment_id=? AND e.employer_id=? AND e.deleted_at IS NULL AND t.deleted_at IS NULL
+        """, (rs, row) -> {
+      long traineeId = rs.getLong(1);
+      String name = rs.getString(2);
+      if (!consent.hasActiveConsent(traineeId, "EMPLOYER_SHARING") || !consent.hasActiveConsent(traineeId, "DATA_PROCESSING")) {
+        return new EmployerPortal.EmploymentTrainee(name, false, null, null, null, null);
+      }
+      return new EmployerPortal.EmploymentTrainee(name, true, rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6));
+    }, id, employerId).stream().findFirst()
+        .orElseThrow(() -> new ResourceNotFoundException("Employment record for this employer was not found."));
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public void recordEmploymentChange(long id, EmployerPortal.EmploymentChange input) {
+    var owner = employer();
+    var job = lockEmployment(id, owner.id());
+    employmentUpdates.record(job, owner.userId(), input);
+    analytics.evictOnPlacementTransition(this);
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public void recordEmploymentPay(long id, EmployerPortal.EmploymentPay input) {
+    var owner = employer();
+    var job = lockEmployment(id, owner.id());
+    if (!input.effectiveFrom().isAfter(job.startDate())) {
+      throw new BadRequestException("A pay change must take effect after the joining date.", "INVALID_PAY_CHANGE_DATE");
+    }
+    var pay = new CreateSalaryHistoryRequest();
+    pay.setEmploymentId(id);
+    pay.setTraineeId(job.traineeId());
+    pay.setEffectiveFrom(input.effectiveFrom());
+    pay.setSalaryAmount(input.pay());
+    pay.setSalaryFrequencyId(input.payFrequencyId());
+    pay.setCurrencyCode(job.currencyCode());
+    pay.setEmploymentInfoSourceId(lookup("SELECT employment_info_source_id FROM ref_employment_info_source WHERE source_code='EMPLOYER_CONFIRMATION'"));
+    pay.setRecordVerificationStatusId(lookup("SELECT record_verification_status_id FROM ref_record_verification_status WHERE status_code='VERIFIED'"));
+    pay.setVerifiedAt(LocalDateTime.now());
+    pay.setVerifiedByUserId(owner.userId());
+    var sameDate = wages.getSalaryHistoryByEmploymentRecord(id).stream()
+        .filter(row -> input.effectiveFrom().equals(row.effectiveFrom())).findFirst().orElse(null);
+    if (sameDate != null && !"TRAINEE_DECLARATION".equals(sameDate.employmentInfoSourceCode())) {
+      throw new ConflictException("A pay change is already recorded for this date.", "PAY_CHANGE_ALREADY_EXISTS");
+    }
+    if (sameDate == null) {
+      wages.createSalaryHistory(pay);
+    } else {
+      var update = new in.gov.sih.sih26135.dto.request.UpdateSalaryHistoryRequest();
+      update.setSalaryAmount(input.pay());
+      update.setSalaryFrequencyId(input.payFrequencyId());
+      update.setEmploymentInfoSourceId(pay.getEmploymentInfoSourceId());
+      update.setRecordVerificationStatusId(pay.getRecordVerificationStatusId());
+      update.setVerifiedAt(pay.getVerifiedAt());
+      update.setVerifiedByUserId(owner.userId());
+      wages.updateSalaryHistory(sameDate.id(), update);
+    }
+    analytics.evictOnWageObservation(this);
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public void recordEmploymentExit(long id, EmployerPortal.EmploymentExit input) {
+    var owner = employer();
+    var job = lockEmployment(id, owner.id());
+    if (input.date().isBefore(job.startDate())) {
+      throw new BadRequestException("The exit cannot be before the joining date.", "INVALID_EMPLOYMENT_EXIT");
+    }
+    long source = lookup("SELECT employment_info_source_id FROM ref_employment_info_source WHERE source_code='EMPLOYER_CONFIRMATION'");
+    long verified = lookup("SELECT record_verification_status_id FROM ref_record_verification_status WHERE status_code='VERIFIED'");
+    recordExit(id, new EmployerPortal.VerdictRequest(EmployerPortal.Decision.REPORT_EXIT, input.notes(), null,
+        input.date(), input.reasonId(), input.separationNatureId()), owner.userId(), source, verified);
+  }
+
+  private in.gov.sih.sih26135.dto.response.EmploymentRecordResponse lockEmployment(long id, long employerId) {
+    var trainee = jdbc.query("""
+        SELECT trainee_id FROM employment_records WHERE employment_id=? AND employer_id=? AND deleted_at IS NULL
+        """, (rs, row) -> rs.getLong(1), id, employerId).stream().findFirst()
+        .orElseThrow(() -> new ResourceNotFoundException("Employment record for this employer was not found."));
+    jdbc.queryForObject("SELECT trainee_id FROM trainees WHERE trainee_id=? FOR UPDATE", Long.class, trainee);
+    jdbc.queryForObject("SELECT employment_id FROM employment_records WHERE employment_id=? FOR UPDATE", Long.class, id);
+    var job = employment.getEmploymentRecordById(id);
+    if (!Boolean.TRUE.equals(job.isCurrent()) || job.deletedAt() != null || !java.util.Objects.equals(job.employerId(), employerId)
+        || "REJECTED".equals(job.recordVerificationStatusCode())) {
+      throw new ConflictException("Choose a current employment record.", "EMPLOYMENT_NOT_CURRENT");
+    }
+    return job;
+  }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public PlacementToEmploymentTransitionResponse confirm(long placementId, EmployerPortal.ConfirmPlacementRequest input) {
@@ -477,7 +818,24 @@ public class EmployerPortalService {
     exit.setRemarks(input.notes());
     exit.setVerifiedAt(LocalDateTime.now());
     exit.setVerifiedByUserId(actor);
-    var result = lifecycle.orchestrateEmploymentExitAndUnemployment(new EmploymentExitAndUnemploymentRequest(exit, null));
+    var job = employment.getEmploymentRecordById(employmentId);
+    boolean hasWorkOrPeriod = Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM employment_records e
+          JOIN ref_record_verification_status v USING(record_verification_status_id)
+          WHERE e.trainee_id=? AND e.employment_id<>? AND e.deleted_at IS NULL AND v.status_code<>'REJECTED'
+            AND (e.is_current=1 OR e.end_date>?) )
+          OR EXISTS(SELECT 1 FROM trainee_unemployment_events u WHERE u.trainee_id=?
+            AND (u.is_current=1 OR u.start_date>=?))
+        """, Boolean.class, job.traineeId(), employmentId, input.exitDate(), job.traineeId(), input.exitDate()));
+    CreateTraineeUnemploymentEventRequest unemployment = null;
+    if (!hasWorkOrPeriod) {
+      unemployment = new CreateTraineeUnemploymentEventRequest(job.traineeId(), input.exitDate(),
+          lookup("SELECT employment_status_id FROM ref_employment_status WHERE status_code='UNEMPLOYED'"),
+          lookup("SELECT unemployment_reason_id FROM ref_unemployment_reason WHERE reason_code='OTHER'"), source, verified);
+      unemployment.setVerifiedAt(LocalDateTime.now());
+      unemployment.setVerifiedByUserId(actor);
+    }
+    var result = lifecycle.orchestrateEmploymentExitAndUnemployment(new EmploymentExitAndUnemploymentRequest(exit, unemployment));
     String status = switch (result.exitEvent().separationNatureCode()) {
       case "CONTRACT_END" -> "COMPLETED";
       case "INVOLUNTARY" -> "TERMINATED";
@@ -521,9 +879,11 @@ public class EmployerPortalService {
         JOIN skills sk ON sk.skill_id = x.skill_id JOIN skill_levels l ON l.skill_level_id = x.required_skill_level_id
         WHERE x.job_posting_id = ? ORDER BY sk.skill_name
         """, (result, index) -> new EmployerPortal.VacancySkill(result.getLong(1), result.getString(2), result.getString(3)), id);
-    return new EmployerPortal.Vacancy(id, rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+    String stage = rs.getString(15);
+    String degree = rs.getString(14);
+    return new EmployerPortal.Vacancy(id, rs.getString(2), rs.getString(3), rs.getString(4), degree == null ? rs.getString(5) : degree,
         rs.getString(6), rs.getInt(7), rs.getBigDecimal(8), rs.getBigDecimal(9), rs.getString(10),
-        rs.getString(11), rs.getString(12), rs.getObject(13, LocalDate.class), skills);
+        rs.getString(11), stage == null ? rs.getString(12) : stage, rs.getObject(13, LocalDate.class), skills, stage != null);
   }
 
   private static EmployerPortal.Verification verification(ResultSet rs, int row) throws SQLException {

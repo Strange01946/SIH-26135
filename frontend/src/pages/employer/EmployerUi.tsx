@@ -9,6 +9,8 @@ const employerErrorMessages: Record<string, string> = {
   INVALID_EVIDENCE_NAME: 'Choose an evidence file with a name of 200 characters or fewer.',
   EVIDENCE_READ_FAILED: 'The evidence file could not be read. Choose the file again.',
   DUPLICATE_PLACEMENT_EMPLOYMENT: 'Joining has already been confirmed for this placement.',
+  ACTIVE_SPELL_ALREADY_EXISTS: 'The trainee already has an active job of this type. If it ended, ask the employer or authorised staff responsible for that record to record the departure before you retry.',
+  RECRUITMENT_ACTIVE_SELF_REPORT: 'The trainee has an active self-reported job. Ask them to open Career Journey and edit that record. If the job ended, they can enter its last working day. If it is this same job, they can correct the employer name and joining date. Then retry confirmation.',
   PLACEMENT_NOT_CONFIRMABLE: 'This placement is unavailable for joining confirmation.',
   VERIFICATION_REQUEST_CLOSED: 'This verification request has already been closed. Refresh the inbox to see the decision.',
   REJECTION_REASON_REQUIRED: 'Select a reason for disputing this employment claim.',

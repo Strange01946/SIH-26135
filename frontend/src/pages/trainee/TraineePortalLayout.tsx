@@ -7,6 +7,7 @@ const TABS = [
   { name: 'Overview', to: '/trainee/dashboard', end: true },
   { name: 'My Profile', to: '/trainee/profile' },
   { name: 'Training & Attendance', to: '/trainee/training' },
+  { name: 'Jobs and applications', to: '/trainee/jobs' },
   { name: 'DPDP Privacy & Consent', to: '/trainee/consent' },
   { name: 'Assessments & Certificates', to: '/trainee/assessments' },
   { name: 'Career Journey & Surveys', to: '/trainee/journey' },

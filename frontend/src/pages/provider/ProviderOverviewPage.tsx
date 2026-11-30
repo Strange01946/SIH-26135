@@ -47,7 +47,7 @@ export function ProviderOverviewPage(): React.JSX.Element {
               <span className="badge-info font-semibold">ROLE_TRAINING_PROVIDER</span>
             </div>
             <p className="text-sm text-gray-600">
-              Operations Console for Affiliated Centers, Batch Management, Candidate Enrollment &amp; Bulk Ingestion
+              Manage training centers, batches, and candidate enrollment.
             </p>
           </div>
 
@@ -151,7 +151,7 @@ export function ProviderOverviewPage(): React.JSX.Element {
       </div>
 
       {/* Quick Action Navigation Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+      <div className="flex flex-wrap gap-3">
         <Link
           to="/provider/batches"
           className="btn-primary py-2.5 px-3 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md shadow-sm"
@@ -163,30 +163,6 @@ export function ProviderOverviewPage(): React.JSX.Element {
           className="btn-outline py-2.5 px-3 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md shadow-sm bg-white"
         >
           <span aria-hidden="true">📝</span> Enroll Trainee
-        </Link>
-        <Link
-          to="/provider/imports"
-          className="btn-outline py-2.5 px-3 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md shadow-sm bg-white"
-        >
-          <span aria-hidden="true">📤</span> Bulk CSV
-        </Link>
-        <Link
-          to="/provider/quarantine"
-          className="btn-outline py-2.5 px-3 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md shadow-sm bg-white"
-        >
-          <span aria-hidden="true">⚠️</span> Quarantine
-        </Link>
-        <Link
-          to="/provider/data-quality"
-          className="btn-outline py-2.5 px-3 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md shadow-sm bg-white border-blue-300 text-blue-700 hover:bg-blue-50"
-        >
-          <span aria-hidden="true">🔍</span> Data Quality
-        </Link>
-        <Link
-          to="/provider/scorecards"
-          className="btn-outline py-2.5 px-3 flex items-center justify-center gap-1.5 text-xs font-semibold rounded-md shadow-sm bg-white border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-        >
-          <span aria-hidden="true">📊</span> Scorecards
         </Link>
       </div>
 

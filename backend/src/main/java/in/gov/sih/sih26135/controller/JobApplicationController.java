@@ -33,13 +33,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 @Validated
 @RestController
 @RequestMapping("/api/v1/job-applications")
-@PreAuthorize("hasAuthority('placement.manage')")
+@PreAuthorize("hasAuthority('ROLE_super_admin') and hasAuthority('placement.manage')")
 public class JobApplicationController {
 
   private final JobApplicationService jobApplicationService;
+  private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
-  public JobApplicationController(JobApplicationService jobApplicationService) {
+  public JobApplicationController(JobApplicationService jobApplicationService, org.springframework.jdbc.core.JdbcTemplate jdbc) {
     this.jobApplicationService = jobApplicationService;
+    this.jdbc = jdbc;
   }
 
   /**
@@ -120,6 +122,7 @@ public class JobApplicationController {
   public ResponseEntity<ApiResponse<JobApplicationResponse>> createJobApplication(
       @Valid @RequestBody CreateJobApplicationRequest request,
       HttpServletRequest httpRequest) {
+    checkLegacyPosting(request.getJobPostingId());
     JobApplicationResponse response = jobApplicationService.createJobApplication(request);
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(ApiResponse.success("Job application created successfully", response, httpRequest.getRequestURI()));
@@ -136,6 +139,7 @@ public class JobApplicationController {
   public ResponseEntity<ApiResponse<JobApplicationResponse>> updateJobApplication(
       @PathVariable @Positive Long id,
       @Valid @RequestBody UpdateJobApplicationRequest request) {
+    checkLegacyPosting(jobApplicationService.getJobApplicationById(id).jobPostingId());
     JobApplicationResponse response = jobApplicationService.updateJobApplication(id, request);
     return ResponseEntity.ok(ApiResponse.success("Job application updated successfully", response));
   }
@@ -148,7 +152,15 @@ public class JobApplicationController {
    */
   @DeleteMapping("/{id}")
   public ResponseEntity<ApiResponse<Void>> deleteJobApplication(@PathVariable @Positive Long id) {
+    checkLegacyPosting(jobApplicationService.getJobApplicationById(id).jobPostingId());
     jobApplicationService.deleteJobApplication(id);
     return ResponseEntity.ok(ApiResponse.success("Job application deleted successfully"));
+  }
+
+  private void checkLegacyPosting(Long posting) {
+    if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM job_recruitments WHERE job_posting_id=?)",
+        Boolean.class, posting))) {
+      throw new in.gov.sih.sih26135.exception.ConflictException("Use the recruitment workflow for this vacancy.", "MANAGED_RECRUITMENT");
+    }
   }
 }

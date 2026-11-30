@@ -17,6 +17,9 @@ const operations = [
   ['post', '/api/v1/auth/register/trainee'], ['post', '/api/v1/auth/register/training-provider'],
   ['post', '/api/v1/auth/register/employer'],
   ['get', '/api/v1/trainees/me/profile'], ['put', '/api/v1/trainees/me/profile'],
+  ['get', '/api/v1/trainees/me/profile-share'], ['put', '/api/v1/trainees/me/profile-share'],
+  ['delete', '/api/v1/trainees/me/profile-share'], ['post', '/api/v1/public/trainee-profile/resolve'],
+  ['post', '/api/v1/public/certificates/resolve'], ['post', '/api/v1/public/certificates/pdf'],
   ['get', '/api/v1/career-skills/reference'], ['get', '/api/v1/career-skills/me'], ['put', '/api/v1/career-skills/me'],
   ['get', '/api/v1/career-skills/me/training'], ['put', '/api/v1/career-skills/me/training/{batchId}/interest'],
   ['get', '/api/v1/career-skills/trainees/{traineeId}'],
@@ -99,6 +102,8 @@ export async function checkContract({ liveUrl } = {}) {
     }
     assert(!verified.paths?.['/api/v1/training-centers']?.post, 'Direct center creation must stay disabled');
     assert(!verified.paths?.['/api/v1/admin/users/provision-super-admin']?.post, 'Super Admin is provisioned only during setup');
+    assert(verified.components.schemas.Publication?.properties.assessmentId
+      && verified.components.schemas.ProfileSharePublication?.properties.token, 'Assessment and profile sharing must use distinct publication schemas');
     assert(!verified.paths?.['/api/v1/career-skills/roles/{roleId}/requirements']?.put, 'Employer profiles replace global role editing');
     assert(!verified.paths?.['/api/v1/training-batches']?.post, 'Direct batch creation must stay disabled');
     assert(!verified.paths?.['/api/v1/courses']?.post && !verified.paths?.['/api/v1/courses/{id}']?.put

@@ -89,7 +89,9 @@ export function EmployerVacanciesPage() {
                   </ul>
                 )}
                 <p className="text-xs text-slate-500">{job.code}</p>
-                {job.status === 'OPEN' && <button type="button" className="btn-outline" onClick={() => {
+                {job.recruitmentManaged && <Link className="btn-primary" to={`/employer/vacancies/${job.id}`}>Manage recruitment</Link>}
+                {!job.recruitmentManaged && job.status === 'OPEN' && (!job.closesOn || job.closesOn >= indiaToday()) &&
+                  <button type="button" className="btn-outline" onClick={() => {
                   hire.reset();
                   setReceipt('');
                   setHiring(job);
@@ -148,6 +150,9 @@ function VacancyForm({ references, onPublished, onPending }: {
   onPublished: (title: string) => Promise<void>;
   onPending: (pending: boolean) => void;
 }) {
+  const [education, setEducation] = useState<'level' | 'degree'>('level');
+  const [rounds, setRounds] = useState([1]);
+  const [nextRound, setNextRound] = useState(2);
   const [roleSearch, setRoleSearch] = useState('');
   const [roleId, setRoleId] = useState('');
   const matchingRoles = matchKeywords(references.jobRoles, roleSearch, role => role.label);
@@ -177,10 +182,13 @@ function VacancyForm({ references, onPublished, onPending }: {
     const input: VacancyInput = {
       title: read('title'), description: read('description') || undefined,
       jobRoleId: Number(read('jobRoleId')), engagementTypeId: Number(read('engagementTypeId')),
-      qualificationId: Number(read('qualificationId')), districtId: Number(read('districtId')),
+      educationLevelId: education === 'level' ? Number(read('educationLevelId')) : undefined,
+      degreeName: education === 'degree' ? read('degreeName') : undefined,
+      districtId: Number(read('districtId')),
       vacancies: Number(read('vacancies')), minimumPay: Number(read('minimumPay')), maximumPay: Number(read('maximumPay')),
       payFrequencyId: Number(read('payFrequencyId')), closingDate: read('closingDate') || undefined,
       skills: selected.map(({ skillId, levelId }) => ({ skillId, levelId })),
+      rounds: rounds.map(id => ({ name: read(`roundName-${id}`), description: read(`roundDescription-${id}`) })),
     };
     if (!input.title || input.minimumPay > input.maximumPay || selected.length === 0) {
       setFormError(!input.title ? 'Enter a vacancy title.'
@@ -205,7 +213,20 @@ function VacancyForm({ references, onPublished, onPending }: {
             value={roleId} onChange={event => setRoleId(event.target.value)} />
         </div>
         <EmployerSelect name="engagementTypeId" label="Engagement type" options={references.engagementTypes} required />
-        <EmployerSelect name="qualificationId" label="Required qualification" options={references.qualifications} required />
+        <div className="space-y-2 sm:col-span-2">
+          <fieldset className="flex flex-wrap gap-4">
+            <legend className="form-label">Education requirement</legend>
+            <label><input type="radio" name="educationMode" checked={education === 'level'}
+              onChange={() => setEducation('level')} /> Education level</label>
+            <label><input type="radio" name="educationMode" checked={education === 'degree'}
+              onChange={() => setEducation('degree')} /> Specific degree</label>
+          </fieldset>
+          {education === 'level'
+            ? <EmployerSelect name="educationLevelId" label="Required qualification" options={references.educationLevels} required />
+            : <label className="form-label">Degree name
+              <input className="form-input" name="degreeName" placeholder="e.g. B.Sc. Computer Science" maxLength={200} required />
+            </label>}
+        </div>
         <EmployerSelect name="districtId" label="Work district" options={references.districts} required />
         <label className="space-y-1 text-sm font-medium"><span>Number of openings</span>
           <input name="vacancies" className="form-input" type="number" min={1} max={65535} defaultValue={1} required /></label>
@@ -217,7 +238,7 @@ function VacancyForm({ references, onPublished, onPending }: {
         <label className="space-y-1 text-sm font-medium"><span>Closing date</span>
           <input name="closingDate" type="date" className="form-input" min={indiaToday()} /></label>
         <label className="space-y-1 text-sm font-medium sm:col-span-2"><span>Job description</span>
-          <textarea name="description" rows={3} maxLength={8000} className="form-input" /></label>
+          <textarea name="description" rows={3} maxLength={8000} className="form-input" required /></label>
       </fieldset>
       {savedSkills.length > 0 && (
         <button type="button" className="btn-secondary" disabled={submit.isPending} onClick={() => {
@@ -232,6 +253,26 @@ function VacancyForm({ references, onPublished, onPending }: {
         setSelected(skills);
         setFormError('');
       }} />
+      <fieldset className="space-y-3" disabled={submit.isPending}>
+        <legend className="font-semibold text-navy">Selection rounds</legend>
+        {rounds.map((id, index) => <div key={id} className="space-y-2 rounded-lg border border-slate-200 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Round {index + 1}</h3>
+            {rounds.length > 1 && <button type="button" className="btn-outline" aria-label={`Remove round ${index + 1}`}
+              onClick={() => setRounds(items => items.filter(item => item !== id))}>Remove</button>}
+          </div>
+          <label className="form-label">Round {index + 1} name
+            <input name={`roundName-${id}`} className="form-input" maxLength={120} required />
+          </label>
+          <label className="form-label">Round {index + 1} description
+            <textarea name={`roundDescription-${id}`} className="form-input" maxLength={2000} rows={2} required />
+          </label>
+        </div>)}
+        <button type="button" className="btn-secondary" disabled={rounds.length >= 12} onClick={() => {
+          setRounds(items => [...items, nextRound]);
+          setNextRound(id => id + 1);
+        }}>Add round</button>
+      </fieldset>
       {formError && <p role="alert" className="text-sm text-red-800">{formError}</p>}
       {submit.isError && <EmployerFormError error={submit.error} />}
       <button type="submit" className="btn-primary" disabled={submit.isPending}>{submit.isPending ? 'Publishing…' : 'Publish vacancy'}</button>

@@ -5,6 +5,7 @@ import { assertRunId, quote, sql } from './database.mjs';
 const roles = {
   admin: 'super_admin', govadmin: 'government_admin', stateadmin: 'state_admin', provider: 'training_provider', outsider: 'training_provider',
   assessor: 'assessor', assessor2: 'assessor', employer: 'employer', trainee: 'trainee', trainee2: 'trainee',
+  recruitmentHire: 'trainee', recruitmentReject: 'trainee',
   applicant: 'training_provider', district: 'district_officer',
 };
 const publicOrganizations = {
@@ -182,7 +183,7 @@ export function cleanFixtures(id) {
     return `DELETE FROM ${type}s WHERE ${entityType}_id=@${name}_entity AND ${entityType}_name=${organizationName};`;
   }).join('\n');
   const publicOrganizationCodes = Object.keys(publicOrganizations).map((name) => '@' + name + '_org').join(',');
-  const candidates = ['learner', 'enroll', 'upload'].map((name) => quote(id + '-' + name)).join(',');
+  const candidates = ['learner', 'enroll', 'upload', 'recruit-hire', 'recruit-reject'].map((name) => quote(id + '-' + name)).join(',');
   const rows = sql(`
     START TRANSACTION;
     SET @provider=(SELECT provider_id FROM training_providers WHERE provider_code='${id}-provider');
@@ -251,8 +252,13 @@ export function cleanFixtures(id) {
     DELETE FROM survey_template_versions WHERE survey_template_id=@template;
     DELETE FROM survey_templates WHERE survey_template_id=@template;
     DELETE s FROM salary_history s JOIN trainees t USING (trainee_id) WHERE t.registration_number IN (${candidates});
+    DELETE u FROM trainee_unemployment_events u JOIN trainees t USING (trainee_id) WHERE t.registration_number IN (${candidates});
+    DELETE x FROM employment_exit_events x JOIN trainees t USING (trainee_id) WHERE t.registration_number IN (${candidates});
     DELETE e FROM employment_records e JOIN trainees t USING (trainee_id) WHERE t.registration_number IN (${candidates});
     DELETE p FROM placement_records p JOIN trainees t USING (trainee_id) WHERE t.registration_number IN (${candidates});
+    DELETE a FROM job_applications a JOIN trainees t USING (trainee_id)
+      JOIN job_postings p USING (job_posting_id)
+      WHERE t.registration_number IN (${candidates}) AND p.employer_id=@employer;
     DELETE c FROM certifications c JOIN trainees t USING (trainee_id) WHERE t.registration_number IN (${candidates});
     DELETE r FROM assessment_results r JOIN trainees t USING (trainee_id) WHERE t.registration_number IN (${candidates});
     DELETE ta FROM trainee_assessments ta JOIN batch_assessment_publications pub USING (assessment_id)
@@ -284,7 +290,7 @@ export function cleanFixtures(id) {
       WHERE c.center_code='${id}-center-admin' AND p.provider_code='${id}-outsider';
     DELETE FROM training_providers WHERE provider_code IN ('${id}-provider','${id}-outsider');
     DELETE FROM job_postings WHERE employer_id=@employer AND posting_title IN
-      ('${id} career skills vacancy','${id} hiring vacancy');
+      ('${id} career skills vacancy','${id} hiring vacancy','${id} recruitment vacancy','${id} recruitment offers');
     DELETE FROM employers WHERE employer_id=@employer AND employer_code='${id}-employer';
     ${removePublicOrganizations}
     DELETE FROM organizations WHERE organization_code IN ('${id}-provider','${id}-outsider','${id}-employer',${publicOrganizationCodes});

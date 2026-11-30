@@ -11,6 +11,7 @@ import {
   ProgramMatrix, ProviderLeaderboard, WageGrowthByCourse, WageProgression,
 } from './MisComparisons';
 import { FilterStrip, loadFilters } from './MisFilters';
+import { RecruitmentReport } from './RecruitmentReport';
 
 const sections = {
   overview: 'Executive overview',
@@ -111,6 +112,7 @@ export default function ExecutiveMisPage() {
                 </>
               ) : view === 'employment' ? (
                 <>
+                  <RecruitmentReport filters={filters} />
                   <EmployerHiring employers={comparisons.data.employers} />
                   <EmploymentMix mix={comparisons.data.economic.employmentMix} />
                   <EngagementTypes categories={comparisons.data.economic.categoryBreakdown ?? []} />

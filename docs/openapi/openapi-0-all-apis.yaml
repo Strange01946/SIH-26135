@@ -40,7 +40,7 @@ info:
     - **Statistical Disclosure Control (SDC)**: $k=5$ minimum cell suppression, complementary secondary suppression, partition anti-differencing, and zero canary credential leakage.
   version: v1.0.0
 servers:
-- url: http://localhost:29080/
+- url: http://localhost:8087/
   description: Local Development & Demonstration Server
 security:
 - bearerAuth: []
@@ -603,6 +603,42 @@ paths:
                 $ref: "#/components/schemas/ApiResponseTraineeSelfProfile"
       security:
       - bearerAuth: []
+  /api/v1/trainees/me/profile-share:
+    get:
+      tags:
+      - trainee-profile-sharing-controller
+      operationId: myProfileShare
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseProfileShareEditor"
+    put:
+      tags:
+      - trainee-profile-sharing-controller
+      operationId: publishProfileShare
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileSharePreferences"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseProfileSharePublication"
+    delete:
+      tags:
+      - trainee-profile-sharing-controller
+      operationId: revokeProfileShare
+      responses:
+        "200":
+          description: OK
   /api/v1/trainees/me/employment-history/{id}:
     put:
       tags:
@@ -1380,6 +1416,129 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseRoleResponse"
+  /api/v1/recruitment/vacancies/{posting}/applications/{application}/training:
+    put:
+      tags:
+      - recruitment-controller
+      operationId: linkRecruitmentTraining
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TrainingLink"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}:
+    get:
+      tags:
+      - recruitment-controller
+      operationId: employerRecruitmentWorkspace
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: round
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 12
+          minimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseWorkspace"
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - recruitment-controller
+      operationId: editRecruitmentVacancy
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VacancyEdit"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/rounds/{round}:
+    put:
+      tags:
+      - recruitment-controller
+      operationId: recordRecruitmentRoundResult
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: round
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          maximum: 12
+          minimum: 1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResultInput"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
   /api/v1/programs/{programId}/training-providers/{assignmentId}/terminate:
     put:
       tags:
@@ -5880,6 +6039,296 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseRolePermissionResponse"
+  /api/v1/recruitment/vacancies/{posting}/applications:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: applyForRecruitmentVacancy
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                application:
+                  $ref: "#/components/schemas/Apply"
+                resume:
+                  type: string
+                  format: binary
+              required:
+              - application
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseLong"
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/vacancies/{posting}/applications/{application}/response:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: respondToRecruitmentOffer
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfferResponse"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/intake:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: setRecruitmentIntake
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: paused
+        in: query
+        required: true
+        schema:
+          type: boolean
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/close:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: closeRecruitmentVacancy
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/offer:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: sendRecruitmentOffer
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                offer:
+                  $ref: "#/components/schemas/OfferInput"
+                letter:
+                  type: string
+                  format: binary
+              required:
+              - letter
+              - offer
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/join:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: recordRecruitmentJoining
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Joining"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/did-not-join:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: recordRecruitmentNoShow
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/advance:
+    post:
+      tags:
+      - recruitment-controller
+      operationId: advanceRecruitmentRound
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: round
+        in: query
+        required: true
+        schema:
+          type: integer
+          format: int32
+          maximum: 12
+          minimum: 0
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/public/trainee-profile/resolve:
+    post:
+      tags:
+      - trainee-profile-sharing-controller
+      operationId: resolveSharedProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareLookup"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseSharedProfileCard"
+      security: []
+  /api/v1/public/certificates/resolve:
+    post:
+      tags:
+      - public-certificate-verification-controller
+      operationId: resolvePublicCertificate
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificateToken"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePublicCertificateDetails"
+      security: []
+  /api/v1/public/certificates/pdf:
+    post:
+      tags:
+      - public-certificate-verification-controller
+      operationId: viewPublicCertificatePdf
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              required:
+              - token
+      responses:
+        "200":
+          description: OK
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+      security: []
   /api/v1/provider/data-quality/re-evaluate:
     post:
       tags:
@@ -7772,6 +8221,78 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePlacementToEmploymentTransitionResponse"
+      security:
+      - bearerAuth: []
+  /api/v1/employer/employments/{id}/pay:
+    post:
+      tags:
+      - employer-portal-controller
+      operationId: recordEmployerEmploymentPay
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmploymentPay"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/employer/employments/{id}/exit:
+    post:
+      tags:
+      - employer-portal-controller
+      operationId: recordEmployerEmploymentExit
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmploymentExit"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
+  /api/v1/employer/employments/{id}/changes:
+    post:
+      tags:
+      - employer-portal-controller
+      operationId: recordEmployerEmploymentChange
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmploymentChange"
+        required: true
+      responses:
+        "204":
+          description: No Content
       security:
       - bearerAuth: []
   /api/v1/data-quality-rules/scan:
@@ -10630,6 +11151,134 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseThrottleStatus"
+  /api/v1/recruitment/vacancies:
+    get:
+      tags:
+      - recruitment-controller
+      operationId: findRecruitmentVacancies
+      parameters:
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ""
+          maxLength: 120
+          minLength: 0
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResponseVacancy"
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/vacancies/{posting}/applications/{application}/letter:
+    get:
+      tags:
+      - recruitment-controller
+      operationId: downloadRecruitmentOfferLetter
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/profile:
+    get:
+      tags:
+      - recruitment-controller
+      operationId: recruitmentApplicationProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseProfile"
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/resume:
+    get:
+      tags:
+      - recruitment-controller
+      operationId: downloadRecruitmentResume
+      parameters:
+      - name: posting
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: application
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+      security:
+      - bearerAuth: []
+  /api/v1/recruitment/applications:
+    get:
+      tags:
+      - recruitment-controller
+      operationId: myRecruitmentApplications
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseListApplication"
+      security:
+      - bearerAuth: []
   /api/v1/provider/data-quality/issues:
     get:
       tags:
@@ -11552,6 +12201,60 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponsePagedResponsePlacement"
+      security:
+      - bearerAuth: []
+  /api/v1/employer/employments:
+    get:
+      tags:
+      - employer-portal-controller
+      operationId: employerEmployments
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 10
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResponseEmployment"
+      security:
+      - bearerAuth: []
+  /api/v1/employer/employments/{id}/trainee:
+    get:
+      tags:
+      - employer-portal-controller
+      operationId: employerEmploymentTrainee
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseEmploymentTrainee"
       security:
       - bearerAuth: []
   /api/v1/data-quality-issues/{id}/events:
@@ -12477,6 +13180,109 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseExecutiveDashboardResponse"
+  /api/v1/dashboards/mis/recruitment:
+    get:
+      tags:
+      - executive-mis-controller
+      operationId: getMisRecruitment
+      parameters:
+      - name: fiscalYear
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: "^FY\\d{4}-\\d{2}$"
+      - name: calendarYear
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          maximum: 2099
+          minimum: 2000
+      - name: startDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: endDate
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: schemeId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: programId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: sectorId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: courseId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: stateId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: districtId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - name: gender
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: socialCategory
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: minority
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pwd
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCounts"
+      security:
+      - bearerAuth: []
   /api/v1/dashboards/mis/provider-quality:
     get:
       tags:
@@ -18021,6 +18827,70 @@ components:
             $ref: "#/components/schemas/EducationOption"
         reportedUpdate:
           $ref: "#/components/schemas/CareerUpdate"
+    ProfileSharePreferences:
+      type: object
+      properties:
+        skillKeys:
+          type: array
+          items:
+            type: string
+            maxLength: 75
+            minLength: 0
+          maxItems: 3
+          minItems: 0
+        location:
+          type: string
+          enum:
+          - HIDDEN
+          - STATE
+          - DISTRICT
+        openToWork:
+          type: boolean
+        certificateId:
+          type: integer
+          format: int64
+      required:
+      - location
+      - skillKeys
+    ApiResponseProfileSharePublication:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/ProfileSharePublication"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    ProfileSharePublication:
+      type: object
+      properties:
+        token:
+          type: string
+        preferences:
+          $ref: "#/components/schemas/ProfileSharePreferences"
     JobInput:
       type: object
       properties:
@@ -19567,6 +20437,45 @@ components:
         deletedAt:
           type: string
           format: date-time
+    TrainingLink:
+      type: object
+      properties:
+        enrollmentId:
+          type: integer
+          format: int64
+    VacancyEdit:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 0
+        description:
+          type: string
+          maxLength: 8000
+          minLength: 0
+        closingDate:
+          type: string
+          format: date
+      required:
+      - description
+      - title
+    ResultInput:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+          - PASSED
+          - REJECTED
+          - NO_SHOW
+          - WITHDRAWN
+        message:
+          type: string
+          maxLength: 2000
+          minLength: 0
+      required:
+      - outcome
     TerminateEmpanelmentRequest:
       type: object
       properties:
@@ -25598,6 +26507,188 @@ components:
         grantedAt:
           type: string
           format: date-time
+    OfferResponse:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - ACCEPT
+          - DECLINE
+      required:
+      - decision
+    OfferInput:
+      type: object
+      properties:
+        pay:
+          type: number
+        payFrequencyId:
+          type: integer
+          format: int64
+        expectedJoining:
+          type: string
+          format: date
+        deadline:
+          type: string
+          format: date-time
+        message:
+          type: string
+          maxLength: 2000
+          minLength: 0
+      required:
+      - deadline
+      - expectedJoining
+      - pay
+      - payFrequencyId
+    Joining:
+      type: object
+      properties:
+        actualJoining:
+          type: string
+          format: date
+      required:
+      - actualJoining
+    ShareLookup:
+      type: object
+      properties:
+        token:
+          type: string
+    ApiResponseSharedProfileCard:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/SharedProfileCard"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    SharedProfileCard:
+      type: object
+      properties:
+        name:
+          type: string
+        role:
+          type: string
+        roleKind:
+          type: string
+          enum:
+          - CURRENT
+          - SEEKING
+        location:
+          type: string
+        openToWork:
+          type: boolean
+        completedTraining:
+          type: integer
+          format: int64
+        recentTraining:
+          type: array
+          items:
+            type: string
+        certificatesEarned:
+          type: integer
+          format: int64
+        skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/SharedProfileSkill"
+        certificate:
+          $ref: "#/components/schemas/SharedProfileCertificate"
+    SharedProfileCertificate:
+      type: object
+      properties:
+        title:
+          type: string
+        issuer:
+          type: string
+        issuedOn:
+          type: string
+          format: date
+    SharedProfileSkill:
+      type: object
+      properties:
+        name:
+          type: string
+        level:
+          type: string
+        assessed:
+          type: boolean
+    CertificateToken:
+      type: object
+      properties:
+        token:
+          type: string
+    ApiResponsePublicCertificateDetails:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/PublicCertificateDetails"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    PublicCertificateDetails:
+      type: object
+      properties:
+        certificateNumber:
+          type: string
+        traineeName:
+          type: string
+        training:
+          type: string
+        issuer:
+          type: string
+        issueDate:
+          type: string
+          format: date
+        status:
+          type: string
     ApiResponseListDataQualityRuleExecutionSummary:
       type: object
       description: Standard generic envelope for REST API responses
@@ -26684,6 +27775,20 @@ components:
       - joiningDate
       - offeredPay
       - payFrequencyId
+    RoundInput:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 0
+        description:
+          type: string
+          maxLength: 2000
+          minLength: 0
+      required:
+      - description
+      - name
     VacancyRequest:
       type: object
       properties:
@@ -26702,6 +27807,9 @@ components:
           type: integer
           format: int64
         qualificationId:
+          type: integer
+          format: int64
+        educationLevelId:
           type: integer
           format: int64
         districtId:
@@ -26727,6 +27835,16 @@ components:
             $ref: "#/components/schemas/SkillTag"
           maxItems: 20
           minItems: 0
+        degreeName:
+          type: string
+          maxLength: 200
+          minLength: 0
+        rounds:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoundInput"
+          maxItems: 12
+          minItems: 1
       required:
       - districtId
       - engagementTypeId
@@ -26734,7 +27852,6 @@ components:
       - maximumPay
       - minimumPay
       - payFrequencyId
-      - qualificationId
       - skills
       - title
       - vacancies
@@ -26806,6 +27923,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VacancySkill"
+        recruitmentManaged:
+          type: boolean
     VacancySkill:
       type: object
       properties:
@@ -26840,6 +27959,71 @@ components:
       - pay
       - payFrequencyId
       - registrationNumber
+    EmploymentPay:
+      type: object
+      properties:
+        effectiveFrom:
+          type: string
+          format: date
+        pay:
+          type: number
+        payFrequencyId:
+          type: integer
+          format: int64
+      required:
+      - effectiveFrom
+      - pay
+      - payFrequencyId
+    EmploymentExit:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        reasonId:
+          type: integer
+          format: int64
+        separationNatureId:
+          type: integer
+          format: int64
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+      required:
+      - date
+      - reasonId
+      - separationNatureId
+    EmploymentChange:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - PROMOTION
+          - DEMOTION
+          - ROLE_CHANGE
+          - LOCATION_CHANGE
+        effectiveDate:
+          type: string
+          format: date
+        jobTitle:
+          type: string
+          maxLength: 160
+          minLength: 0
+        stateId:
+          type: integer
+          format: int64
+        districtId:
+          type: integer
+          format: int64
+        message:
+          type: string
+          maxLength: 1000
+          minLength: 0
+      required:
+      - effectiveDate
+      - type
     DataQualityScanRequest:
       type: object
       properties:
@@ -29560,6 +30744,74 @@ components:
         endsAt:
           type: string
           format: date-time
+    ApiResponseProfileShareEditor:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/ProfileShareEditor"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    ProfileShareCertificateOption:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        certificate:
+          $ref: "#/components/schemas/SharedProfileCertificate"
+    ProfileShareEditor:
+      type: object
+      properties:
+        card:
+          $ref: "#/components/schemas/SharedProfileCard"
+        district:
+          type: string
+        state:
+          type: string
+        skillOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileShareSkillOption"
+        certificateOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProfileShareCertificateOption"
+        canPublish:
+          type: boolean
+        publication:
+          $ref: "#/components/schemas/ProfileSharePublication"
+    ProfileShareSkillOption:
+      type: object
+      properties:
+        key:
+          type: string
+        skill:
+          $ref: "#/components/schemas/SharedProfileSkill"
     ApiResponseOverview:
       type: object
       description: Standard generic envelope for REST API responses
@@ -29867,6 +31119,28 @@ components:
           type: string
           description: Unique correlation identifier for request tracing across services
           example: c8f9b2a1-0000-4000-a000-000000000001
+    EmploymentChangeEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        type:
+          type: string
+          enum:
+          - PROMOTION
+          - DEMOTION
+          - ROLE_CHANGE
+          - LOCATION_CHANGE
+        effectiveDate:
+          type: string
+          format: date
+        previousValue:
+          type: string
+        newValue:
+          type: string
+        message:
+          type: string
     EmploymentPeriod:
       type: object
       properties:
@@ -29909,6 +31183,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/LinkedTraining"
+        workLocation:
+          type: string
+        updates:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmploymentChangeEntry"
     LinkedTraining:
       type: object
       properties:
@@ -30665,6 +31945,190 @@ components:
           type: string
           description: Unique correlation identifier for request tracing across services
           example: c8f9b2a1-0000-4000-a000-000000000001
+    ApiResponsePagedResponseVacancy:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/PagedResponseVacancy"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    PagedResponseVacancy:
+      type: object
+      description: Standard pagination wrapper enveloped inside ApiResponse
+      properties:
+        content:
+          type: array
+          description: List of records in the current page
+          items:
+            $ref: "#/components/schemas/Vacancy"
+        page:
+          type: integer
+          format: int32
+          description: Current page index (0-based)
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Number of records per page
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Total number of records matching criteria
+          example: 100
+        totalPages:
+          type: integer
+          format: int32
+          description: Total number of available pages
+          example: 5
+        first:
+          type: boolean
+          description: True if this is the first page
+          example: true
+        last:
+          type: boolean
+          description: True if this is the last page
+          example: false
+        hasNext:
+          type: boolean
+          description: True if there is a next page
+          example: true
+        hasPrevious:
+          type: boolean
+          description: True if there is a previous page
+          example: false
+    ApiResponseProfile:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/Profile"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    Profile:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        education:
+          type: string
+        sharingConsent:
+          type: boolean
+        processingConsent:
+          type: boolean
+        missing:
+          type: array
+          items:
+            type: string
+        trainings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Training"
+    Training:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        label:
+          type: string
+        completedOn:
+          type: string
+          format: date
+    ApiResponseWorkspace:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/Workspace"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    Workspace:
+      type: object
+      properties:
+        vacancy:
+          $ref: "#/components/schemas/Vacancy"
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Application"
     ApiResponsePagedResponseProviderDataQualityIssueResponse:
       type: object
       description: Standard generic envelope for REST API responses
@@ -32340,6 +33804,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Reference"
+        educationLevels:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reference"
         districts:
           type: array
           items:
@@ -32486,7 +33954,7 @@ components:
           format: int64
         canConfirm:
           type: boolean
-    ApiResponsePagedResponseVacancy:
+    ApiResponsePagedResponseEmployment:
       type: object
       description: Standard generic envelope for REST API responses
       properties:
@@ -32503,7 +33971,7 @@ components:
           description: Human-readable result or status message
           example: Operation completed successfully
         data:
-          $ref: "#/components/schemas/PagedResponseVacancy"
+          $ref: "#/components/schemas/PagedResponseEmployment"
           description: Payload data of type T
         timestamp:
           type: string
@@ -32518,7 +33986,7 @@ components:
           type: string
           description: Unique correlation identifier for request tracing across services
           example: c8f9b2a1-0000-4000-a000-000000000001
-    PagedResponseVacancy:
+    PagedResponseEmployment:
       type: object
       description: Standard pagination wrapper enveloped inside ApiResponse
       properties:
@@ -32526,7 +33994,7 @@ components:
           type: array
           description: List of records in the current page
           items:
-            $ref: "#/components/schemas/Vacancy"
+            $ref: "#/components/schemas/Employment"
         page:
           type: integer
           format: int32
@@ -32563,6 +34031,53 @@ components:
           type: boolean
           description: True if there is a previous page
           example: false
+    ApiResponseEmploymentTrainee:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/EmploymentTrainee"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    EmploymentTrainee:
+      type: object
+      properties:
+        name:
+          type: string
+        sharingEnabled:
+          type: boolean
+        registrationNumber:
+          type: string
+        education:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
     ApiResponseListDataQualityRuleResponse:
       type: object
       description: Standard generic envelope for REST API responses
@@ -34357,6 +35872,77 @@ components:
           type:
           - string
           - "null"
+    ApiResponseCounts:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/Counts"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    Counts:
+      type: object
+      properties:
+        applications:
+          type: integer
+          format: int64
+        offers:
+          type: integer
+          format: int64
+        accepted:
+          type: integer
+          format: int64
+        joined:
+          type: integer
+          format: int64
+        expired:
+          type: integer
+          format: int64
+        rounds:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoundCount"
+    RoundCount:
+      type: object
+      properties:
+        name:
+          type: string
+        passed:
+          type: integer
+          format: int64
+        rejected:
+          type: integer
+          format: int64
+        withdrawn:
+          type: integer
+          format: int64
+        noShow:
+          type: integer
+          format: int64
     ApiResponseListProviderQuality:
       type: object
       description: Standard generic envelope for REST API responses

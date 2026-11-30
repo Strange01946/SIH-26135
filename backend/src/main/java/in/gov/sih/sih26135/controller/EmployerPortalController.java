@@ -42,6 +42,7 @@ import org.springframework.web.multipart.MultipartFile;
 @SecurityRequirement(name = "bearerAuth")
 public class EmployerPortalController {
   public static final String VACANCY_ACCESS = "hasAuthority('ROLE_employer') and hasAuthority('placement.manage')";
+  private static final String EMPLOYMENT_ACCESS = "hasAuthority('ROLE_employer') and hasAuthority('employment.manage')";
   private final EmployerPortalService employer;
   private final VerificationEvidenceFiles files;
 
@@ -119,6 +120,42 @@ public class EmployerPortalController {
   public ApiResponse<PlacementToEmploymentTransitionResponse> confirmEmployerPlacement(
       @PathVariable @Positive long placementId, @Valid @RequestBody EmployerPortal.ConfirmPlacementRequest request) {
     return ApiResponse.ok(employer.confirm(placementId, request));
+  }
+
+  @GetMapping("/employments")
+  @PreAuthorize(EMPLOYMENT_ACCESS)
+  public ApiResponse<PagedResponse<EmployerPortal.Employment>> employerEmployments(
+      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "10") @Min(1) @Max(50) int size) {
+    return ApiResponse.ok(employer.employments(page, size));
+  }
+
+  @GetMapping("/employments/{id}/trainee")
+  @PreAuthorize(EMPLOYMENT_ACCESS)
+  public ApiResponse<EmployerPortal.EmploymentTrainee> employerEmploymentTrainee(@PathVariable @Positive long id) {
+    return ApiResponse.ok(employer.employmentTrainee(id));
+  }
+
+  @PostMapping("/employments/{id}/changes")
+  @PreAuthorize(EMPLOYMENT_ACCESS)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void recordEmployerEmploymentChange(@PathVariable @Positive long id,
+      @Valid @RequestBody EmployerPortal.EmploymentChange input) {
+    employer.recordEmploymentChange(id, input);
+  }
+
+  @PostMapping("/employments/{id}/pay")
+  @PreAuthorize(EMPLOYMENT_ACCESS)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void recordEmployerEmploymentPay(@PathVariable @Positive long id, @Valid @RequestBody EmployerPortal.EmploymentPay input) {
+    employer.recordEmploymentPay(id, input);
+  }
+
+  @PostMapping("/employments/{id}/exit")
+  @PreAuthorize(EMPLOYMENT_ACCESS)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void recordEmployerEmploymentExit(@PathVariable @Positive long id, @Valid @RequestBody EmployerPortal.EmploymentExit input) {
+    employer.recordEmploymentExit(id, input);
   }
 
   @GetMapping("/verifications")

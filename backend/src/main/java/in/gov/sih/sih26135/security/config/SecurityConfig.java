@@ -91,6 +91,10 @@ public class SecurityConfig {
             .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
+            .requestMatchers(HttpMethod.POST, in.gov.sih.sih26135.controller.TraineeProfileSharingController.SHARED_PROFILE_LOOKUP).permitAll()
+            .requestMatchers(HttpMethod.POST,
+                in.gov.sih.sih26135.controller.PublicCertificateVerificationController.LOOKUP_PATH,
+                in.gov.sih.sih26135.controller.PublicCertificateVerificationController.PDF_PATH).permitAll()
             .requestMatchers("/api/v1/auth/register/**").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/communication/webhooks/**").permitAll()
             .requestMatchers("/api/v1/auth/me").authenticated()

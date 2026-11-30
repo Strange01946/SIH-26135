@@ -4,6 +4,8 @@ import in.gov.sih.sih26135.config.cache.AnalyticsCacheEvictionService;
 
 import in.gov.sih.sih26135.service.AssessmentDocuments;
 import in.gov.sih.sih26135.service.BatchAssessmentService;
+import in.gov.sih.sih26135.service.CertificatePublicVerification;
+import in.gov.sih.sih26135.service.CertificateQrCode;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,7 +46,6 @@ import in.gov.sih.sih26135.repository.TrainingBatchRepository;
 import in.gov.sih.sih26135.repository.TrainingEnrollmentRepository;
 import in.gov.sih.sih26135.repository.UserRepository;
 import in.gov.sih.sih26135.service.AssessorWorkbenchService;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -114,6 +115,7 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
   private final ObjectMapper objectMapper;
   private final BatchAssessmentService batchAssessments;
   private final AssessmentDocuments documents;
+  private final CertificatePublicVerification certificateVerification;
   private final AnalyticsCacheEvictionService analytics;
 
   public AssessorWorkbenchServiceImpl(
@@ -133,6 +135,7 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
       RefEnrollmentStatusRepository refEnrollmentStatusRepository,
       JdbcTemplate jdbcTemplate,
       ObjectMapper objectMapper, BatchAssessmentService batchAssessments, AssessmentDocuments documents,
+      CertificatePublicVerification certificateVerification,
       AnalyticsCacheEvictionService analytics) {
     this.assessmentRepository = assessmentRepository;
     this.traineeAssessmentRepository = traineeAssessmentRepository;
@@ -152,6 +155,7 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
     this.objectMapper = objectMapper;
     this.batchAssessments = batchAssessments;
     this.documents = documents;
+    this.certificateVerification = certificateVerification;
     this.analytics = analytics;
   }
 
@@ -1208,7 +1212,7 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
   }
 
   @Override
-  @Transactional(readOnly = true)
+  @Transactional
   public byte[] generateCertificatePdf(Long certificationId) {
     if (certificationId == null || certificationId <= 0) {
       throw new BadRequestException("Certification ID must be valid and positive");
@@ -1298,7 +1302,8 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
     String verificationWarning = verification != null && CERT_VERIF_STATUS_REJECTED_ID.equals(verification.getId())
         ? "Verification rejected" : "";
 
-    return buildPdfDocument(traineeName, regNumber, courseName, courseCode, assessmentTitle, certNumber, issueDate, issuingBody, scoreStr, certStatusText, verificationWarning);
+    return buildPdfDocument(traineeName, regNumber, courseName, courseCode, assessmentTitle, certNumber, issueDate,
+        issuingBody, scoreStr, certStatusText, verificationWarning, certificateVerification.linkFor(certificationId));
   }
 
   private byte[] buildPdfDocument(
@@ -1312,9 +1317,8 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
       String issuingBody,
       String scoreStr,
       String certStatusText,
-      String verificationWarning) {
-
-    ByteArrayOutputStream out = new ByteArrayOutputStream();
+      String verificationWarning,
+      String verificationUrl) {
     try {
       String textStream = String.format(Locale.ROOT,
           "BT\n" +
@@ -1373,7 +1377,7 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
           escapePdfText(issuingBody),
           escapePdfText(certStatusText),
           escapePdfText(verificationWarning)
-      );
+      ) + CertificateQrCode.pdfCommands(verificationUrl, 452, 97, 108);
 
       byte[] textBytes = textStream.getBytes(StandardCharsets.US_ASCII);
 
@@ -1382,7 +1386,6 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
 
       StringBuilder sb = new StringBuilder();
       sb.append("%PDF-1.4\n");
-      sb.append("%\u00E2\u00E3\u00CF\u00D3\n");
 
       offsets.add(sb.length());
       sb.append("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");

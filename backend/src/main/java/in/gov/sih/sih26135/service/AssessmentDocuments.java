@@ -21,17 +21,22 @@ public class AssessmentDocuments {
   private final JdbcTemplate jdbc;
   private final WorkflowSecurityScopeValidator scope;
   private final ObjectMapper mapper;
+  private final CertificatePublicVerification verification;
 
-  public AssessmentDocuments(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, ObjectMapper mapper) {
+  public AssessmentDocuments(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, ObjectMapper mapper,
+      CertificatePublicVerification verification) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.mapper = mapper;
+    this.verification = verification;
   }
 
+  @Transactional
   public Document result(long id) {
     return document(id, null);
   }
 
+  @Transactional
   public Document certificate(long resultId, long certificationId) {
     return document(resultId, certificationId);
   }
@@ -43,7 +48,7 @@ public class AssessmentDocuments {
           CONCAT_WS(' ',t.first_name,NULLIF(t.middle_name,''),NULLIF(t.last_name,'')) candidate,t.registration_number,
           b.batch_code,a.assessment_name,p.provider_name,tc.center_name,b.start_date,b.end_date,
           a.assessment_date,pub.venue,ar.obtained_score,ar.maximum_score,a.pass_score,ar.remarks,ao.outcome_code,
-          cert.certificate_number,cert.issuing_body,cert.issue_date,cs.status_name,vs.status_code verification_code
+          cert.certification_id,cert.certificate_number,cert.issuing_body,cert.issue_date,cs.status_name,vs.status_code verification_code
         FROM assessment_results ar JOIN trainee_assessments ta USING (trainee_assessment_id)
         JOIN assessments a USING (assessment_id)
         JOIN trainees t ON t.trainee_id=ta.trainee_id
@@ -96,7 +101,8 @@ public class AssessmentDocuments {
             absent == null ? score(components.getPractical()) : absent,
             absent == null ? score(components.getViva()) : absent, absent == null ? total + " / " + maximum : absent),
         competency && issuer != null && !issuer.isBlank() ? "Issued by: " + issuer : "Result reference: " + rs.getLong("assessment_result_id"),
-        footer, competency && "REJECTED".equals(rs.getString("verification_code")) ? "Verification rejected" : null);
+        footer, competency && "REJECTED".equals(rs.getString("verification_code")) ? "Verification rejected" : null,
+        competency ? verification.linkFor(rs.getLong("certification_id")) : null);
     return new Document((competency ? "Certificate_" : "Assessment_Result_") + rs.getLong("assessment_result_id") + ".pdf", bytes);
   }
 

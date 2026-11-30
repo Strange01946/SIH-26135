@@ -301,14 +301,25 @@ export function getOwnSurveySubmission(id: number, signal?: AbortSignal) {
   return apiGet<FollowupSubmissionDetail>(`${FOLLOWUP_SURVEYS}/submissions/${id}`, { signal });
 }
 
-export type EmploymentPeriod = Omit<SurveySchemas['EmploymentPeriod'], 'relatedTraining'> & {
+export type EmploymentPeriod = Omit<SurveySchemas['EmploymentPeriod'], 'relatedTraining' | 'updates'> & {
   id: number;
   payFrequencyId?: number;
   enrollmentId?: number;
   employmentSource?: string;
   editable?: boolean;
   relatedTraining?: LinkedEmploymentTraining[];
+  workLocation?: string;
+  updates?: EmploymentUpdate[];
 };
+
+export interface EmploymentUpdate {
+  id: number;
+  type: 'PROMOTION' | 'DEMOTION' | 'ROLE_CHANGE' | 'LOCATION_CHANGE';
+  effectiveDate: string;
+  previousValue?: string;
+  newValue: string;
+  message?: string;
+}
 
 export interface LinkedEmploymentTraining {
   id: number;

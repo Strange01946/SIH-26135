@@ -10,10 +10,13 @@ import type { ApiError } from '@/api/types';
 import { StateDistrictFields } from '@/components/common/StateDistrictFields';
 import { ReportedCareer } from '@/components/career/ReportedCareer';
 import { OwnCareerSkills } from '@/components/career/CareerSkillsPanel';
+import { PendingJoiningOffers } from '@/components/recruitment/PendingJoiningOffers';
+import { useTraineeApplications } from '@/hooks/useTraineeApplications';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
+import { TraineeProfileShare } from './TraineeProfileShare';
 
 const todayInIndia = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -166,6 +169,7 @@ export function TraineeProfilePage() {
     queryKey: key, queryFn: ({ signal }) => getOwnTraineeProfile(signal),
     enabled: Boolean(user?.id), retry: false, refetchOnWindowFocus: 'always',
   });
+  const { pendingOffers } = useTraineeApplications(profile.data?.profile.id);
   const reference = useQuery({
     queryKey: ['registration-reference-data'], queryFn: getRegistrationReferenceData,
   });
@@ -208,7 +212,9 @@ export function TraineeProfilePage() {
             <dd className="font-semibold">{profile.data.employmentStatus}</dd></div>}
         </dl>
         {profile.data.reportedUpdate && <ReportedCareer update={profile.data.reportedUpdate} />}
+        <PendingJoiningOffers offers={pendingOffers} />
       </section>
+      <TraineeProfileShare traineeId={profile.data.profile.id} />
       <OwnCareerSkills traineeId={profile.data.profile.id} edit />
       {saved && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Profile saved.</p>}
       <PersonalDetailsForm key={formVersion} data={profile.data} reference={reference.data} saving={update.isPending} error={update.error}

@@ -13,6 +13,8 @@ import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { ReportedCareer } from '@/components/career/ReportedCareer';
 import { OwnCareerSkills } from '@/components/career/CareerSkillsPanel';
+import { PendingJoiningOffers } from '@/components/recruitment/PendingJoiningOffers';
+import { useTraineeApplications } from '@/hooks/useTraineeApplications';
 import { calculateAttendanceStats } from './TraineeTrainingPage';
 import {
   resolveEffectiveConsent,
@@ -70,6 +72,7 @@ export const TraineeOverviewPage: React.FC = () => {
     retry: false,
     refetchOnWindowFocus: 'always',
   });
+  const { applications, pendingOffers } = useTraineeApplications(traineeId);
 
   if (isIdentityLoading) {
     return (
@@ -334,6 +337,7 @@ export const TraineeOverviewPage: React.FC = () => {
         </div>
 
         {career.data?.reportedUpdate && <div className="mb-4"><ReportedCareer update={career.data.reportedUpdate} /></div>}
+        {pendingOffers.length > 0 && <div className="mb-4"><PendingJoiningOffers offers={pendingOffers} /></div>}
         {outcomesQuery.isLoading ? (
           <div className="py-6 flex justify-center">
             <LoadingSpinner size="sm" />
@@ -347,7 +351,7 @@ export const TraineeOverviewPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
             {!career.data?.reportedUpdate && <div>
               <span className="text-xs font-medium text-gov-neutral-500 uppercase tracking-wider">
-                Employment status
+                Recorded employment status
               </span>
               <p className="text-sm font-bold text-gov-neutral-900 mt-1">
                 {career.data?.status.name ?? outcome.snapshotEmploymentStatusCode?.replace(/_/g, ' ') ?? 'Unknown'}
@@ -378,7 +382,7 @@ export const TraineeOverviewPage: React.FC = () => {
               </p>
             </div>
           </div>
-        ) : (
+        ) : !pendingOffers.length && !applications.isPending && !applications.isError && (
           <p className="text-sm text-gov-neutral-500 italic py-2">
             No employment outcome records registered yet.
           </p>

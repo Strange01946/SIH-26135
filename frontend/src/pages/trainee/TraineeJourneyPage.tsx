@@ -20,6 +20,8 @@ import { CareerTrainingSuggestions } from '@/components/career/CareerTrainingSug
 import { TraineeSurveys } from './TraineeSurveys';
 import { TraineeJobForm } from './TraineeJobForm';
 import { canRecordPayChange, TraineePayChangeForm } from './TraineePayChangeForm';
+import { PendingJoiningOffers } from '@/components/recruitment/PendingJoiningOffers';
+import { useTraineeApplications } from '@/hooks/useTraineeApplications';
 
 interface TraineeContextType {
   trainee: TraineeProfile | null;
@@ -27,6 +29,13 @@ interface TraineeContextType {
   isUnlinked: boolean;
   isLoading: boolean;
 }
+
+const employmentUpdateLabels = {
+  PROMOTION: 'Promotion',
+  DEMOTION: 'Demotion',
+  ROLE_CHANGE: 'Job role change',
+  LOCATION_CHANGE: 'Work location change',
+};
 
 export const TraineeJourneyPage: React.FC = () => {
   const { traineeId, isUnlinked, isLoading: isIdentityLoading } =
@@ -63,7 +72,10 @@ export const TraineeJourneyPage: React.FC = () => {
     queryKey: ['trainee', 'employment-history', traineeId, employmentPage],
     queryFn: ({ signal }) => getEmploymentHistory(employmentPage, signal),
     enabled: Boolean(traineeId),
+    refetchInterval: query => query.state.data?.content.some(period => period.employer && !period.editable && !period.endDate)
+      ? 15_000 : false,
   });
+  const { applications, pendingOffers } = useTraineeApplications(traineeId);
 
   // Accept Recommendation Mutation
   const acceptMutation = useMutation({
@@ -137,6 +149,9 @@ export const TraineeJourneyPage: React.FC = () => {
           <p className="text-sm">Recorded status <strong>{career.data.status.name}</strong>
             {career.data.status.source === 'PROFILE' && <span className="text-slate-600"> · Profile record</span>}</p>
         )}
+        <PendingJoiningOffers offers={pendingOffers} />
+        {applications.isError && <ErrorState error={applications.error} title="Unable to load accepted offers"
+          onRetry={() => void applications.refetch()} />}
         {employment.isLoading ? <LoadingSpinner label="Loading employment history" /> : employment.isError ? (
           <ErrorState error={employment.error} title="Unable to load employment history" onRetry={() => void employment.refetch()} />
         ) : employment.data?.content.length ? (
@@ -147,6 +162,7 @@ export const TraineeJourneyPage: React.FC = () => {
                   <p className="font-semibold">{period.jobRole || period.employer || 'Employment record'}</p>
                   <p>{[period.jobRole && period.employer, period.engagementType?.replace(/_/g, ' '), period.status].filter(Boolean).join(' · ')}</p>
                   <p>{period.startDate && careerDate(period.startDate)}{period.endDate && ` to ${careerDate(period.endDate)}`}</p>
+                  {period.workLocation && <p>Work location <strong>{period.workLocation}</strong></p>}
                   {period.employmentSource === 'TRAINEE_DECLARATION' && <p>Self-reported</p>}
                   {period.employmentSource === 'EMPLOYER_CONFIRMATION' && <p>Employer-confirmed</p>}
                   {!!period.relatedTraining?.length && (
@@ -163,6 +179,19 @@ export const TraineeJourneyPage: React.FC = () => {
                   {period.startingPay != null && (
                     <p>Starting pay {[period.currency, period.startingPay.toLocaleString('en-IN'), period.payFrequency?.toLowerCase()].filter(Boolean).join(' ')}</p>
                   )}
+                  {!!period.updates?.length && <div className="space-y-2 border-t border-slate-200 pt-2">
+                    <h3 className="font-semibold text-navy">Employment updates</h3>
+                    <ul aria-label="Employer updates" className="space-y-2">
+                      {period.updates.map(update => <li key={update.id} className="space-y-1 rounded bg-slate-50 p-3">
+                        <p className="font-semibold">{employmentUpdateLabels[update.type]}</p>
+                        <p>Effective {careerDate(update.effectiveDate)}</p>
+                        {update.previousValue
+                          ? <p>From <strong>{update.previousValue}</strong> to <strong>{update.newValue}</strong></p>
+                          : <p>New {update.type === 'LOCATION_CHANGE' ? 'work location' : 'job title'} <strong>{update.newValue}</strong></p>}
+                        {update.message && <p className="whitespace-pre-wrap break-words">{update.message}</p>}
+                      </li>)}
+                    </ul>
+                  </div>}
                   {period.editable && <button type="button" className="btn-outline mr-2" onClick={() => setEditingJob(period)}>Edit employment</button>}
                   {canRecordPayChange(period) && <button type="button" className="btn-outline mr-2"
                     onClick={() => { setEmploymentMessage(''); setPayJob(period); }}>Record pay change</button>}
@@ -181,7 +210,8 @@ export const TraineeJourneyPage: React.FC = () => {
               </div>
             )}
           </>
-        ) : <p className="text-sm text-gray-600">There are no employment records linked to your profile.</p>}
+        ) : !pendingOffers.length && !applications.isPending && !applications.isError && !employment.isFetching
+          && <p className="text-sm text-gray-600">There are no employment records linked to your profile.</p>}
         {Boolean(career.data?.unemploymentPeriods.length) && <>
           <h3 className="border-t pt-3 font-semibold">Recorded unemployment periods</h3>
           <ul className="space-y-2 text-sm">

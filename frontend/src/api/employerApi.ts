@@ -17,6 +17,7 @@ export interface EmployerReferences {
   employerName: string;
   jobRoles: EmployerReference[];
   qualifications: EmployerReference[];
+  educationLevels: EmployerReference[];
   districts: EmployerReference[];
   engagementTypes: EmployerReference[];
   payFrequencies: EmployerReference[];
@@ -26,7 +27,12 @@ export interface EmployerReferences {
   separationNatures: EmployerReference[];
 }
 
-export type VacancyInput = EmployerSchemas['VacancyRequest'];
+export type VacancyInput = Omit<EmployerSchemas['VacancyRequest'], 'qualificationId'> & {
+  qualificationId?: number;
+  educationLevelId?: number;
+  degreeName?: string;
+  rounds: { name: string; description: string }[];
+};
 
 export interface EmployerVacancy {
   id: number;
@@ -43,6 +49,7 @@ export interface EmployerVacancy {
   status: string;
   closesOn?: string;
   skills: { id: number; name: string; level: string }[];
+  recruitmentManaged: boolean;
 }
 
 export interface EmployerPlacement {
@@ -152,4 +159,58 @@ export function submitEmployerVerdict(id: number, input: VerificationInput, file
 
 export function downloadEmployerEvidence(requestId: number, evidenceId: number) {
   return apiDownload(`${employer}/verifications/${requestId}/evidence/${evidenceId}`);
+}
+
+export interface EmployerEmployment {
+  id: number;
+  candidate: string;
+  role?: string;
+  startedOn: string;
+  endedOn?: string;
+  status: string;
+  latestPay?: number;
+  frequency?: string;
+  currency: string;
+  canUpdate: boolean;
+  workStateId?: number;
+  workDistrictId?: number;
+  workLocation?: string;
+}
+
+export type EmploymentChangeType = 'PROMOTION' | 'DEMOTION' | 'ROLE_CHANGE' | 'LOCATION_CHANGE';
+
+export type EmploymentChangeInput = {
+  type: EmploymentChangeType;
+  effectiveDate: string;
+  jobTitle?: string;
+  stateId?: number;
+  districtId?: number;
+  message?: string;
+};
+
+export interface EmploymentTrainee {
+  name: string;
+  sharingEnabled: boolean;
+  registrationNumber?: string;
+  education?: string;
+  email?: string;
+  phone?: string;
+}
+
+export const getEmployerEmployments = (page: number, signal?: AbortSignal) =>
+  apiGetPaged<EmployerEmployment>(`${employer}/employments`, { params: { page }, signal });
+
+export const getEmploymentTrainee = (id: number, signal?: AbortSignal) =>
+  apiGet<EmploymentTrainee>(`${employer}/employments/${id}/trainee`, { signal });
+
+export async function recordEmployerEmploymentChange(id: number, input: EmploymentChangeInput) {
+  await apiClient.post(`${employer}/employments/${id}/changes`, input);
+}
+
+export async function recordEmployerEmploymentPay(id: number, input: { effectiveFrom: string; pay: number; payFrequencyId: number }) {
+  await apiClient.post(`${employer}/employments/${id}/pay`, input);
+}
+
+export async function recordEmployerEmploymentExit(id: number, input: { date: string; reasonId: number; separationNatureId: number; notes?: string }) {
+  await apiClient.post(`${employer}/employments/${id}/exit`, input);
 }

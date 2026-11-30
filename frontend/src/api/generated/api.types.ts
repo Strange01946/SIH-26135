@@ -150,6 +150,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trainees/me/profile-share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myProfileShare"];
+        put: operations["publishProfileShare"];
+        post?: never;
+        delete: operations["revokeProfileShare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trainees/me/employment-history/{id}": {
         parameters: {
             query?: never;
@@ -351,6 +367,54 @@ export interface paths {
         };
         get: operations["getById_16"];
         put: operations["updateRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/vacancies/{posting}/applications/{application}/training": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["linkRecruitmentTraining"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["employerRecruitmentWorkspace"];
+        put: operations["editRecruitmentVacancy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/rounds/{round}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["recordRecruitmentRoundResult"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1830,6 +1894,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recruitment/vacancies/{posting}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["applyForRecruitmentVacancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/vacancies/{posting}/applications/{application}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["respondToRecruitmentOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/intake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setRecruitmentIntake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["closeRecruitmentVacancy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/offer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sendRecruitmentOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordRecruitmentJoining"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/did-not-join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordRecruitmentNoShow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["advanceRecruitmentRound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/trainee-profile/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveSharedProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/certificates/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolvePublicCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/certificates/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["viewPublicCertificatePdf"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/provider/data-quality/re-evaluate": {
         parameters: {
             query?: never;
@@ -2368,6 +2608,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["recordEmployerPostedJobHire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employer/employments/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordEmployerEmploymentPay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employer/employments/{id}/exit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordEmployerEmploymentExit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employer/employments/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["recordEmployerEmploymentChange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3770,6 +4058,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recruitment/vacancies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["findRecruitmentVacancies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/vacancies/{posting}/applications/{application}/letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadRecruitmentOfferLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recruitmentApplicationProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/applications/{application}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadRecruitmentResume"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myRecruitmentApplications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/provider/data-quality/issues": {
         parameters: {
             query?: never;
@@ -4234,6 +4602,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/employer/employments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["employerEmployments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/employer/employments/{id}/trainee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["employerEmploymentTrainee"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/data-quality-issues/{id}/events": {
         parameters: {
             query?: never;
@@ -4550,6 +4950,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getNationalOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboards/mis/recruitment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMisRecruitment"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7382,6 +7798,54 @@ export interface components {
             educationLevels?: components["schemas"]["EducationOption"][];
             reportedUpdate?: components["schemas"]["CareerUpdate"];
         };
+        ProfileSharePreferences: {
+            skillKeys: string[];
+            /** @enum {string} */
+            location: "HIDDEN" | "STATE" | "DISTRICT";
+            openToWork?: boolean;
+            /** Format: int64 */
+            certificateId?: number;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseProfileSharePublication: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["ProfileSharePublication"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        ProfileSharePublication: {
+            token?: string;
+            preferences?: components["schemas"]["ProfileSharePreferences"];
+        };
         JobInput: {
             jobTitle: string;
             employerName?: string;
@@ -8528,6 +8992,21 @@ export interface components {
             updatedAt?: string;
             /** Format: date-time */
             deletedAt?: string;
+        };
+        TrainingLink: {
+            /** Format: int64 */
+            enrollmentId?: number;
+        };
+        VacancyEdit: {
+            title: string;
+            description: string;
+            /** Format: date */
+            closingDate?: string;
+        };
+        ResultInput: {
+            /** @enum {string} */
+            outcome: "PASSED" | "REJECTED" | "NO_SHOW" | "WITHDRAWN";
+            message?: string;
         };
         TerminateEmpanelmentRequest: {
             /** Format: date */
@@ -12785,6 +13264,137 @@ export interface components {
             /** Format: date-time */
             grantedAt?: string;
         };
+        OfferResponse: {
+            /** @enum {string} */
+            decision: "ACCEPT" | "DECLINE";
+        };
+        OfferInput: {
+            pay: number;
+            /** Format: int64 */
+            payFrequencyId: number;
+            /** Format: date */
+            expectedJoining: string;
+            /** Format: date-time */
+            deadline: string;
+            message?: string;
+        };
+        Joining: {
+            /** Format: date */
+            actualJoining: string;
+        };
+        ShareLookup: {
+            token?: string;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseSharedProfileCard: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["SharedProfileCard"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        SharedProfileCard: {
+            name?: string;
+            role?: string;
+            /** @enum {string} */
+            roleKind?: "CURRENT" | "SEEKING";
+            location?: string;
+            openToWork?: boolean;
+            /** Format: int64 */
+            completedTraining?: number;
+            recentTraining?: string[];
+            /** Format: int64 */
+            certificatesEarned?: number;
+            skills?: components["schemas"]["SharedProfileSkill"][];
+            certificate?: components["schemas"]["SharedProfileCertificate"];
+        };
+        SharedProfileCertificate: {
+            title?: string;
+            issuer?: string;
+            /** Format: date */
+            issuedOn?: string;
+        };
+        SharedProfileSkill: {
+            name?: string;
+            level?: string;
+            assessed?: boolean;
+        };
+        CertificateToken: {
+            token?: string;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponsePublicCertificateDetails: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["PublicCertificateDetails"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        PublicCertificateDetails: {
+            certificateNumber?: string;
+            traineeName?: string;
+            training?: string;
+            issuer?: string;
+            /** Format: date */
+            issueDate?: string;
+            status?: string;
+        };
         /** @description Standard generic envelope for REST API responses */
         ApiResponseListDataQualityRuleExecutionSummary: {
             /**
@@ -13468,6 +14078,10 @@ export interface components {
             /** Format: int64 */
             payFrequencyId: number;
         };
+        RoundInput: {
+            name: string;
+            description: string;
+        };
         VacancyRequest: {
             title: string;
             description?: string;
@@ -13476,7 +14090,9 @@ export interface components {
             /** Format: int64 */
             engagementTypeId: number;
             /** Format: int64 */
-            qualificationId: number;
+            qualificationId?: number;
+            /** Format: int64 */
+            educationLevelId?: number;
             /** Format: int64 */
             districtId: number;
             /** Format: int32 */
@@ -13488,6 +14104,8 @@ export interface components {
             /** Format: date */
             closingDate?: string;
             skills: components["schemas"]["SkillTag"][];
+            degreeName?: string;
+            rounds?: components["schemas"]["RoundInput"][];
         };
         /** @description Standard generic envelope for REST API responses */
         ApiResponseVacancy: {
@@ -13543,6 +14161,7 @@ export interface components {
             /** Format: date */
             closesOn?: string;
             skills?: components["schemas"]["VacancySkill"][];
+            recruitmentManaged?: boolean;
         };
         VacancySkill: {
             /** Format: int64 */
@@ -13558,6 +14177,34 @@ export interface components {
             pay: number;
             /** Format: int64 */
             payFrequencyId: number;
+        };
+        EmploymentPay: {
+            /** Format: date */
+            effectiveFrom: string;
+            pay: number;
+            /** Format: int64 */
+            payFrequencyId: number;
+        };
+        EmploymentExit: {
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            reasonId: number;
+            /** Format: int64 */
+            separationNatureId: number;
+            notes?: string;
+        };
+        EmploymentChange: {
+            /** @enum {string} */
+            type: "PROMOTION" | "DEMOTION" | "ROLE_CHANGE" | "LOCATION_CHANGE";
+            /** Format: date */
+            effectiveDate: string;
+            jobTitle?: string;
+            /** Format: int64 */
+            stateId?: number;
+            /** Format: int64 */
+            districtId?: number;
+            message?: string;
         };
         DataQualityScanRequest: {
             /** Format: int64 */
@@ -15648,6 +16295,60 @@ export interface components {
             endsAt?: string;
         };
         /** @description Standard generic envelope for REST API responses */
+        ApiResponseProfileShareEditor: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["ProfileShareEditor"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        ProfileShareCertificateOption: {
+            /** Format: int64 */
+            id?: number;
+            certificate?: components["schemas"]["SharedProfileCertificate"];
+        };
+        ProfileShareEditor: {
+            card?: components["schemas"]["SharedProfileCard"];
+            district?: string;
+            state?: string;
+            skillOptions?: components["schemas"]["ProfileShareSkillOption"][];
+            certificateOptions?: components["schemas"]["ProfileShareCertificateOption"][];
+            canPublish?: boolean;
+            publication?: components["schemas"]["ProfileSharePublication"];
+        };
+        ProfileShareSkillOption: {
+            key?: string;
+            skill?: components["schemas"]["SharedProfileSkill"];
+        };
+        /** @description Standard generic envelope for REST API responses */
         ApiResponseOverview: {
             /**
              * @description Whether the request completed successfully
@@ -15920,6 +16621,17 @@ export interface components {
              */
             correlationId?: string;
         };
+        EmploymentChangeEntry: {
+            /** Format: int64 */
+            id?: number;
+            /** @enum {string} */
+            type?: "PROMOTION" | "DEMOTION" | "ROLE_CHANGE" | "LOCATION_CHANGE";
+            /** Format: date */
+            effectiveDate?: string;
+            previousValue?: string;
+            newValue?: string;
+            message?: string;
+        };
         EmploymentPeriod: {
             /** Format: int64 */
             id?: number;
@@ -15942,6 +16654,8 @@ export interface components {
             employmentSource?: string;
             editable?: boolean;
             relatedTraining?: components["schemas"]["LinkedTraining"][];
+            workLocation?: string;
+            updates?: components["schemas"]["EmploymentChangeEntry"][];
         };
         LinkedTraining: {
             /** Format: int64 */
@@ -16699,6 +17413,184 @@ export interface components {
              * @example c8f9b2a1-0000-4000-a000-000000000001
              */
             correlationId?: string;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponsePagedResponseVacancy: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["PagedResponseVacancy"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        /** @description Standard pagination wrapper enveloped inside ApiResponse */
+        PagedResponseVacancy: {
+            /** @description List of records in the current page */
+            content?: components["schemas"]["Vacancy"][];
+            /**
+             * Format: int32
+             * @description Current page index (0-based)
+             * @example 0
+             */
+            page?: number;
+            /**
+             * Format: int32
+             * @description Number of records per page
+             * @example 20
+             */
+            size?: number;
+            /**
+             * Format: int64
+             * @description Total number of records matching criteria
+             * @example 100
+             */
+            totalElements?: number;
+            /**
+             * Format: int32
+             * @description Total number of available pages
+             * @example 5
+             */
+            totalPages?: number;
+            /**
+             * @description True if this is the first page
+             * @example true
+             */
+            first?: boolean;
+            /**
+             * @description True if this is the last page
+             * @example false
+             */
+            last?: boolean;
+            /**
+             * @description True if there is a next page
+             * @example true
+             */
+            hasNext?: boolean;
+            /**
+             * @description True if there is a previous page
+             * @example false
+             */
+            hasPrevious?: boolean;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseProfile: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Profile"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        Profile: {
+            name?: string;
+            email?: string;
+            phone?: string;
+            education?: string;
+            sharingConsent?: boolean;
+            processingConsent?: boolean;
+            missing?: string[];
+            trainings?: components["schemas"]["Training"][];
+        };
+        Training: {
+            /** Format: int64 */
+            id?: number;
+            label?: string;
+            /** Format: date */
+            completedOn?: string;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseWorkspace: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Workspace"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        Workspace: {
+            vacancy?: components["schemas"]["Vacancy"];
+            candidates?: components["schemas"]["Application"][];
         };
         /** @description Standard generic envelope for REST API responses */
         ApiResponsePagedResponseProviderDataQualityIssueResponse: {
@@ -18321,6 +19213,7 @@ export interface components {
             employerName?: string;
             jobRoles?: components["schemas"]["Reference"][];
             qualifications?: components["schemas"]["Reference"][];
+            educationLevels?: components["schemas"]["Reference"][];
             districts?: components["schemas"]["Reference"][];
             engagementTypes?: components["schemas"]["Reference"][];
             payFrequencies?: components["schemas"]["Reference"][];
@@ -18439,7 +19332,7 @@ export interface components {
             canConfirm?: boolean;
         };
         /** @description Standard generic envelope for REST API responses */
-        ApiResponsePagedResponseVacancy: {
+        ApiResponsePagedResponseEmployment: {
             /**
              * @description Whether the request completed successfully
              * @example true
@@ -18456,7 +19349,7 @@ export interface components {
              */
             message?: string;
             /** @description Payload data of type T */
-            data?: components["schemas"]["PagedResponseVacancy"];
+            data?: components["schemas"]["PagedResponseEmployment"];
             /**
              * Format: date-time
              * @description UTC ISO-8601 timestamp of response generation
@@ -18475,9 +19368,9 @@ export interface components {
             correlationId?: string;
         };
         /** @description Standard pagination wrapper enveloped inside ApiResponse */
-        PagedResponseVacancy: {
+        PagedResponseEmployment: {
             /** @description List of records in the current page */
-            content?: components["schemas"]["Vacancy"][];
+            content?: components["schemas"]["Employment"][];
             /**
              * Format: int32
              * @description Current page index (0-based)
@@ -18522,6 +19415,50 @@ export interface components {
              * @example false
              */
             hasPrevious?: boolean;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseEmploymentTrainee: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["EmploymentTrainee"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        EmploymentTrainee: {
+            name?: string;
+            sharingEnabled?: boolean;
+            registrationNumber?: string;
+            education?: string;
+            email?: string;
+            phone?: string;
         };
         /** @description Standard generic envelope for REST API responses */
         ApiResponseListDataQualityRuleResponse: {
@@ -19863,6 +20800,66 @@ export interface components {
         KpiComparison: {
             kpis?: components["schemas"]["Kpi"][];
             previousFinancialYear?: string | null;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseCounts: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Counts"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        Counts: {
+            /** Format: int64 */
+            applications?: number;
+            /** Format: int64 */
+            offers?: number;
+            /** Format: int64 */
+            accepted?: number;
+            /** Format: int64 */
+            joined?: number;
+            /** Format: int64 */
+            expired?: number;
+            rounds?: components["schemas"]["RoundCount"][];
+        };
+        RoundCount: {
+            name?: string;
+            /** Format: int64 */
+            passed?: number;
+            /** Format: int64 */
+            rejected?: number;
+            /** Format: int64 */
+            withdrawn?: number;
+            /** Format: int64 */
+            noShow?: number;
         };
         /** @description Standard generic envelope for REST API responses */
         ApiResponseListProviderQuality: {
@@ -25588,6 +26585,68 @@ export interface operations {
             };
         };
     };
+    myProfileShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProfileShareEditor"];
+                };
+            };
+        };
+    };
+    publishProfileShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSharePreferences"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProfileSharePublication"];
+                };
+            };
+        };
+    };
+    revokeProfileShare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     updateTraineeEmployment: {
         parameters: {
             query?: never;
@@ -26429,6 +27488,105 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApiResponseRoleResponse"];
                 };
+            };
+        };
+    };
+    linkRecruitmentTraining: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrainingLink"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    employerRecruitmentWorkspace: {
+        parameters: {
+            query?: {
+                round?: number;
+            };
+            header?: never;
+            path: {
+                posting: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseWorkspace"];
+                };
+            };
+        };
+    };
+    editRecruitmentVacancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VacancyEdit"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordRecruitmentRoundResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+                round: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultInput"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -30654,6 +31812,274 @@ export interface operations {
             };
         };
     };
+    applyForRecruitmentVacancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    application: components["schemas"]["Apply"];
+                    /** Format: binary */
+                    resume?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLong"];
+                };
+            };
+        };
+    };
+    respondToRecruitmentOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferResponse"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setRecruitmentIntake: {
+        parameters: {
+            query: {
+                paused: boolean;
+            };
+            header?: never;
+            path: {
+                posting: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    closeRecruitmentVacancy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sendRecruitmentOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    offer: components["schemas"]["OfferInput"];
+                    /** Format: binary */
+                    letter: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordRecruitmentJoining: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Joining"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordRecruitmentNoShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    advanceRecruitmentRound: {
+        parameters: {
+            query: {
+                round: number;
+            };
+            header?: never;
+            path: {
+                posting: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolveSharedProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLookup"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSharedProfileCard"];
+                };
+            };
+        };
+    };
+    resolvePublicCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateToken"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePublicCertificateDetails"];
+                };
+            };
+        };
+    };
+    viewPublicCertificatePdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
     triggerReEvaluation: {
         parameters: {
             query?: {
@@ -32063,6 +33489,78 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApiResponsePlacementToEmploymentTransitionResponse"];
                 };
+            };
+        };
+    };
+    recordEmployerEmploymentPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmploymentPay"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordEmployerEmploymentExit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmploymentExit"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    recordEmployerEmploymentChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmploymentChange"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -34559,6 +36057,116 @@ export interface operations {
             };
         };
     };
+    findRecruitmentVacancies: {
+        parameters: {
+            query?: {
+                search?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResponseVacancy"];
+                };
+            };
+        };
+    };
+    downloadRecruitmentOfferLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    recruitmentApplicationProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseProfile"];
+                };
+            };
+        };
+    };
+    downloadRecruitmentResume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                application: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    myRecruitmentApplications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListApplication"];
+                };
+            };
+        };
+    };
     getIssues: {
         parameters: {
             query?: {
@@ -35253,6 +36861,51 @@ export interface operations {
             };
         };
     };
+    employerEmployments: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResponseEmployment"];
+                };
+            };
+        };
+    };
+    employerEmploymentTrainee: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseEmploymentTrainee"];
+                };
+            };
+        };
+    };
     getIssueEvents_1: {
         parameters: {
             query?: {
@@ -35785,6 +37438,41 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseExecutiveDashboardResponse"];
+                };
+            };
+        };
+    };
+    getMisRecruitment: {
+        parameters: {
+            query?: {
+                fiscalYear?: string;
+                calendarYear?: number;
+                startDate?: string;
+                endDate?: string;
+                schemeId?: number;
+                programId?: number;
+                sectorId?: number;
+                courseId?: number;
+                stateId?: number;
+                districtId?: number;
+                gender?: string;
+                socialCategory?: string;
+                minority?: string;
+                pwd?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCounts"];
                 };
             };
         };

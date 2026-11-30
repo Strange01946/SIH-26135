@@ -8,6 +8,7 @@ import type { TraineeProfile, TrainingEnrollment, AttendanceRecord, TraineeOutco
 import type { PagedResponse } from '@/api/types';
 
 vi.mock('@/api/traineeApi');
+vi.mock('@/api/recruitmentApi', () => ({ getApplications: async () => [] }));
 vi.mock('@/api/careerSkillsApi', () => ({ careerSkillsKey: ['career-skills'],
   getOwnCareerSkills: async () => ({ revision: 0, skills: [], evidence: [], requirements: [] }),
   saveOwnCareerSkills: vi.fn(),
