@@ -34,7 +34,7 @@ const test = liveTest.extend({
   },
 });
 
-test('trainee resolves a typed role and skill aliases, uses assessed proficiency and keeps expert targets optional', async ({
+test('trainee resolves skill aliases, uses self-reported proficiency first and keeps expert targets optional', async ({
   page, request, smoke, catalogRun: run,
 }) => {
   expect(sql('SELECT COUNT(*) FROM tech_catalog_roles;')).toBe('100');
@@ -85,13 +85,43 @@ test('trainee resolves a typed role and skill aliases, uses assessed proficiency
   const staff = await login(request, run, 'admin');
   const reviewed = await data(await request.get(`${career}/trainees/${run.trainee}`, { headers: staff }));
   expect(reviewed.requirements.filter(item => item.skillId === java.skillId)).toEqual([
-    expect.objectContaining({ needsTraining: true, currentLevel: 'Intermediate', source: 'ASSESSMENT' }),
+    expect.objectContaining({ needsTraining: false, currentLevel: 'Advanced', source: 'SELF_REPORTED' }),
   ]);
-  expect(reviewed.evidence.filter(item => item.skillId === java.skillId)).toHaveLength(1);
-  const keywordOnly = await data(await request.put(career + '/me', { headers: await login(request, run, 'trainee'), data: {
-    revision: own.revision, desiredJobTitle: 'javvaa', skills: [],
+  expect(reviewed.evidence.filter(item => item.skillId === java.skillId)).toEqual([
+    expect.objectContaining({ level: 'Intermediate', source: 'ASSESSMENT' }),
+  ]);
+
+  await page.reload();
+  const javaGap = panel.getByRole('listitem').filter({ has: page.getByText(java.skill, { exact: true }) });
+  await expect(javaGap).toContainText('Advanced (self-reported)');
+  await expect(javaGap).toContainText('Meets level');
+  await expect(panel.getByText(`${java.skill} · Intermediate`, { exact: true })).toBeVisible();
+
+  await data(await request.put(`${career}/assessments/${run.assessment}/trainees/${run.trainee}`, { headers: assessor,
+    data: { skillId: java.skillId, levelId: level('Advanced') } }));
+  await panel.getByLabel('Skill level 1').selectOption({ label: 'Basic' });
+  const [basicSave] = await Promise.all([smoke.waitApi('PUT', career + '/me'),
+    panel.getByRole('button', { name: 'Save skills and job goal' }).click()]);
+  const basic = await data(basicSave);
+  expect(basic.requirements.find(item => item.skillId === java.skillId)).toMatchObject({
+    currentLevel: 'Basic', source: 'SELF_REPORTED', needsTraining: true,
+  });
+  await expect(javaGap).toContainText('Basic (self-reported)');
+  await expect(javaGap).toContainText('Skill gap');
+
+  const ungraded = await data(await request.put(career + '/me', { headers: trainee, data: {
+    revision: basic.revision, desiredJobTitle: aliases.java, skills: [{ name: 'Core Java' }],
+  } }));
+  expect(ungraded.requirements.find(item => item.skillId === java.skillId)).toMatchObject({
+    currentLevel: 'Advanced', source: 'ASSESSMENT', needsTraining: false,
+  });
+  const keywordOnly = await data(await request.put(career + '/me', { headers: trainee, data: {
+    revision: ungraded.revision, desiredJobTitle: 'javvaa', skills: [],
   } }));
   expect(keywordOnly.desiredRoleId).toBe(own.desiredRoleId);
+  expect(keywordOnly.requirements.find(item => item.skillId === java.skillId)).toMatchObject({
+    currentLevel: 'Advanced', source: 'ASSESSMENT', needsTraining: false,
+  });
   const python = await data(await request.put(career + '/me', { headers: await login(request, run, 'trainee'), data: {
     revision: keywordOnly.revision, desiredJobTitle: aliases.python, skills: [{ name: 'Flask', levelId: level('Advanced') }],
   } }));

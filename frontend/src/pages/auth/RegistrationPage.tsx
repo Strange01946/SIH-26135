@@ -9,15 +9,19 @@ import {
   checkApplicationStatus,
   getRegistrationReferenceData,
   type RegistrationReferenceData,
+  type RegistrationKind,
   type OnboardingApplicationResponse,
   type ApplicationStatusResponse,
 } from '@/api/registrationApi';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import type { ApiError } from '@/api/types';
+import { RegistrationEmailStep } from './RegistrationEmailStep';
 
 type TabType = 'trainee' | 'provider' | 'employer' | 'status';
 
 const optional = (value: string) => value.trim() || undefined;
+const emailBinding = (kind: RegistrationKind, form: { email: string; username: string }) =>
+  JSON.stringify([kind, form.email.trim().toLowerCase(), form.username.trim().toLowerCase()]);
 
 function submissionError(error: unknown, fallback: string) {
   const apiError = error as ApiError;
@@ -94,6 +98,24 @@ export function RegistrationPage(): React.JSX.Element {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [applicationSuccess, setApplicationSuccess] = useState<OnboardingApplicationResponse | null>(null);
+  const [verifiedEmail, setVerifiedEmail] = useState<{ binding: string; token: string; expiresAt: number }>();
+
+  useEffect(() => {
+    if (!verifiedEmail) return;
+    const timer = window.setTimeout(() => setVerifiedEmail(undefined), Math.max(0, verifiedEmail.expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [verifiedEmail]);
+
+  const emailToken = (kind: RegistrationKind, form: { email: string; username: string }) =>
+    verifiedEmail && verifiedEmail.expiresAt > Date.now() && verifiedEmail.binding === emailBinding(kind, form)
+      ? verifiedEmail.token : undefined;
+
+  function emailStep(kind: RegistrationKind, form: { email: string; username: string }) {
+    const binding = emailBinding(kind, form);
+    return <RegistrationEmailStep key={binding} email={form.email} username={form.username} kind={kind}
+      verified={!!emailToken(kind, form)} onVerified={(token, expiresAt) => setVerifiedEmail({ binding, token, expiresAt })}
+      onReset={() => setVerifiedEmail(current => current?.binding === binding ? undefined : current)} />;
+  }
 
   const fetchReferenceData = useCallback(async () => {
     setRefLoading(true);
@@ -119,6 +141,8 @@ export function RegistrationPage(): React.JSX.Element {
   const handleTraineeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    const emailVerificationToken = emailToken('TRAINEE', traineeForm);
+    if (!emailVerificationToken) return setErrorMsg('Verify your account email before submitting.');
 
     if (traineeForm.password !== traineeForm.confirmPassword) {
       setErrorMsg('Passwords do not match');
@@ -145,6 +169,7 @@ export function RegistrationPage(): React.JSX.Element {
     setSubmitting(true);
     try {
       const authResponse = await registerTrainee({
+        emailVerificationToken,
         username: traineeForm.username.trim(),
         email: traineeForm.email.trim(),
         password: traineeForm.password,
@@ -180,6 +205,8 @@ export function RegistrationPage(): React.JSX.Element {
   const handleProviderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    const emailVerificationToken = emailToken('TRAINING_PROVIDER', providerForm);
+    if (!emailVerificationToken) return setErrorMsg('Verify your account email before submitting.');
 
     if (providerForm.password !== providerForm.confirmPassword) {
       setErrorMsg('Passwords do not match');
@@ -194,6 +221,7 @@ export function RegistrationPage(): React.JSX.Element {
     setSubmitting(true);
     try {
       const res = await registerTrainingProvider({
+        emailVerificationToken,
         username: providerForm.username.trim(),
         email: providerForm.email.trim(),
         password: providerForm.password,
@@ -208,6 +236,7 @@ export function RegistrationPage(): React.JSX.Element {
       });
 
       setApplicationSuccess(res);
+      setVerifiedEmail(undefined);
     } catch (err) {
       setErrorMsg(submissionError(err, 'Failed to submit application.'));
     } finally {
@@ -218,6 +247,8 @@ export function RegistrationPage(): React.JSX.Element {
   const handleEmployerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    const emailVerificationToken = emailToken('EMPLOYER', employerForm);
+    if (!emailVerificationToken) return setErrorMsg('Verify your account email before submitting.');
 
     const registrationNumber = employerForm.registrationNumber.trim();
     if (!registrationNumber) {
@@ -238,6 +269,7 @@ export function RegistrationPage(): React.JSX.Element {
     setSubmitting(true);
     try {
       const res = await registerEmployer({
+        emailVerificationToken,
         username: employerForm.username.trim(),
         email: employerForm.email.trim(),
         password: employerForm.password,
@@ -252,6 +284,7 @@ export function RegistrationPage(): React.JSX.Element {
       });
 
       setApplicationSuccess(res);
+      setVerifiedEmail(undefined);
     } catch (err) {
       setErrorMsg(submissionError(err, 'Failed to submit application.'));
     } finally {
@@ -632,10 +665,11 @@ export function RegistrationPage(): React.JSX.Element {
                 </p>
               </fieldset>
 
+              {emailStep('TRAINEE', traineeForm)}
               <div>
                 <button
                   type="submit"
-                  disabled={submitting || refLoading || !!refError || !refData}
+                  disabled={submitting || refLoading || !!refError || !refData || !emailToken('TRAINEE', traineeForm)}
                   className="w-full btn-primary justify-center py-2.5 text-sm font-medium disabled:opacity-50"
                 >
                   {submitting ? (
@@ -813,10 +847,11 @@ export function RegistrationPage(): React.JSX.Element {
                 </div>
               </div>
 
+              {emailStep('TRAINING_PROVIDER', providerForm)}
               <div>
                 <button
                   type="submit"
-                  disabled={submitting || refLoading || !!refError || !refData}
+                  disabled={submitting || refLoading || !!refError || !refData || !emailToken('TRAINING_PROVIDER', providerForm)}
                   className="w-full btn-primary justify-center py-2.5 text-sm font-medium disabled:opacity-50"
                 >
                   {submitting ? (
@@ -992,10 +1027,11 @@ export function RegistrationPage(): React.JSX.Element {
                 </div>
               </div>
 
+              {emailStep('EMPLOYER', employerForm)}
               <div>
                 <button
                   type="submit"
-                  disabled={submitting || refLoading || !!refError || !refData}
+                  disabled={submitting || refLoading || !!refError || !refData || !emailToken('EMPLOYER', employerForm)}
                   className="w-full btn-primary justify-center py-2.5 text-sm font-medium disabled:opacity-50"
                 >
                   {submitting ? (

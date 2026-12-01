@@ -2294,22 +2294,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/employments/{id}/exit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["recordCareerExit"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/employment-records": {
         parameters: {
             query?: never;
@@ -2970,6 +2954,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/register/email-otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send an email code for registration */
+        post: operations["sendRegistrationEmailCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register/email-otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a registration email code */
+        post: operations["verifyRegistrationEmailCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -2984,6 +3002,57 @@ export interface paths {
          * @description Public endpoint to renew an expired access token using a valid refresh token with token rotation.
          */
         post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a password reset code */
+        post: operations["verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a password reset email */
+        post: operations["request_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password-reset/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Save a new password using the verified email proof */
+        post: operations["complete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5186,6 +5255,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getCareerExitOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/career-progress/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCareerCandidates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13169,18 +13254,6 @@ export interface components {
             unemploymentReasonId: number;
             remarks?: string;
         };
-        EmploymentExitRequest: {
-            /** Format: date */
-            separationDate: string;
-            /** @enum {string} */
-            exitType: "VOLUNTARY" | "CONTRACT_END" | "LAY_OFF";
-            /** Format: int64 */
-            exitReasonId?: number;
-            confirmUnemployment?: boolean;
-            /** Format: int64 */
-            unemploymentReasonId?: number;
-            remarks?: string;
-        };
         CreateEmployerRequest: {
             employerCode: string;
             employerName: string;
@@ -13929,6 +14002,7 @@ export interface components {
             closesOn?: string;
         };
         RegisterTrainingProviderRequest: {
+            emailVerificationToken: string;
             username: string;
             /** Format: email */
             email: string;
@@ -14011,6 +14085,7 @@ export interface components {
             message?: string;
         };
         RegisterTraineeRequest: {
+            emailVerificationToken: string;
             username: string;
             /** Format: email */
             email: string;
@@ -14115,6 +14190,7 @@ export interface components {
             authorities?: string[];
         };
         RegisterEmployerRequest: {
+            emailVerificationToken: string;
             username: string;
             /** Format: email */
             email: string;
@@ -14142,6 +14218,103 @@ export interface components {
             addressLine2?: string;
             pincode?: string;
         };
+        Request: {
+            /** Format: email */
+            email: string;
+            username: string;
+            /** @enum {string} */
+            kind: "TRAINEE" | "TRAINING_PROVIDER" | "EMPLOYER";
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseChallenge: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Challenge"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        Challenge: {
+            /** Format: uuid */
+            challengeId?: string;
+            /** Format: int32 */
+            expiresInSeconds?: number;
+            /** Format: int32 */
+            resendAfterSeconds?: number;
+        };
+        Verify: {
+            /** Format: uuid */
+            challengeId: string;
+            code: string;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseVerification: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Verification"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        Verification: {
+            verificationToken?: string;
+            /** Format: int32 */
+            expiresInSeconds?: number;
+        };
         /** @description Refresh token renewal payload */
         RefreshTokenRequest: {
             /**
@@ -14149,6 +14322,11 @@ export interface components {
              * @example eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
              */
             refreshToken: string;
+        };
+        Complete: {
+            verificationToken: string;
+            newPassword: string;
+            confirmPassword: string;
         };
         /** @description User authentication credentials payload */
         LoginRequest: {
@@ -17787,7 +17965,6 @@ export interface components {
             endDate?: string;
             status?: string;
             verificationStatus?: string;
-            canRecordExit?: boolean;
         };
         EmploymentRetention: {
             employment?: components["schemas"]["Employment"];
@@ -21368,6 +21545,96 @@ export interface components {
         ExitOptions: {
             unemploymentReasons?: components["schemas"]["Reference"][];
             exitReasons?: components["schemas"]["Reference"][];
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponsePagedResponseDirectoryCandidate: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["PagedResponseDirectoryCandidate"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        DirectoryCandidate: {
+            candidate?: components["schemas"]["Candidate"];
+            state?: string;
+            district?: string;
+        };
+        /** @description Standard pagination wrapper enveloped inside ApiResponse */
+        PagedResponseDirectoryCandidate: {
+            /** @description List of records in the current page */
+            content?: components["schemas"]["DirectoryCandidate"][];
+            /**
+             * Format: int32
+             * @description Current page index (0-based)
+             * @example 0
+             */
+            page?: number;
+            /**
+             * Format: int32
+             * @description Number of records per page
+             * @example 20
+             */
+            size?: number;
+            /**
+             * Format: int64
+             * @description Total number of records matching criteria
+             * @example 100
+             */
+            totalElements?: number;
+            /**
+             * Format: int32
+             * @description Total number of available pages
+             * @example 5
+             */
+            totalPages?: number;
+            /**
+             * @description True if this is the first page
+             * @example true
+             */
+            first?: boolean;
+            /**
+             * @description True if this is the last page
+             * @example false
+             */
+            last?: boolean;
+            /**
+             * @description True if there is a next page
+             * @example true
+             */
+            hasNext?: boolean;
+            /**
+             * @description True if there is a previous page
+             * @example false
+             */
+            hasPrevious?: boolean;
         };
         /** @description Standard generic envelope for REST API responses */
         ApiResponseListCandidate: {
@@ -31669,32 +31936,6 @@ export interface operations {
             };
         };
     };
-    recordCareerExit: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EmploymentExitRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEmploymentExitAndUnemploymentResponse"];
-                };
-            };
-        };
-    };
     getCurrentByTrainee_1: {
         parameters: {
             query: {
@@ -33074,6 +33315,54 @@ export interface operations {
             };
         };
     };
+    sendRegistrationEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Request"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseChallenge"];
+                };
+            };
+        };
+    };
+    verifyRegistrationEmailCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Verify"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVerification"];
+                };
+            };
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -33113,6 +33402,76 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApiResponseAuthResponse"];
                 };
+            };
+        };
+    };
+    verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Verify"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVerification"];
+                };
+            };
+        };
+    };
+    request_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Request"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseChallenge"];
+                };
+            };
+        };
+    };
+    complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Complete"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -36589,6 +36948,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseExitOptions"];
+                };
+            };
+        };
+    };
+    listCareerCandidates: {
+        parameters: {
+            query?: {
+                page?: number;
+                search?: string;
+                stateId?: number;
+                districtId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePagedResponseDirectoryCandidate"];
                 };
             };
         };

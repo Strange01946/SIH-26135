@@ -1,96 +1,163 @@
 import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
-  confirmCareerUnemployment, findCareerCandidates, getCareerExitOptions,
-  getCareerHistory, recordCareerExit,
-  type CareerHistory, type EmploymentPeriod, type ExitInput,
+  confirmCareerUnemployment, listCareerCandidates, getCareerExitOptions,
+  getCareerHistory,
+  type CareerHistory, type EmploymentPeriod,
 } from '@/api/careerApi';
+import { getRegistrationReferenceData } from '@/api/registrationApi';
 import { getTraineeSkillGapProfile } from '@/api/traineeApi';
 import { careerDate, RetentionPanel, SkillGapInsights } from '@/components/career/CareerInsights';
 import { ReportedCareer } from '@/components/career/ReportedCareer';
 import { StaffCareerSkills } from '@/components/career/CareerSkillsPanel';
 import { Modal } from '@/components/common/Modal';
+import { StateDistrictFields } from '@/components/common/StateDistrictFields';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { CandidateFollowups } from './CandidateFollowups';
 
 export function AdminCareersPage() {
+  const { user, hasAnyRole, hasAuthority } = useAuth();
+  const canManageEmployment = hasAnyRole(['ROLE_super_admin', 'ROLE_government_admin']) && hasAuthority('employment.manage');
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
+  const [page, setPage] = useState(0);
+  const [location, setLocation] = useState({ stateId: 0, districtId: 0 });
   const [traineeId, setTraineeId] = useState<number>();
+  const workbench = useRef<HTMLElement>(null);
+  const assignedState = user?.stateId ?? 0;
+  const assignedDistrict = user?.districtId ?? 0;
+  const reference = useQuery({ queryKey: ['registration', 'reference-data'], queryFn: getRegistrationReferenceData });
+  const params = { page, search: term || undefined, stateId: location.stateId || undefined, districtId: location.districtId || undefined };
   const results = useQuery({
-    queryKey: ['career', 'search', term],
-    queryFn: ({ signal }) => findCareerCandidates(term, signal),
-    enabled: term.length >= 2,
+    queryKey: ['career', 'directory', user?.id, params],
+    queryFn: ({ signal }) => listCareerCandidates(params, signal),
     retry: false,
   });
+  const directory = results.data;
+
+  useEffect(() => {
+    if (traineeId) workbench.current?.focus();
+  }, [traineeId]);
+
+  useEffect(() => {
+    if (directory && page >= directory.totalPages && page > 0) {
+      setPage(Math.max(0, directory.totalPages - 1));
+    }
+  }, [directory, page]);
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (search.trim().length >= 2) {
-      if (term === search.trim()) void results.refetch();
-      setTerm(search.trim());
-    }
+    const next = search.trim();
+    if (next.length === 1) return;
+    if (page === 0 && next === term) void results.refetch();
+    setTerm(next);
+    setPage(0);
+    setTraineeId(undefined);
+  }
+
+  function filterLocation(stateId: number, districtId: number) {
+    setLocation({ stateId: assignedState ? 0 : stateId, districtId });
+    setPage(0);
+    setTraineeId(undefined);
+  }
+
+  function turnPage(next: number) {
+    setPage(next);
+    setTraineeId(undefined);
   }
 
   return (
     <div className="space-y-5">
       <header>
         <h1 className="page-title">Career progression</h1>
-        <p className="mt-1 text-sm text-slate-600">Review employment, wages, and skill gaps, and record employment exits.</p>
+        <p className="mt-1 text-sm text-slate-600">Browse trainees and review their employment, wages, and skill gaps.</p>
       </header>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
-        <aside className="card space-y-4 p-4" aria-label="Candidate search">
-          <form onSubmit={submitSearch} className="space-y-2">
+      <section className="card space-y-4 p-4 sm:p-5" aria-labelledby="career-directory-heading">
+        <h2 id="career-directory-heading" className="section-title">Trainee directory</h2>
+        <form onSubmit={submitSearch} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_auto]">
+          <div className="min-w-0">
             <label className="form-label" htmlFor="career-candidate-search">Candidate name or registration number</label>
             <input id="career-candidate-search" className="form-input" value={search}
-              onChange={(event) => setSearch(event.target.value)} minLength={2} maxLength={160} required />
-            <button type="submit" className="btn-primary" disabled={search.trim().length < 2}>Search candidates</button>
-          </form>
-          {term && (results.isPending ? <LoadingSpinner label="Searching candidates" /> : results.isError ? (
-            <ErrorState error={results.error} title="Unable to search candidates" onRetry={() => void results.refetch()} />
-          ) : results.data.length === 0 ? (
-            <p className="text-sm text-slate-600" role="status">No candidates match this search.</p>
-          ) : (
-            <>
-              <ul className="divide-y divide-slate-200" aria-label="Matching candidates">
-                {results.data.map((candidate) => (
-                  <li key={candidate.id}>
-                    <button type="button" aria-pressed={traineeId === candidate.id} onClick={() => setTraineeId(candidate.id)}
-                      className="block w-full rounded p-2 text-left hover:bg-slate-50 aria-pressed:bg-navy-50 focus-visible:outline-2">
-                      <span className="block text-sm font-semibold text-navy">{candidate.name}<DocumentVerifiedTick verified={candidate.documentsVerified} /></span>
-                      <span className="block text-xs text-slate-600">{candidate.registrationNumber}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {results.data.length === 25 && <p className="text-xs text-slate-600">Showing 25 matches. Use the registration number to narrow the results.</p>}
-            </>
-          ))}
-        </aside>
-        {traineeId ? <CandidateWorkbench key={traineeId} traineeId={traineeId} /> : (
-          <p className="rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600">Select a candidate to open their career record.</p>
+              onChange={(event) => setSearch(event.target.value)} maxLength={160} />
+          </div>
+          <StateDistrictFields prefix="career-location" reference={reference.data ?? null}
+            stateId={assignedState || location.stateId} districtId={assignedDistrict || location.districtId}
+            stateLocked={Boolean(assignedState)} disabled={!reference.data || Boolean(assignedDistrict)}
+            statePlaceholder="All states and union territories" districtPlaceholder="All districts" onChange={filterLocation} />
+          <button type="submit" className="btn-primary" disabled={search.trim().length === 1}>Search candidates</button>
+        </form>
+        {reference.isError && <ErrorState error={reference.error} title="Unable to load locations" onRetry={() => void reference.refetch()} />}
+        {results.isPending ? <LoadingSpinner label="Loading trainees" /> : results.isError ? (
+          <ErrorState error={results.error} title="Unable to load trainees" onRetry={() => void results.refetch()} />
+        ) : directory && directory.content.length === 0 ? (
+          <p className="text-sm text-slate-600" role="status">No trainees match the selected filters.</p>
+        ) : directory && (
+          <>
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full text-left text-sm" aria-label="Trainee directory">
+                <thead className="bg-slate-50 text-slate-700">
+                  <tr>{['Name', 'Registration number', 'State or union territory', 'District', 'Current employment status'].map(label => (
+                    <th key={label} scope="col" className="px-4 py-3 font-semibold">{label}</th>
+                  ))}</tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {directory.content.map(({ candidate, state, district }) => (
+                    <tr key={candidate.id} className={`cursor-pointer hover:bg-slate-50 ${traineeId === candidate.id ? 'bg-navy-50' : ''}`}
+                      onClick={() => setTraineeId(candidate.id)}>
+                      <th scope="row" className="px-4 py-3 font-semibold text-navy">
+                        <button type="button" className="rounded text-left underline focus-visible:outline-2" aria-pressed={traineeId === candidate.id}
+                          aria-label={`${candidate.name} · ${candidate.registrationNumber}`}>
+                          {candidate.name}
+                        </button><DocumentVerifiedTick verified={candidate.documentsVerified} />
+                      </th>
+                      <td className="px-4 py-3">{candidate.registrationNumber}</td>
+                      <td className="px-4 py-3">{state}</td>
+                      <td className="px-4 py-3">{district}</td>
+                      <td className="px-4 py-3">{candidate.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <nav className="flex flex-wrap items-center justify-between gap-3 text-sm" aria-label="Trainee directory pages">
+              <span role="status">Showing {directory.page * directory.size + 1}–{directory.page * directory.size + directory.content.length} of {directory.totalElements} trainees</span>
+              {directory.totalPages > 1 && <div className="flex items-center gap-3">
+                <button type="button" className="btn-secondary" disabled={!directory.hasPrevious} onClick={() => turnPage(page - 1)}>Previous</button>
+                <span>Page {directory.page + 1} of {directory.totalPages}</span>
+                <button type="button" className="btn-secondary" disabled={!directory.hasNext} onClick={() => turnPage(page + 1)}>Next</button>
+              </div>}
+            </nav>
+          </>
         )}
-      </div>
+      </section>
+      {traineeId ? (
+        <section ref={workbench} tabIndex={-1} aria-label="Candidate career record" className="scroll-mt-24 rounded-lg focus-visible:outline-2">
+          <CandidateWorkbench key={traineeId} traineeId={traineeId} canManageEmployment={canManageEmployment} />
+        </section>
+      ) : (
+        <p className="rounded-lg border border-dashed border-slate-300 p-6 text-sm text-slate-600">Select a candidate to open their career record.</p>
+      )}
     </div>
   );
 }
 
-function CandidateWorkbench({ traineeId }: { traineeId: number }) {
+function CandidateWorkbench({ traineeId, canManageEmployment }: { traineeId: number; canManageEmployment: boolean }) {
   const [employmentId, setEmploymentId] = useState<number>();
-  const [exitMode, setExitMode] = useState<'exit' | 'unemployment'>();
+  const [confirmingUnemployment, setConfirmingUnemployment] = useState(false);
   const [notice, setNotice] = useState('');
   const queryClient = useQueryClient();
   const { hasAuthority } = useAuth();
+  const canManageSurveys = canManageEmployment && hasAuthority('survey.manage');
   const canManageRemediation = hasAuthority('assessment.manage') || hasAuthority('enrollment.manage');
   const history = useQuery({
     queryKey: ['career', 'history', traineeId],
     queryFn: ({ signal }) => getCareerHistory(traineeId, signal),
     retry: false,
     refetchOnWindowFocus: 'always',
-    refetchInterval: hasAuthority('survey.manage') ? 10_000 : false,
+    refetchInterval: canManageSurveys ? 10_000 : false,
   });
   const latestSubmissionId = history.data?.reportedUpdate?.submissionId;
   useEffect(() => {
@@ -106,9 +173,10 @@ function CandidateWorkbench({ traineeId }: { traineeId: number }) {
   const canLogUnemployment = recordedExit?.separationDate && employment
     && unemploymentCanStart(history.data, employment, recordedExit.separationDate);
 
-  function afterExit(message: string) {
-    setExitMode(undefined);
-    setNotice(message);
+  function afterUnemploymentConfirmation() {
+    setConfirmingUnemployment(false);
+    setNotice('Unemployment confirmed for the recorded exit.');
+    void queryClient.invalidateQueries({ queryKey: ['career', 'directory'] });
     void queryClient.invalidateQueries({ queryKey: ['career', 'history', traineeId] });
     void queryClient.invalidateQueries({ queryKey: ['career', 'retention', employment?.id] });
   }
@@ -141,8 +209,7 @@ function CandidateWorkbench({ traineeId }: { traineeId: number }) {
                   ))}
                 </select>
               </div>
-              {employment.canRecordExit && <button type="button" className="btn-secondary" onClick={() => setExitMode('exit')}>Record employment exit</button>}
-              {canLogUnemployment && <button type="button" className="btn-secondary" onClick={() => setExitMode('unemployment')}>Confirm unemployment</button>}
+              {canManageEmployment && canLogUnemployment && <button type="button" className="btn-secondary" onClick={() => setConfirmingUnemployment(true)}>Confirm unemployment</button>}
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700">
               <span>{careerDate(employment.startDate)}{employment.endDate ? ` to ${careerDate(employment.endDate)}` : ''}</span>
@@ -170,96 +237,49 @@ function CandidateWorkbench({ traineeId }: { traineeId: number }) {
         )}
       </section>
       {canManageRemediation && <RemediationWorkbench traineeId={traineeId} />}
-      {hasAuthority('survey.manage') && <CandidateFollowups traineeId={traineeId} />}
-      {employment && exitMode && (
-        <ExitDialog employment={employment} mode={exitMode}
-          unemploymentPossible={unemploymentCanStart(history.data, employment)}
-          onClose={() => setExitMode(undefined)} onSaved={afterExit} />
+      {canManageSurveys && <CandidateFollowups traineeId={traineeId} />}
+      {employment && confirmingUnemployment && (
+        <UnemploymentDialog employment={employment}
+          onClose={() => setConfirmingUnemployment(false)} onSaved={afterUnemploymentConfirmation} />
       )}
     </div>
   );
 }
 
-function unemploymentCanStart(history: CareerHistory, employment: EmploymentPeriod, separationDate?: string) {
+function unemploymentCanStart(history: CareerHistory, employment: EmploymentPeriod, separationDate: string) {
   return !history.unemploymentEvents.some((event) => event.isCurrent || event.precedingEmploymentId === employment.id
-    || (separationDate && event.startDate && event.startDate >= separationDate))
+    || (event.startDate && event.startDate >= separationDate))
     && !history.employments.some((item) => item.id !== employment.id
-      && (!item.endDate || (separationDate && item.endDate > separationDate)));
+      && (!item.endDate || item.endDate > separationDate));
 }
 
-function ExitDialog({ employment, mode, unemploymentPossible, onClose, onSaved }: {
+function UnemploymentDialog({ employment, onClose, onSaved }: {
   employment: EmploymentPeriod;
-  mode: 'exit' | 'unemployment';
-  unemploymentPossible: boolean;
   onClose: () => void;
-  onSaved: (message: string) => void;
+  onSaved: () => void;
 }) {
-  const [confirmUnemployment, setConfirmUnemployment] = useState(unemploymentPossible);
-  const [exitType, setExitType] = useState<ExitInput['exitType']>('VOLUNTARY');
-  const existingExit = mode === 'unemployment';
-  const wantsUnemployment = existingExit || confirmUnemployment;
   const options = useQuery({ queryKey: ['career', 'exit-options'], queryFn: ({ signal }) => getCareerExitOptions(signal), retry: false });
   const save = useMutation({
-    mutationFn: async (data: FormData) => {
+    mutationFn: (data: FormData) => {
       const remarks = String(data.get('remarks') ?? '').trim() || undefined;
-      const unemploymentReasonId = Number(data.get('unemploymentReasonId')) || undefined;
-      if (existingExit && unemploymentReasonId) {
-        await confirmCareerUnemployment(employment.id, unemploymentReasonId, remarks);
-        return 'Unemployment confirmed for the recorded exit.';
-      }
-      const response = await recordCareerExit(employment.id, {
-        separationDate: String(data.get('separationDate')),
-        exitType,
-        exitReasonId: Number(data.get('exitReasonId')) || undefined,
-        confirmUnemployment,
-        unemploymentReasonId,
-        remarks,
-      });
-      return response.unemploymentEvent ? 'Employment exit recorded and unemployment started.' : 'Employment exit recorded.';
+      return confirmCareerUnemployment(employment.id, Number(data.get('unemploymentReasonId')), remarks);
     },
     onSuccess: onSaved,
   });
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
   return (
-    <Modal open onClose={() => { if (!save.isPending) onClose(); }} title={existingExit ? 'Confirm unemployment' : 'Record employment exit'}>
+    <Modal open onClose={() => { if (!save.isPending) onClose(); }} title="Confirm unemployment">
       <form className="space-y-4 p-6" onSubmit={(event) => { event.preventDefault(); save.mutate(new FormData(event.currentTarget)); }}>
         <p className="text-sm text-slate-700">{[employment.role, employment.employer, employment.number].filter(Boolean).join(' · ')}</p>
-        {options.isPending && <LoadingSpinner label="Loading exit options" />}
-        {options.isError && <ErrorState error={options.error} title="Unable to load exit options" onRetry={() => void options.refetch()} />}
+        {options.isPending && <LoadingSpinner label="Loading unemployment reasons" />}
+        {options.isError && <ErrorState error={options.error} title="Unable to load unemployment reasons" onRetry={() => void options.refetch()} />}
         {options.data && (
           <>
-            {!existingExit && (
-              <>
-                <label className="form-label">Separation date
-                  <input name="separationDate" type="date" className="form-input" min={employment.startDate} max={today} required />
-                </label>
-                <label className="form-label">Exit type
-                  <select name="exitType" className="form-input" value={exitType} onChange={(event) => setExitType(event.target.value as ExitInput['exitType'])}>
-                    <option value="VOLUNTARY">Voluntary resignation</option>
-                    <option value="CONTRACT_END">Contract end</option>
-                    <option value="LAY_OFF">Lay-off</option>
-                  </select>
-                </label>
-                {exitType === 'VOLUNTARY' && <label className="form-label">Exit reason
-                  <select name="exitReasonId" className="form-input" defaultValue="">
-                    <option value="">Other or unspecified</option>
-                    {options.data.exitReasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.name}</option>)}
-                  </select>
-                </label>}
-                <label className="flex items-center gap-2 text-sm font-medium">
-                  <input type="checkbox" checked={confirmUnemployment} disabled={!unemploymentPossible}
-                    onChange={(event) => setConfirmUnemployment(event.target.checked)} />
-                  Confirm candidate is unemployed after this exit
-                </label>
-                {!unemploymentPossible && <p className="text-xs text-slate-600">Review the candidate’s other employment and unemployment periods before confirming their status.</p>}
-              </>
-            )}
-            {wantsUnemployment && <label className="form-label">Unemployment reason
+            <label className="form-label">Unemployment reason
               <select name="unemploymentReasonId" className="form-input" defaultValue="" required>
                 <option value="">Select a reason</option>
                 {options.data.unemploymentReasons.map((reason) => <option key={reason.id} value={reason.id}>{reason.name}</option>)}
               </select>
-            </label>}
+            </label>
             <label className="form-label">Remarks (optional)
               <textarea name="remarks" className="form-input" rows={3} maxLength={500} />
             </label>
@@ -269,7 +289,7 @@ function ExitDialog({ employment, mode, unemploymentPossible, onClose, onSaved }
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className="btn-secondary" onClick={onClose} disabled={save.isPending}>Cancel</button>
           <button type="submit" className="btn-primary" disabled={!options.data || save.isPending}>
-            {save.isPending ? 'Saving…' : existingExit ? 'Start unemployment period' : 'Save employment exit'}
+            {save.isPending ? 'Saving…' : 'Start unemployment period'}
           </button>
         </div>
       </form>

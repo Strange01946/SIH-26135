@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { RoleGuard } from '@/components/auth/RoleGuard';
 import { LoginPage } from '@/pages/auth/LoginPage';
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ForbiddenPage } from '@/pages/auth/ForbiddenPage';
 import { NotFoundPage } from '@/pages/NotFound';
 import { PendingFeaturePage } from '@/pages/placeholder/PlaceholderPage';
@@ -190,6 +191,7 @@ export function AppRouter(): React.JSX.Element {
       <Routes>
         {/* Public Routes */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/register" element={<RegistrationPage />} />
         <Route path={sharedProfilePath} element={<SharedTraineeProfilePage />} />
         <Route path="/certificates/verify" element={<PublicCertificatePage />} />
@@ -242,8 +244,8 @@ export function AppRouter(): React.JSX.Element {
             } />
             <Route path="courses" element={<Navigate to="/admin/training-requirements" replace />} />
             <Route path="careers" element={
-              <RoleGuard allowedPersonas={['SUPER_ADMIN', 'GOVERNMENT_ADMIN']}>
-                <RoleGuard allowedAuthorities={['employment.manage']}><AdminCareersPage /></RoleGuard>
+              <RoleGuard allowedPersonas={['SUPER_ADMIN', 'GOVERNMENT_ADMIN', 'STATE_ADMIN', 'DISTRICT_OFFICER']}>
+                <RoleGuard allowedAuthorities={['employment.manage', 'ROLE_state_admin', 'ROLE_district_officer']}><AdminCareersPage /></RoleGuard>
               </RoleGuard>
             } />
             <Route index element={<Navigate to="dashboard" replace />} />

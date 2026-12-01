@@ -1,6 +1,7 @@
 package in.gov.sih.sih26135.security.jwt;
 
 import in.gov.sih.sih26135.security.UserPrincipal;
+import in.gov.sih.sih26135.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,9 +33,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
   private static final String BEARER_PREFIX = "Bearer ";
 
   private final JwtTokenProvider jwtTokenProvider;
+  private final UserRepository users;
 
-  public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider) {
+  public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, UserRepository users) {
     this.jwtTokenProvider = jwtTokenProvider;
+    this.users = users;
   }
 
   @Override
@@ -66,9 +69,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     try {
       // Validate specifically as an ACCESS token.
       // Enforces signature, expiration, issuer, required claims, and token_type == "access".
-      jwtTokenProvider.parseAndValidateToken(token, JwtTokenProvider.TOKEN_TYPE_ACCESS);
+      var claims = jwtTokenProvider.parseAndValidateToken(token, JwtTokenProvider.TOKEN_TYPE_ACCESS);
 
       Long userId = jwtTokenProvider.extractUserId(token);
+      // Old tokens and accounts without a password reset use version zero.
+      if (users.findSessionVersion(userId).orElse(0L) != JwtTokenProvider.sessionVersion(claims)) {
+        throw new JwtValidationException("JWT session was revoked", JwtValidationException.ErrorCode.GENERAL_ERROR);
+      }
       String username = jwtTokenProvider.extractUsername(token);
       List<String> authorityStrings = jwtTokenProvider.extractAuthorities(token);
 

@@ -1,5 +1,6 @@
 import { expect, test } from './support/browser.mjs';
 import { quote, sql } from './support/database.mjs';
+import { verifiedRegistration } from './support/registration-otp.mjs';
 
 const register = '/api/v1/auth/register';
 const onboarding = '/api/v1/admin/onboarding/applications';
@@ -53,28 +54,27 @@ for (const application of applications) {
     await expect(alternate).toHaveJSProperty('required', false);
 
     const submit = page.getByRole('button', { name: application.submit });
+    await expect(submit).toBeDisabled();
     if (type === 'TRAINING_PROVIDER') {
       const pincode = page.locator('#provider-pincode');
-      await submit.click();
-      await expect(pincode).toBeFocused();
+      await expect(pincode).toHaveJSProperty('required', true);
       await pincode.fill('411001');
     } else {
       const number = page.getByLabel('CIN / Registration No. *');
       await expect(number).toHaveJSProperty('required', true);
-      await submit.click();
-      await expect(number).toBeFocused();
-      await number.fill('   ');
-      await submit.click();
-      await expect(page.getByText('CIN / Registration No. is required', { exact: true })).toBeVisible();
       await number.fill('  ' + run.id + '-cin  ');
       await alternate.fill(contactEmail);
       await page.locator('#emp-contact-phone').fill(contactPhone);
       await page.locator('#emp-gstin').fill(gstin);
     }
 
-    const [response] = await Promise.all([waitApi('POST', register + '/' + application.path), submit.click()]);
+    const verified = await verifiedRegistration(request, type, email, username);
+    const submitted = { username, email, password: run.password, stateId: Number(stateId), districtId: Number(districtId),
+      contactPersonName: 'Smoke contact', emailVerificationToken: verified.token,
+      ...(type === 'TRAINING_PROVIDER' ? { providerName: organizationName, registrationNumber: run.id + '-nsdc', pincode: '411001' }
+        : { employerName: organizationName, registrationNumber: run.id + '-cin', contactEmail, contactPhone, gstin }) };
+    const response = await request.post(register + '/' + application.path, { data: submitted }).finally(verified.close);
     expect(response.status()).toBe(202);
-    const submitted = response.request().postDataJSON();
     const absentFields = type === 'TRAINING_PROVIDER' ? ['contactEmail', 'contactPhone', 'confirmPassword', 'organizationTypeId', 'gstin']
       : ['confirmPassword', 'organizationTypeId', 'pincode'];
     for (const optional of absentFields) {
@@ -94,14 +94,14 @@ for (const application of applications) {
         expect(refused.status()).toBe(400);
         expect(await refused.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
       }
-      const duplicate = await request.post(register + '/employer', { data: { ...another, registrationNumber: ' ' + submitted.registrationNumber } });
+      const second = await verifiedRegistration(request, type, another.email, another.username);
+      const duplicate = await request.post(register + '/employer', { data: { ...another, emailVerificationToken: second.token,
+        registrationNumber: ' ' + submitted.registrationNumber } }).finally(second.close);
       expect(duplicate.status()).toBe(409);
       expect(sql(`SELECT COUNT(*) FROM users WHERE username=${quote(another.username)};`)).toBe('0');
     }
     const { data: receipt } = await response.json();
     expect(receipt).toMatchObject({ organizationName, status: 'PENDING', applicantType: type, contactEmail });
-    await expect(page.getByRole('heading', { name: 'Application Submitted Successfully' })).toBeVisible();
-    await expect(page.getByText(receipt.applicationNumber, { exact: true })).toBeVisible();
     const credentials = { usernameOrEmail: username, password: run.password };
     const pendingLogin = await request.post(login, { data: credentials });
     expect(pendingLogin.ok()).toBe(false);

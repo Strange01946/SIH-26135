@@ -239,11 +239,12 @@ test('trainee skills, employment profiles and training demand connect across rol
   await signOut(page);
 
   await smoke.signIn('trainee', '/trainee/journey', run);
-  await expect(page.getByRole('region', { name: 'My skills and job goal' })).toContainText('Awareness (assessed)');
+  const careerSkills = page.getByRole('region', { name: 'My skills and job goal' });
+  await expect(careerSkills).toContainText('Basic (self-reported)');
+  await expect(careerSkills.getByText(`${skillName} · Awareness`, { exact: true })).toBeVisible();
   const section = page.getByRole('region', { name: 'Upcoming training suggestions' });
   const session = section.getByRole('listitem').filter({ hasText: 'Career skills workshop' });
-  await expect(session).toContainText('Matches your gaps');
-  await expect(session).toContainText(skillName);
+  await expect(session.getByText('Matches your gaps', { exact: true }).locator('..')).toHaveText(`Matches your gaps · ${safetySkill}`);
   const [interested] = await Promise.all([smoke.waitApi('PUT', `${career}/me/training/${batchId}/interest`),
     session.getByRole('button', { name: 'Mark interested', exact: true }).click()]);
   expect(interested.status()).toBe(204);

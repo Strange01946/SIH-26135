@@ -138,6 +138,7 @@ public class CareerSkillsService {
   }
 
   public Profile governmentProfile(long traineeId) {
+    scope.validateGovernmentCareerTrainee(traineeId);
     scope.validateTraineeScope(traineeId);
     requireProcessingConsent(traineeId);
     return profile(traineeId);
@@ -388,10 +389,12 @@ public class CareerSkillsService {
         .thenComparing(level -> !level.source().equals("SELF_REPORTED"));
     return demand.stream().map(required -> {
       var current = skillIndex.members(required.skillId()).stream().map(id -> {
-        var observation = assessed.get(id);
-        if (observation != null) return new SkillLevel(observation.level(), observation.rank(), observation.source());
         var skill = reported.get(id);
-        return skill == null ? null : new SkillLevel(skill.level(), skill.rank(), "SELF_REPORTED");
+        var observation = assessed.get(id);
+        if (skill != null && (skill.rank() != null || observation == null)) {
+          return new SkillLevel(skill.level(), skill.rank(), "SELF_REPORTED");
+        }
+        return observation == null ? null : new SkillLevel(observation.level(), observation.rank(), observation.source());
       }).filter(java.util.Objects::nonNull).max(preferHigher).orElse(new SkillLevel(null, null, "UNRECORDED"));
       return new Requirement(required.skillId(), required.name(), required.level(), required.rank(), current.name(), current.rank(),
           current.source(), !required.longTerm() && (current.rank() == null || current.rank() < required.rank()), required.longTerm());

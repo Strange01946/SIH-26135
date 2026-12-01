@@ -1,5 +1,6 @@
 import { expect, test } from './support/browser.mjs';
 import { quote, sql } from './support/database.mjs';
+import { verifiedRegistration } from './support/registration-otp.mjs';
 
 const registration = '/api/v1/auth/register/trainee';
 const own = '/api/v1/trainees/me/profile';
@@ -43,16 +44,23 @@ test('a newly registered trainee completes their own profile, edits residence an
   const registrationEmployment = 'Wage employed';
   await page.getByLabel('Current employment status *').selectOption({ label: registrationEmployment });
   await page.locator('#trainee-processing-consent').check();
-  const [created] = await Promise.all([smoke.waitApi('POST', registration),
-    page.getByRole('button', { name: 'Complete Candidate Registration' }).click()]);
+  await expect(page.getByRole('button', { name: 'Complete Candidate Registration' })).toBeDisabled();
+  const verified = await verifiedRegistration(request, 'TRAINEE', loginEmail, username);
+  const created = await request.post(registration, { data: {
+    username, email: loginEmail, password: run.password, firstName: 'Aarav', stateId: Number(pune.stateId), districtId: Number(pune.districtId),
+    genderId: Number(await page.locator('#trainee-gender').inputValue()), educationLevelId: Number(await page.getByLabel('Highest completed education level *').inputValue()),
+    currentEmploymentStatusId: Number(await page.getByLabel('Current employment status *').inputValue()),
+    pincode: '411001', dataProcessingConsent: true, emailVerificationToken: verified.token,
+  } }).finally(verified.close);
   const account = await data(created, 201);
   const documents = await data(await request.get('/api/v1/trainees/me/documents', { headers: auth(account.accessToken) }), 200);
   expect(documents.educationLevel).toBe(registrationEducation);
-  expect(documents.employed).toBe(true);
+  expect(documents.employmentStatusCode).toBe('WAGE_EMPLOYED');
   expect(documents.checklist.find(item => item.slot === 'BANK_CREDIT').applicability).toBe('REQUIRED');
   expect(documents.checklist.filter(item => item.education).map(item => item.slot)).toEqual(['CLASS_10', 'CLASS_12']);
-  const [opened] = await Promise.all([smoke.waitApi('GET', own), page.getByRole('link', { name: 'Edit profile', exact: true }).click()]);
-  const original = await data(opened, 200);
+  const profileRequest = smoke.waitApi('GET', own);
+  await smoke.signIn('profile_registration', path, run);
+  const original = await data(await profileRequest, 200);
   expect(original.employmentStatus).toBe(registrationEmployment);
   await expect(page.getByRole('heading', { name: 'My Profile', exact: true })).toBeVisible();
   await expect(page.getByText('No training enrollments recorded.')).toBeVisible();

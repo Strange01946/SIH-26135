@@ -31,6 +31,7 @@ import in.gov.sih.sih26135.service.RoleService;
 import in.gov.sih.sih26135.service.SystemEventLogService;
 import in.gov.sih.sih26135.service.UserService;
 import in.gov.sih.sih26135.service.auth.AuthenticationService;
+import io.jsonwebtoken.Claims;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -237,8 +238,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     List<String> authorities = buildEffectiveAuthorities(user.getId());
 
     // Generate token pair
-    String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getUsername(), authorities);
-    String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
+    String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getUsername(), authorities, user.getSessionVersion());
+    String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId(), user.getSessionVersion());
     long expiresInSeconds = jwtProperties.getAccessTokenExpirationMs() / 1000L;
 
     return new AuthResponse(
@@ -262,8 +263,10 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     String rawToken = request.getRefreshToken().trim();
 
     // Validate token strictly as REFRESH token type
+    long sessionVersion;
     try {
-      jwtTokenProvider.parseAndValidateToken(rawToken, JwtTokenProvider.TOKEN_TYPE_REFRESH);
+      Claims claims = jwtTokenProvider.parseAndValidateToken(rawToken, JwtTokenProvider.TOKEN_TYPE_REFRESH);
+      sessionVersion = JwtTokenProvider.sessionVersion(claims);
     } catch (JwtValidationException e) {
       recordSecurityEvent("TOKEN_REFRESH_FAILURE", null, null,
           "Refresh token validation failed", SEVERITY_WARNING);
@@ -282,7 +285,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
           return new InvalidCredentialsException("Invalid or expired refresh token");
         });
 
-    if (user.getDeletedAt() != null) {
+    if (user.getDeletedAt() != null || user.getSessionVersion() != sessionVersion) {
       recordSecurityEvent("TOKEN_REFRESH_FAILURE", user.getId(), user.getId(),
           "Refresh token validation failed", SEVERITY_WARNING);
       log.warn("Token refresh failed for user id={}", user.getId());
@@ -302,8 +305,8 @@ public class AuthenticationServiceImpl implements AuthenticationService {
     List<String> currentAuthorities = buildEffectiveAuthorities(user.getId());
 
     // Issue renewed access token and rotated refresh token
-    String newAccessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getUsername(), currentAuthorities);
-    String newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
+    String newAccessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getUsername(), currentAuthorities, sessionVersion);
+    String newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getId(), sessionVersion);
     long expiresInSeconds = jwtProperties.getAccessTokenExpirationMs() / 1000L;
 
     recordSecurityEvent("TOKEN_REFRESH_SUCCESS", user.getId(), user.getId(),

@@ -23,18 +23,8 @@ final class MisSurveyAssignments {
             WHERE r.followup_task_id=t.followup_task_id AND r.trainee_id=t.trainee_id
               AND r.survey_id=s.survey_id AND rs.is_submitted_flag=1 AND r.submitted_at IS NOT NULL
           ) AS submitted,
-          EXISTS (
-            SELECT 1 FROM trainee_consents consent JOIN ref_consent_status cs USING (consent_status_id)
-            WHERE consent.trainee_consent_id=(
-              SELECT last_consent.trainee_consent_id FROM trainee_consents last_consent
-              JOIN ref_consent_type ct USING (consent_type_id)
-              WHERE last_consent.trainee_id=t.trainee_id AND ct.consent_code=?
-              ORDER BY COALESCE(last_consent.updated_at,last_consent.created_at) DESC,last_consent.trainee_consent_id DESC LIMIT 1
-            ) AND cs.status_code='GRANTED'
-              AND (consent.granted_at IS NULL OR consent.granted_at<=CURRENT_TIMESTAMP)
-              AND (consent.revoked_at IS NULL OR consent.revoked_at>CURRENT_TIMESTAMP)
-              AND (consent.expires_at IS NULL OR consent.expires_at>CURRENT_TIMESTAMP)
-          ) AS allowed
+      """ + LatestCareerUpdate.ACTIVE_CONSENT_SQL + """
+          AS allowed
         FROM candidates c JOIN followup_tasks t USING (trainee_id)
         JOIN followup_campaigns f USING (followup_campaign_id)
         JOIN ref_followup_status ts USING (followup_status_id)

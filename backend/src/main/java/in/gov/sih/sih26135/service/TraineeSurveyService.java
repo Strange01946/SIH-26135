@@ -187,6 +187,7 @@ public class TraineeSurveyService {
   }
 
   public TraineeSurvey.StaffOverview getStaffOverview(long traineeId) {
+    scope.validateGovernmentCareerTrainee(traineeId);
     scope.validateTraineeScope(traineeId);
     boolean granted = consent.hasActiveConsent(traineeId, CONSENT_CODE);
     var assignments = jdbc.query("""
@@ -205,6 +206,7 @@ public class TraineeSurveyService {
   }
 
   public TraineeSurvey.SubmissionDetail getStaffSubmission(long traineeId, long submissionId) {
+    scope.validateGovernmentCareerTrainee(traineeId);
     scope.validateTraineeScope(traineeId);
     consent.validateConsent(traineeId, CONSENT_CODE);
     return submission(traineeId, submissionId);
@@ -212,6 +214,7 @@ public class TraineeSurveyService {
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
   public TraineeSurvey.Assignment schedule(long traineeId, TraineeSurvey.ScheduleRequest request) {
+    scope.validateGovernmentCareerTrainee(traineeId);
     scope.validateTraineeScope(traineeId);
     lockTrainee(traineeId);
     consent.validateConsent(traineeId, CONSENT_CODE);

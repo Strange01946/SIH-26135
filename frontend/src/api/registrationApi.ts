@@ -22,6 +22,16 @@ export type RegisterTraineePayload = components['schemas']['RegisterTraineeReque
 export type RegisterTrainingProviderPayload = components['schemas']['RegisterTrainingProviderRequest'];
 export type RegisterEmployerPayload = components['schemas']['RegisterEmployerRequest'];
 
+export type RegistrationKind = 'TRAINEE' | 'TRAINING_PROVIDER' | 'EMPLOYER';
+export const requestRegistrationEmailCode = (email: string, username: string, kind: RegistrationKind) =>
+  apiPost<{ email: string; username: string; kind: RegistrationKind }, {
+    challengeId: string; expiresInSeconds: number; resendAfterSeconds: number;
+  }>('/api/v1/auth/register/email-otp', { email, username, kind }, { timeout: 60_000 });
+
+export const verifyRegistrationEmailCode = (challengeId: string, code: string) =>
+  apiPost<{ challengeId: string; code: string }, { verificationToken: string; expiresInSeconds: number }>(
+    '/api/v1/auth/register/email-otp/verify', { challengeId, code });
+
 export interface OnboardingApplicationResponse {
   applicationId: number;
   applicationNumber: string;

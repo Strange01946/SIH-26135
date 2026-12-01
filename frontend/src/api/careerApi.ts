@@ -1,6 +1,7 @@
 import { apiGet, apiPost } from './client';
 import type { components } from './generated/api.types';
 import type { FollowupSubmission, FollowupSubmissionDetail, ReportedCareerUpdate } from './traineeApi';
+import type { PagedResponse } from './types';
 
 type Schemas = components['schemas'];
 const career = '/api/v1/career-progress';
@@ -15,6 +16,12 @@ export interface CareerCandidate {
   status: string;
 }
 
+export interface CareerDirectoryEntry {
+  candidate: CareerCandidate;
+  state: string;
+  district: string;
+}
+
 export interface EmploymentPeriod {
   id: number;
   number: string;
@@ -24,7 +31,6 @@ export interface EmploymentPeriod {
   endDate?: string;
   status: string;
   verificationStatus?: string;
-  canRecordExit: boolean;
 }
 
 export interface CareerHistory {
@@ -58,20 +64,10 @@ export interface WageObservation {
 
 export interface ExitOptions {
   unemploymentReasons: { id: number; name: string }[];
-  exitReasons: { id: number; name: string }[];
 }
 
-export interface ExitInput {
-  separationDate: string;
-  exitType: 'VOLUNTARY' | 'CONTRACT_END' | 'LAY_OFF';
-  exitReasonId?: number;
-  unemploymentReasonId?: number;
-  confirmUnemployment: boolean;
-  remarks?: string;
-}
-
-export const findCareerCandidates = (search: string, signal?: AbortSignal) =>
-  apiGet<CareerCandidate[]>(`${career}/candidates`, { params: { search }, signal });
+export const listCareerCandidates = (params: { page: number; search?: string; stateId?: number; districtId?: number }, signal?: AbortSignal) =>
+  apiGet<PagedResponse<CareerDirectoryEntry>>(`${career}/directory`, { params, signal });
 
 export const getCareerHistory = (traineeId: number, signal?: AbortSignal) =>
   apiGet<CareerHistory>(`${career}/candidates/${traineeId}`, { signal });
@@ -81,9 +77,6 @@ export const getEmploymentRetention = (employmentId: number, signal?: AbortSigna
 
 export const getCareerExitOptions = (signal?: AbortSignal) =>
   apiGet<ExitOptions>(`${career}/exit-options`, { signal });
-
-export const recordCareerExit = (employmentId: number, input: ExitInput) =>
-  apiPost<ExitInput, Schemas['EmploymentExitAndUnemploymentResponse']>(`${employment}/${employmentId}/exit`, input);
 
 export const confirmCareerUnemployment = (employmentId: number, unemploymentReasonId: number, remarks?: string) =>
   apiPost<{ unemploymentReasonId: number; remarks?: string }, Schemas['TraineeUnemploymentEventResponse']>(`${employment}/${employmentId}/unemployment`,

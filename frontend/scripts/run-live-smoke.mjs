@@ -20,6 +20,7 @@ const jar = resolve(backend, process.env.SIH_E2E_BACKEND_JAR ?? 'target/sih26135
 const temporaryRoot = realpathSync(tmpdir());
 const id = 'p314_' + randomBytes(5).toString('hex');
 const ttlMs = 15_000;
+const registrationOtpKey = randomBytes(32).toString('base64');
 const captureContract = process.argv[2] === '--capture-contract' && process.argv.length === 3;
 
 async function assertFree(port) {
@@ -82,6 +83,7 @@ const smokeEnv = {
   SIH_VITE_PROXY_PORT: String(backendPort),
   SIH_E2E_RUN_FILE: stateFile,
   SIH_E2E_RUN_ID: id,
+  REGISTRATION_OTP_HMAC_KEY: registrationOtpKey,
 };
 delete smokeEnv.NO_COLOR;
 let spring;
@@ -115,6 +117,7 @@ try {
       ...process.env, DB_USERNAME: user, DB_PASSWORD: password, DB_NAME: 'SIH26135_TEST',
       SPRING_DATASOURCE_USERNAME: user, SPRING_DATASOURCE_PASSWORD: password,
       JWT_SECRET: randomBytes(32).toString('hex'),
+      REGISTRATION_OTP_HMAC_KEY: registrationOtpKey,
       SIH_TRAINEE_DOCUMENT_KEY: randomBytes(32).toString('base64'),
       CERTIFICATE_PUBLIC_ORIGIN: loopbackFrontend,
       SPRING_APPLICATION_JSON: '{}',

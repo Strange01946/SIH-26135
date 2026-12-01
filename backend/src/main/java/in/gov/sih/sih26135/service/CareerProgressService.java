@@ -2,17 +2,14 @@ package in.gov.sih.sih26135.service;
 
 import in.gov.sih.sih26135.config.cache.AnalyticsCacheEvictionService;
 import in.gov.sih.sih26135.dto.career.CareerProgress.*;
-import in.gov.sih.sih26135.dto.request.CreateEmploymentExitEventRequest;
+import in.gov.sih.sih26135.dto.request.AnalyticsFilterCriteria;
 import in.gov.sih.sih26135.dto.request.CreateTraineeUnemploymentEventRequest;
-import in.gov.sih.sih26135.dto.request.EmploymentExitAndUnemploymentRequest;
-import in.gov.sih.sih26135.dto.response.EmploymentExitAndUnemploymentResponse;
 import in.gov.sih.sih26135.dto.response.EmploymentRecordResponse;
 import in.gov.sih.sih26135.dto.response.TraineeUnemploymentEventResponse;
 import in.gov.sih.sih26135.exception.BadRequestException;
 import in.gov.sih.sih26135.exception.ConflictException;
 import in.gov.sih.sih26135.exception.ResourceNotFoundException;
-import in.gov.sih.sih26135.repository.EmploymentRecordRepository;
-import in.gov.sih.sih26135.repository.RefEmploymentSpellStatusRepository;
+import in.gov.sih.sih26135.response.PagedResponse;
 import in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -20,6 +17,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Stream;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -30,6 +29,33 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class CareerProgressService {
+  private static final int DIRECTORY_PAGE_SIZE = 10;
+  private static final String LOCATION_FILTER = """
+      AND (? IS NULL OR t.state_id=?) AND (? IS NULL OR t.district_id=?)
+      """;
+  private static final String CANDIDATE_ORDER = " ORDER BY t.last_name,t.first_name,t.trainee_id";
+  private static final String DIRECTORY_FILTER = """
+      FROM trainees t WHERE t.deleted_at IS NULL
+      """ + LOCATION_FILTER + """
+      AND (? IS NULL OR t.registration_number LIKE ? ESCAPE '!'
+        OR CONCAT_WS(' ',t.first_name,t.middle_name,t.last_name) LIKE ? ESCAPE '!'
+        OR CONCAT_WS(' ',t.first_name,t.last_name) LIKE ? ESCAPE '!')
+      """;
+  private static final String DIRECTORY = """
+      SELECT t.trainee_id,t.registration_number,CONCAT_WS(' ',t.first_name,t.middle_name,t.last_name),
+             s.status_code,s.status_name,%s,st.state_name,d.district_name
+      FROM (
+        SELECT t.trainee_id,t.registration_number,t.first_name,t.middle_name,t.last_name,t.state_id,t.district_id
+        %s LIMIT ? OFFSET ?
+      ) t
+      JOIN states st ON st.state_id=t.state_id
+      JOIN districts d ON d.district_id=t.district_id
+      JOIN vw_trainee_resolved_career_status resolved ON resolved.trainee_id=t.trainee_id
+      LEFT JOIN vw_trainee_effective_career_status reported ON reported.trainee_id=t.trainee_id AND ? AND %s
+      JOIN ref_employment_status s ON s.employment_status_id=COALESCE(reported.status_id,resolved.status_id)
+      %s
+      """.formatted(TraineeDocumentService.badgeSql("t.trainee_id"), DIRECTORY_FILTER + CANDIDATE_ORDER,
+          LatestCareerUpdate.ACTIVE_CONSENT_SQL, CANDIDATE_ORDER);
   private static final String CANDIDATES = """
       SELECT t.trainee_id, t.registration_number, CONCAT_WS(' ', t.first_name, t.last_name),
              s.status_code, s.status_name,%s
@@ -44,53 +70,73 @@ public class CareerProgressService {
   private final WorkflowSecurityScopeValidator scope;
   private final EmploymentLifecycleWorkflowService lifecycle;
   private final EmploymentRecordService employments;
-  private final EmploymentRecordRepository employmentRecords;
   private final EmploymentExitEventService exits;
   private final TraineeUnemploymentEventService unemployment;
   private final SalaryHistoryService wages;
-  private final RefEmploymentSpellStatusRepository spellStatuses;
   private final AnalyticsCacheEvictionService analyticsCache;
   private final TraineeConsentService consent;
 
   public CareerProgressService(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope,
       EmploymentLifecycleWorkflowService lifecycle, EmploymentRecordService employments,
-      EmploymentRecordRepository employmentRecords, EmploymentExitEventService exits,
-      TraineeUnemploymentEventService unemployment, SalaryHistoryService wages,
-      RefEmploymentSpellStatusRepository spellStatuses, AnalyticsCacheEvictionService analyticsCache,
+      EmploymentExitEventService exits, TraineeUnemploymentEventService unemployment, SalaryHistoryService wages,
+      AnalyticsCacheEvictionService analyticsCache,
       TraineeConsentService consent) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.lifecycle = lifecycle;
     this.employments = employments;
-    this.employmentRecords = employmentRecords;
     this.exits = exits;
     this.unemployment = unemployment;
     this.wages = wages;
-    this.spellStatuses = spellStatuses;
     this.analyticsCache = analyticsCache;
     this.consent = consent;
   }
 
   public List<Candidate> findCandidates(String search) {
-    String term = "%" + search.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-    return jdbc.query(CANDIDATES + """
+    var area = new AnalyticsFilterCriteria();
+    scope.applyGovernmentMisScope(area);
+    String term = searchPattern(search);
+    return jdbc.query(CANDIDATES + LOCATION_FILTER + """
         AND (t.registration_number LIKE ? ESCAPE '!'
           OR CONCAT_WS(' ', t.first_name, t.last_name) LIKE ? ESCAPE '!')
-        ORDER BY t.last_name, t.first_name, t.trainee_id LIMIT 25
-        """, CANDIDATE, term, term);
+        """ + CANDIDATE_ORDER + " LIMIT 25", CANDIDATE,
+        area.getStateId(), area.getStateId(), area.getDistrictId(), area.getDistrictId(), term, term);
+  }
+
+  public PagedResponse<DirectoryCandidate> directory(int page, String search, AnalyticsFilterCriteria area) {
+    scope.applyGovernmentMisScope(area);
+    var pageable = PageRequest.of(page, DIRECTORY_PAGE_SIZE);
+    var state = area.getStateId();
+    var district = area.getDistrictId();
+    var term = search == null || search.isBlank() ? null : searchPattern(search);
+    long total = Objects.requireNonNull(jdbc.queryForObject("SELECT COUNT(*) " + DIRECTORY_FILTER,
+        Long.class, state, state, district, district, term, term, term, term));
+    List<DirectoryCandidate> items = pageable.getOffset() >= total ? List.of() : jdbc.query(DIRECTORY,
+        (rs, row) -> new DirectoryCandidate(CANDIDATE.mapRow(rs, row), rs.getString(7), rs.getString(8)),
+        state, state, district, district, term, term, term, term, pageable.getPageSize(), pageable.getOffset(),
+        canViewCareerReport(), LatestCareerUpdate.CONSENT_CODE);
+    return PagedResponse.of(new PageImpl<>(items, pageable, total));
+  }
+
+  private static String searchPattern(String search) {
+    return "%" + search.strip().replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+  }
+
+  private boolean canViewCareerReport() {
+    var authentication = SecurityContextHolder.getContext().getAuthentication();
+    return scope.isAdministrativeCaller() && authentication != null && authentication.getAuthorities().stream()
+        .anyMatch(authority -> "survey.manage".equals(authority.getAuthority()));
   }
 
   public CandidateHistory history(long traineeId) {
+    scope.validateGovernmentCareerTrainee(traineeId);
     var candidate = jdbc.query(CANDIDATES + " AND t.trainee_id = ?", CANDIDATE, traineeId).stream()
         .findFirst().orElseThrow(() -> new ResourceNotFoundException("Trainee", "traineeId"));
     var timeline = lifecycle.getTraineeCareerTimeline(traineeId);
     var periods = timeline.employmentRecords().stream()
         .sorted(Comparator.comparing(EmploymentRecordResponse::startDate).thenComparing(EmploymentRecordResponse::id).reversed())
         .map(CareerProgressService::period).toList();
-    var authentication = SecurityContextHolder.getContext().getAuthentication();
-    boolean canViewReport = authentication != null && authentication.getAuthorities().stream()
-        .anyMatch(authority -> "survey.manage".equals(authority.getAuthority()));
-    var report = canViewReport && consent.hasActiveConsent(traineeId, LatestCareerUpdate.CONSENT_CODE)
+    var report = canViewCareerReport() && consent.hasActiveConsent(traineeId, LatestCareerUpdate.CONSENT_CODE)
         ? LatestCareerUpdate.find(jdbc, traineeId) : null;
     var status = CareerRecordStatus.current(jdbc, traineeId, report);
     var current = new Candidate(candidate.id(), candidate.registrationNumber(), candidate.name(), status.code(), status.name(),
@@ -100,7 +146,11 @@ public class CareerProgressService {
 
   public EmploymentRetention retention(long employmentId) {
     var record = employment(employmentId);
-    scope.validateTraineeScope(record.traineeId());
+    if (scope.isAdministrativeCaller() || !scope.isTraineeCaller()) {
+      scope.validateGovernmentCareerTrainee(record.traineeId());
+    } else {
+      scope.validateTraineeScope(record.traineeId());
+    }
     LocalDate today = LocalDate.now();
     var milestones = Stream.of(3, 6, 12).map(months -> {
       LocalDate dueOn = record.startDate().plusMonths(months);
@@ -131,44 +181,6 @@ public class CareerProgressService {
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
-  public EmploymentExitAndUnemploymentResponse recordExit(long employmentId, EmploymentExitRequest input) {
-    var record = lockCandidateForEmployment(employmentId);
-    if (!period(record).canRecordExit()) {
-      throw new ConflictException("This employment period has already ended", "EMPLOYMENT_ALREADY_ENDED");
-    }
-    if (input.confirmUnemployment()) {
-      verifyUnemploymentCanStart(record, input.separationDate());
-    }
-
-    var type = input.exitType();
-    long reason = type == ExitType.VOLUNTARY && input.exitReasonId() != null
-        ? input.exitReasonId()
-        : reference("ref_employment_exit_reason", "employment_exit_reason_id", "reason_code", type.defaultReason());
-    long source = governmentSource();
-    long pending = pendingVerification();
-    var exit = new CreateEmploymentExitEventRequest(employmentId, input.separationDate(), reason,
-        reference("ref_separation_nature", "separation_nature_id", "nature_code", type.nature()), source, pending);
-    exit.setRemarks(input.remarks());
-    var unemploymentRequest = input.confirmUnemployment()
-        ? unemploymentRequest(input.unemploymentReasonId(), input.remarks()) : null;
-    EmploymentExitAndUnemploymentResponse result;
-    if (record.employerId() != null) {
-      result = lifecycle.recordExitAndInitiateUnemployment(new EmploymentExitAndUnemploymentRequest(exit, unemploymentRequest));
-    } else {
-      var exitEvent = exits.createExitEvent(exit);
-      result = new EmploymentExitAndUnemploymentResponse(exitEvent, unemploymentRequest == null ? null
-          : startUnemployment(record, exitEvent.id(), exitEvent.separationDate(), unemploymentRequest));
-      analyticsCache.evictOnEmploymentExitOrTransition(this);
-    }
-    var entity = employmentRecords.findById(employmentId).orElseThrow();
-    entity.setEmploymentSpellStatus(spellStatuses.findByStatusCode(type.spellStatus()).orElseThrow());
-    if (unemploymentRequest != null) {
-      setUnemployed(record.traineeId(), unemploymentRequest.getLabourStatusId());
-    }
-    return result;
-  }
-
-  @Transactional(isolation = Isolation.READ_COMMITTED)
   public TraineeUnemploymentEventResponse confirmUnemployment(long employmentId, ReportUnemploymentRequest input) {
     var employment = lockCandidateForEmployment(employmentId);
     var exit = exits.getExitEventByEmploymentId(employmentId);
@@ -196,7 +208,7 @@ public class CareerProgressService {
         SELECT trainee_id FROM employment_records WHERE employment_id = ? AND deleted_at IS NULL
         """, (rs, row) -> rs.getLong(1), id).stream().findFirst()
         .orElseThrow(() -> new ResourceNotFoundException("EmploymentRecord", "employmentId"));
-    scope.validateTraineeScope(traineeId);
+    scope.validateGovernmentCareerTrainee(traineeId);
     jdbc.query("""
         SELECT trainee_id FROM trainees WHERE trainee_id = ? AND deleted_at IS NULL FOR UPDATE
         """, (rs, row) -> rs.getLong(1), traineeId).stream().findFirst()
@@ -270,7 +282,6 @@ public class CareerProgressService {
 
   private static Employment period(EmploymentRecordResponse record) {
     return new Employment(record.id(), record.employmentNumber(), record.employerName(), record.jobRoleName(),
-        record.startDate(), record.endDate(), record.employmentSpellStatusName(), record.recordVerificationStatusCode(),
-        Boolean.TRUE.equals(record.isCurrent()) && Boolean.TRUE.equals(record.isSpellActive()) && record.endDate() == null);
+        record.startDate(), record.endDate(), record.employmentSpellStatusName(), record.recordVerificationStatusCode());
   }
 }

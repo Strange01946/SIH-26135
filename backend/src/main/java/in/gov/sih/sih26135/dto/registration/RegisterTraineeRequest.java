@@ -10,7 +10,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
-public class RegisterTraineeRequest {
+public class RegisterTraineeRequest extends VerifiedRegistrationRequest {
 
   @NotBlank(message = "Username is required")
   @Size(min = 3, max = 80, message = "Username must be between 3 and 80 characters")

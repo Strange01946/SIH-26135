@@ -17,6 +17,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
   Optional<User> findByEmail(String email);
 
+  @Query("SELECT u.sessionVersion FROM User u WHERE u.id = :id")
+  Optional<Long> findSessionVersion(@Param("id") Long id);
+
   Optional<User> findByUsernameOrEmail(String username, String email);
 
   List<User> findByCreatedByUserIdAndDeletedAtIsNullOrderByCreatedAtDesc(Long createdByUserId);

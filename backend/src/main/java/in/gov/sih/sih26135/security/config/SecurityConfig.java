@@ -90,6 +90,7 @@ public class SecurityConfig {
         .authorizeHttpRequests(authorize -> authorize
             .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/v1/employments/*/exit").denyAll()
             .requestMatchers(
                 "/api/v1/employer/verifications/**",
                 "/api/v1/employment-verification-requests/**",
@@ -100,6 +101,8 @@ public class SecurityConfig {
                 "/api/v1/workflows/verifications/**"
             ).denyAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-reset/request", "/api/v1/auth/password-reset/verify",
+                "/api/v1/auth/password-reset/complete").permitAll()
             .requestMatchers(HttpMethod.POST, in.gov.sih.sih26135.controller.TraineeProfileSharingController.SHARED_PROFILE_LOOKUP).permitAll()
             .requestMatchers(HttpMethod.POST,
                 in.gov.sih.sih26135.controller.PublicCertificateVerificationController.LOOKUP_PATH,

@@ -89,7 +89,8 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'Career Progression',
     to: '/admin/careers',
     icon: '📈',
-    personas: ['SUPER_ADMIN', 'GOVERNMENT_ADMIN'],
+    personas: ['SUPER_ADMIN', 'GOVERNMENT_ADMIN', 'STATE_ADMIN', 'DISTRICT_OFFICER'],
+    authorities: ['employment.manage', 'role_state_admin', 'role_district_officer'],
   },
   {
     label: 'Government MIS',

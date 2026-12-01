@@ -11,6 +11,8 @@ import in.gov.sih.sih26135.dto.registration.ProvisionGovernmentAdminRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterEmployerRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTraineeRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTrainingProviderRequest;
+import in.gov.sih.sih26135.dto.registration.RegistrationEmailOtp;
+import in.gov.sih.sih26135.dto.registration.VerifiedRegistrationRequest;
 import in.gov.sih.sih26135.dto.registration.RegistrationReferenceDataResponse;
 import in.gov.sih.sih26135.dto.request.UpdateUserRequest;
 import in.gov.sih.sih26135.dto.response.UserResponse;
@@ -33,6 +35,15 @@ import in.gov.sih.sih26135.repository.UserRoleRepository;
 import in.gov.sih.sih26135.service.OnboardingAdminService;
 import in.gov.sih.sih26135.service.RegistrationService;
 import in.gov.sih.sih26135.service.UserService;
+import in.gov.sih.sih26135.service.auth.RegistrationEmailVerification;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Locale;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -47,15 +58,54 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest
 @DisplayName("Phase 30.3A — Onboarding, Registration and Bootstrap Integration Tests")
 class OnboardingAndBootstrapIntegrationTest {
+
+  private static final SecureRandom RANDOM = new SecureRandom();
+  private static final byte[] OTP_KEY = RANDOM.generateSeed(32);
+
+  @DynamicPropertySource
+  static void registrationProperties(DynamicPropertyRegistry properties) {
+    properties.add("registration.email-otp.hmac-key", () -> Base64.getEncoder().encodeToString(OTP_KEY));
+  }
+
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private RegistrationEmailVerification emailVerification;
+
+  private void verifyRegistration(VerifiedRegistrationRequest request, RegistrationEmailOtp.Kind kind, String email, String username) {
+    var challenge = UUID.randomUUID();
+    var code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
+    jdbc.update("""
+        INSERT INTO registration_otp_challenges(email_key,challenge_id,request_key,code_hash,state,expires_at,resend_at)
+        VALUES (?,?,?,?,'SENT',UTC_TIMESTAMP(6)+INTERVAL 5 MINUTE,UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE)
+        """, hash("email", email), challenge.toString(), hash("request", email, username, kind.name()), hash("code", challenge.toString(), code));
+    request.setEmailVerificationToken(emailVerification.verify(new RegistrationEmailOtp.Verify(challenge, code)).verificationToken());
+  }
+
+  private static byte[] hash(String... parts) {
+    try {
+      var mac = Mac.getInstance("HmacSHA256");
+      mac.init(new SecretKeySpec(OTP_KEY, "HmacSHA256"));
+      for (var part : parts) {
+        byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
+        mac.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+        mac.update(bytes);
+      }
+      return mac.doFinal();
+    } catch (GeneralSecurityException ex) {
+      throw new AssertionError(ex);
+    }
+  }
 
   @Autowired
   private RegistrationService registrationService;
@@ -139,6 +189,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setDistrictId(1001L);
     req.setCurrentEmploymentStatusId(1L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINEE, req.getEmail(), req.getUsername());
     AuthResponse authResponse = registrationService.registerTrainee(req);
 
     assertThat(authResponse).isNotNull();
@@ -154,8 +205,8 @@ class OnboardingAndBootstrapIntegrationTest {
     assertThat(trainee.getCurrentEmploymentStatusId()).isEqualTo(req.getCurrentEmploymentStatusId());
     assertThat(trainee.getRegistrationNumber()).startsWith("TRN-");
 
-    // Duplicate check
-    assertThrows(ConflictException.class, () -> registrationService.registerTrainee(req));
+    // The registration grant is single use.
+    assertThrows(RegistrationEmailVerification.OtpError.class, () -> registrationService.registerTrainee(req));
   }
 
   @Test
@@ -175,6 +226,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     assertThat(appResp).isNotNull();
     assertThat(appResp.getStatus()).isEqualTo("PENDING");
@@ -212,6 +264,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.EMPLOYER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerEmployer(req);
     assertThat(appResp.getStatus()).isEqualTo("PENDING");
 
@@ -319,6 +372,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     OnboardingApplicationResponse approvedResp = onboardingAdminService.approveApplication(appResp.getApplicationId(), 1L);
     assertThat(approvedResp.getStatus()).isEqualTo("APPROVED");
@@ -347,6 +401,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.EMPLOYER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerEmployer(req);
     OnboardingApplicationResponse approvedResp = onboardingAdminService.approveApplication(appResp.getApplicationId(), 1L);
     assertThat(approvedResp.getStatus()).isEqualTo("APPROVED");
@@ -397,6 +452,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     Long appId = appResp.getApplicationId();
     Long userId = appResp.getUserId();
@@ -430,6 +486,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     Long appId = appResp.getApplicationId();
     Long userId = appResp.getUserId();
@@ -501,6 +558,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     userRoleRepository.deleteById(new UserRoleId(appResp.getUserId(), 5L));
 
@@ -526,6 +584,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     onboardingAdminService.approveApplication(appResp.getApplicationId(), 1L);
 
@@ -554,6 +613,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     Long appId = appResp.getApplicationId();
     Long userId = appResp.getUserId();
@@ -586,6 +646,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setStateId(101L);
     req.setDistrictId(1001L);
 
+    verifyRegistration(req, RegistrationEmailOtp.Kind.TRAINING_PROVIDER, req.getEmail(), req.getUsername());
     OnboardingApplicationResponse appResp = registrationService.registerTrainingProvider(req);
     Long appId = appResp.getApplicationId();
 

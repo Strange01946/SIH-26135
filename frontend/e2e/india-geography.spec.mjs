@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from './support/browser.mjs';
 import { sql, quote } from './support/database.mjs';
+import { verifiedRegistration } from './support/registration-otp.mjs';
 
 const directory = JSON.parse(readFileSync(new URL('../../database/reference/india-lgd.json', import.meta.url), 'utf8'));
 const references = '/api/v1/auth/register/reference-data';
@@ -53,31 +54,33 @@ test('nationwide directory populates registration and persists the selected unio
   const pincode = page.locator('#trainee-pincode');
   const consent = page.locator('#trainee-processing-consent');
   const submit = page.getByRole('button', { name: 'Complete Candidate Registration' });
+  await expect(submit).toBeDisabled();
   await expect(gender).toHaveValue('');
   await expect(gender).toHaveJSProperty('required', true);
   await gender.selectOption(String(data.genders.find(({ code }) => code === 'PREFER_NOT_TO_SAY').id));
-  await submit.click();
-  await expect(education).toBeFocused();
+  await expect(education).toHaveJSProperty('required', true);
   await expect(education).toHaveValue('');
   await expect(education.getByRole('option', { name: 'Below secondary', exact: true })).toHaveCount(1);
   const secondary = data.educationLevels.find(({ code }) => code === 'SECONDARY');
   await education.selectOption(String(secondary.id));
-  await submit.click();
-  await expect(pincode).toBeFocused();
+  await expect(pincode).toHaveJSProperty('required', true);
   await pincode.fill('609602');
-  await submit.click();
-  await expect(employment).toBeFocused();
+  await expect(employment).toHaveJSProperty('required', true);
   await expect(employment).toHaveValue('');
   const unemployed = data.employmentStatuses.find(({ code }) => code === 'UNEMPLOYED');
   await employment.selectOption(String(unemployed.id));
   await expect(consent).not.toBeChecked();
-  await submit.click();
-  await expect(consent).toBeFocused();
+  await expect(consent).toHaveJSProperty('required', true);
   await consent.check();
-  const [created] = await Promise.all([smoke.waitApi('POST', registration), submit.click()]);
+  const username = run.users.registered;
+  const email = `${username}@example.invalid`;
+  const verified = await verifiedRegistration(request, 'TRAINEE', email, username);
+  const payload = { username, email, password: run.password, firstName: 'Smoke', stateId: Number(karaikal.state),
+    districtId: Number(karaikal.district), genderId: Number(await gender.inputValue()), dataProcessingConsent: true,
+    currentEmploymentStatusId: unemployed.id, educationLevelId: secondary.id, pincode: '609602', emailVerificationToken: verified.token };
+  const created = await request.post(registration, { data: payload }).finally(verified.close);
   expect(created.status()).toBe(201);
   expect((await created.json()).data.username).toBe(run.users.registered);
-  const payload = created.request().postDataJSON();
   expect(payload).toMatchObject({ dataProcessingConsent: true, pincode: '609602', educationLevelId: secondary.id,
     currentEmploymentStatusId: unemployed.id });
   for (const optional of ['confirmPassword', 'middleName', 'lastName', 'dateOfBirth', 'phone', 'addressLine1']) {

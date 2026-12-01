@@ -8,6 +8,7 @@ import in.gov.sih.sih26135.dto.registration.RegisterEmployerRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTraineeRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTrainingProviderRequest;
 import in.gov.sih.sih26135.dto.registration.RegistrationReferenceDataResponse;
+import in.gov.sih.sih26135.dto.registration.RegistrationEmailOtp.Kind;
 import in.gov.sih.sih26135.dto.registration.RegistrationReferenceDataResponse.ReferenceItem;
 import in.gov.sih.sih26135.entity.Employer;
 import in.gov.sih.sih26135.entity.OnboardingApplication;
@@ -36,6 +37,7 @@ import in.gov.sih.sih26135.service.ActiveGeography;
 import in.gov.sih.sih26135.service.RegistrationService;
 import in.gov.sih.sih26135.service.TraineeConsentService;
 import in.gov.sih.sih26135.service.auth.AuthenticationService;
+import in.gov.sih.sih26135.service.auth.RegistrationEmailVerification;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,6 +78,7 @@ public class RegistrationServiceImpl implements RegistrationService {
   private final AuthenticationService authenticationService;
   private final JdbcTemplate jdbcTemplate;
   private final TraineeConsentService traineeConsentService;
+  private final RegistrationEmailVerification emailVerification;
 
   public RegistrationServiceImpl(
       UserRepository userRepository,
@@ -92,7 +95,8 @@ public class RegistrationServiceImpl implements RegistrationService {
       PasswordEncoder passwordEncoder,
       AuthenticationService authenticationService,
       JdbcTemplate jdbcTemplate,
-      TraineeConsentService traineeConsentService) {
+      TraineeConsentService traineeConsentService,
+      RegistrationEmailVerification emailVerification) {
     this.userRepository = userRepository;
     this.userRoleRepository = userRoleRepository;
     this.roleRepository = roleRepository;
@@ -108,6 +112,7 @@ public class RegistrationServiceImpl implements RegistrationService {
     this.authenticationService = authenticationService;
     this.jdbcTemplate = jdbcTemplate;
     this.traineeConsentService = traineeConsentService;
+    this.emailVerification = emailVerification;
   }
 
   @Override
@@ -137,7 +142,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     }
 
     String username = request.getUsername().trim();
-    String email = request.getEmail().trim().toLowerCase();
+    String email = RegistrationEmailVerification.normalize(request.getEmail());
+    emailVerification.consume(email, username, Kind.TRAINEE, request.getEmailVerificationToken());
 
     if (userRepository.existsByUsername(username)) {
       throw new ConflictException("Username is already taken", "USERNAME_ALREADY_EXISTS");
@@ -208,7 +214,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     ActiveGeography.validate(jdbcTemplate, request.getStateId(), request.getDistrictId());
 
     String username = request.getUsername().trim();
-    String email = request.getEmail().trim().toLowerCase();
+    String email = RegistrationEmailVerification.normalize(request.getEmail());
+    emailVerification.consume(email, username, Kind.TRAINING_PROVIDER, request.getEmailVerificationToken());
     String regNumber = request.getRegistrationNumber().trim();
 
     if (userRepository.existsByUsername(username)) {
@@ -310,7 +317,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     ActiveGeography.validate(jdbcTemplate, request.getStateId(), request.getDistrictId());
 
     String username = request.getUsername().trim();
-    String email = request.getEmail().trim().toLowerCase();
+    String email = RegistrationEmailVerification.normalize(request.getEmail());
+    emailVerification.consume(email, username, Kind.EMPLOYER, request.getEmailVerificationToken());
 
     if (userRepository.existsByUsername(username)) {
       throw new ConflictException("Username is already taken", "USERNAME_ALREADY_EXISTS");

@@ -1,15 +1,21 @@
 package in.gov.sih.sih26135.controller;
 
+import static in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator.CAREER_MANAGE;
+import static in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator.CAREER_READ;
+import static in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator.CAREER_SURVEYS;
+
+import in.gov.sih.sih26135.dto.request.AnalyticsFilterCriteria;
 import in.gov.sih.sih26135.dto.career.CareerProgress.*;
-import in.gov.sih.sih26135.dto.response.EmploymentExitAndUnemploymentResponse;
 import in.gov.sih.sih26135.dto.response.TraineeUnemploymentEventResponse;
 import in.gov.sih.sih26135.dto.trainee.TraineeSurvey;
 import in.gov.sih.sih26135.response.ApiResponse;
+import in.gov.sih.sih26135.response.PagedResponse;
 import in.gov.sih.sih26135.service.CareerProgressService;
 import in.gov.sih.sih26135.service.TraineeSurveyService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -30,9 +36,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 @SecurityRequirement(name = "bearerAuth")
 public class CareerProgressController {
-  private static final String GOVERNMENT = "hasAnyAuthority('ROLE_super_admin', 'ROLE_government_admin')";
-  private static final String EMPLOYMENT = GOVERNMENT + " and hasAuthority('employment.manage')";
-  private static final String SURVEYS = EMPLOYMENT + " and hasAuthority('survey.manage')";
   private final CareerProgressService careers;
   private final TraineeSurveyService surveys;
 
@@ -42,25 +45,38 @@ public class CareerProgressController {
   }
 
   @GetMapping("/career-progress/candidates")
-  @PreAuthorize(EMPLOYMENT)
+  @PreAuthorize(CAREER_MANAGE)
   public ApiResponse<List<Candidate>> findCareerCandidates(@RequestParam @NotBlank @Size(min = 2, max = 160) String search) {
     return ApiResponse.ok(careers.findCandidates(search));
   }
 
+  @GetMapping("/career-progress/directory")
+  @PreAuthorize(CAREER_READ)
+  public ApiResponse<PagedResponse<DirectoryCandidate>> listCareerCandidates(
+      @RequestParam(defaultValue = "0") @PositiveOrZero int page,
+      @RequestParam(required = false) @Size(min = 2, max = 160) String search,
+      @RequestParam(required = false) @Positive Long stateId,
+      @RequestParam(required = false) @Positive Long districtId) {
+    var area = new AnalyticsFilterCriteria();
+    area.setStateId(stateId);
+    area.setDistrictId(districtId);
+    return ApiResponse.ok(careers.directory(page, search, area));
+  }
+
   @GetMapping("/career-progress/candidates/{id}")
-  @PreAuthorize(EMPLOYMENT)
+  @PreAuthorize(CAREER_READ)
   public ApiResponse<CandidateHistory> getCareerHistory(@PathVariable @Positive long id) {
     return ApiResponse.ok(careers.history(id));
   }
 
   @GetMapping("/career-progress/candidates/{id}/surveys")
-  @PreAuthorize(SURVEYS)
+  @PreAuthorize(CAREER_SURVEYS)
   public ApiResponse<TraineeSurvey.StaffOverview> getCandidateFollowups(@PathVariable @Positive long id) {
     return ApiResponse.ok(surveys.getStaffOverview(id));
   }
 
   @PostMapping("/career-progress/candidates/{id}/surveys")
-  @PreAuthorize(SURVEYS)
+  @PreAuthorize(CAREER_SURVEYS)
   @ResponseStatus(HttpStatus.CREATED)
   public ApiResponse<TraineeSurvey.Assignment> scheduleCandidateFollowup(@PathVariable @Positive long id,
       @Valid @RequestBody TraineeSurvey.ScheduleRequest request) {
@@ -68,33 +84,26 @@ public class CareerProgressController {
   }
 
   @GetMapping("/career-progress/candidates/{id}/surveys/{submissionId}")
-  @PreAuthorize(SURVEYS)
+  @PreAuthorize(CAREER_SURVEYS)
   public ApiResponse<TraineeSurvey.SubmissionDetail> getCandidateSurveySubmission(@PathVariable @Positive long id,
       @PathVariable @Positive long submissionId) {
     return ApiResponse.ok(surveys.getStaffSubmission(id, submissionId));
   }
 
   @GetMapping("/employments/{id}/retention")
-  @PreAuthorize("(" + EMPLOYMENT + ") or hasAuthority('ROLE_trainee')")
+  @PreAuthorize("(" + CAREER_READ + ") or hasRole('trainee')")
   public ApiResponse<EmploymentRetention> getEmploymentRetention(@PathVariable @Positive long id) {
     return ApiResponse.ok(careers.retention(id));
   }
 
   @GetMapping("/career-progress/exit-options")
-  @PreAuthorize(EMPLOYMENT)
+  @PreAuthorize(CAREER_MANAGE)
   public ApiResponse<ExitOptions> getCareerExitOptions() {
     return ApiResponse.ok(careers.exitOptions());
   }
 
-  @PostMapping("/employments/{id}/exit")
-  @PreAuthorize(EMPLOYMENT)
-  public ApiResponse<EmploymentExitAndUnemploymentResponse> recordCareerExit(
-      @PathVariable @Positive long id, @RequestBody @Valid EmploymentExitRequest input) {
-    return ApiResponse.ok(careers.recordExit(id, input));
-  }
-
   @PostMapping("/employments/{id}/unemployment")
-  @PreAuthorize(EMPLOYMENT)
+  @PreAuthorize(CAREER_MANAGE)
   public ApiResponse<TraineeUnemploymentEventResponse> confirmCareerUnemployment(
       @PathVariable @Positive long id, @RequestBody @Valid ReportUnemploymentRequest input) {
     return ApiResponse.ok(careers.confirmUnemployment(id, input));

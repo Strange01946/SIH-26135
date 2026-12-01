@@ -47,6 +47,9 @@ public class User {
   @Column(name = "must_change_password", nullable = false)
   private Boolean mustChangePassword = false;
 
+  @Column(name = "session_version", nullable = false)
+  private long sessionVersion;
+
   @Column(name = "organization_id")
   private Long organizationId;
 
@@ -159,6 +162,9 @@ public class User {
   public void setMustChangePassword(Boolean mustChangePassword) {
     this.mustChangePassword = mustChangePassword;
   }
+
+  public long getSessionVersion() { return sessionVersion; }
+  public void setSessionVersion(long sessionVersion) { this.sessionVersion = sessionVersion; }
 
   public Long getOrganizationId() {
     return organizationId;

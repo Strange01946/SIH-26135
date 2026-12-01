@@ -1,5 +1,7 @@
 package in.gov.sih.sih26135.controller;
 
+import static in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator.CAREER_READ;
+
 import in.gov.sih.sih26135.dto.career.CareerSkills.*;
 import in.gov.sih.sih26135.response.ApiResponse;
 import in.gov.sih.sih26135.service.CareerSkillsService;
@@ -59,7 +61,7 @@ public class CareerSkillsController {
   }
 
   @GetMapping("/trainees/{traineeId}")
-  @PreAuthorize(GOVERNMENT + " and hasAuthority('employment.manage')")
+  @PreAuthorize(CAREER_READ)
   public ApiResponse<Profile> governmentCareerSkills(@PathVariable @Positive long traineeId) {
     return ApiResponse.ok(career.governmentProfile(traineeId));
   }

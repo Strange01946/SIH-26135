@@ -32,6 +32,7 @@ export function LoginPage(): React.JSX.Element {
   const [isLocked, setIsLocked] = useState(false);
 
   const sessionExpired = searchParams.get('sessionExpired') === 'true';
+  const passwordReset = location.state as { passwordResetComplete?: boolean; loginIdentifier?: string } | null;
   const {
     register,
     handleSubmit,
@@ -39,7 +40,7 @@ export function LoginPage(): React.JSX.Element {
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      usernameOrEmail: '',
+      usernameOrEmail: passwordReset?.loginIdentifier ?? '',
       password: '',
     },
   });
@@ -119,6 +120,9 @@ export function LoginPage(): React.JSX.Element {
           <h2 className="text-lg font-semibold text-gray-900 border-b border-gray-100 pb-3 mb-6">
             Sign in
           </h2>
+          {passwordReset?.passwordResetComplete && <p role="status" className="mb-4 rounded bg-emerald-50 p-3 text-sm text-emerald-900">
+            Password changed. Sign in with your new password.
+          </p>}
 
           {/* Session Expired Banner */}
           {sessionExpired && (
@@ -228,6 +232,10 @@ export function LoginPage(): React.JSX.Element {
                   {errors.password.message}
                 </p>
               )}
+            </div>
+
+            <div className="text-right">
+              <Link to="/forgot-password" className="text-sm font-semibold text-navy underline">Forgot password?</Link>
             </div>
 
             {/* Submit Button */}

@@ -11,6 +11,21 @@ import * as adminApi from '@/api/adminApi';
 import * as AuthContextModule from '@/context/AuthContext';
 
 describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => {
+  async function completeEmailStep() {
+    const challengeId = crypto.randomUUID();
+    const token = crypto.randomUUID();
+    vi.spyOn(registrationApi, 'requestRegistrationEmailCode').mockResolvedValue({ challengeId, expiresInSeconds: 300, resendAfterSeconds: 60 });
+    vi.spyOn(registrationApi, 'verifyRegistrationEmailCode').mockResolvedValue({ verificationToken: token, expiresInSeconds: 300 });
+    await userEvent.click(screen.getByRole('button', { name: 'Send email code' }));
+    const input = await screen.findByLabelText('Email verification code');
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+    await userEvent.type(input, code);
+    await userEvent.click(screen.getByRole('button', { name: 'Verify email code' }));
+    await screen.findByText('Account email verified');
+    expect(registrationApi.verifyRegistrationEmailCode).toHaveBeenCalledWith(challengeId, code);
+    return token;
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
 
@@ -61,6 +76,19 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       expect(screen.getByLabelText(/PIN Code/i)).toBeRequired();
     });
 
+    it('requires verification again after changing the account email', async () => {
+      render(<MemoryRouter><RegistrationPage /></MemoryRouter>);
+      await userEvent.type(screen.getByPlaceholderText('e.g. ramesh_kumar'), 'candidate2026');
+      const email = screen.getByPlaceholderText('candidate@example.com');
+      await userEvent.type(email, 'candidate@example.com');
+      await completeEmailStep();
+      const submit = screen.getByRole('button', { name: /Complete Candidate Registration/i });
+      expect(submit).toBeEnabled();
+      await userEvent.clear(email);
+      await userEvent.type(email, 'changed@example.com');
+      expect(submit).toBeDisabled();
+    });
+
     it('validates password match on candidate submission', async () => {
       render(
         <MemoryRouter>
@@ -89,6 +117,8 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       await userEvent.type(screen.getByLabelText(/PIN Code/i), '110001');
 
       const submitBtn = screen.getByRole('button', { name: /Complete Candidate Registration/i });
+      expect(submitBtn).toBeDisabled();
+      await completeEmailStep();
       fireEvent.click(submitBtn);
 
       await waitFor(() => {
@@ -134,14 +164,17 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       await userEvent.selectOptions(screen.getByLabelText(/District/i), '1001');
       await userEvent.type(screen.getByLabelText(/PIN Code/i), '110001');
 
-      fireEvent.click(screen.getByRole('button', { name: /Submit Training Provider Application/i }));
+      const submit = screen.getByRole('button', { name: /Submit Training Provider Application/i });
+      expect(submit).toBeDisabled();
+      const emailVerificationToken = await completeEmailStep();
+      fireEvent.click(submit);
 
       await waitFor(() => {
         expect(screen.getByText('Application Submitted Successfully')).toBeInTheDocument();
         expect(screen.getByText('APP-TP-999888')).toBeInTheDocument();
         expect(screen.getByText('PENDING APPROVAL')).toBeInTheDocument();
         expect(registrationApi.registerTrainingProvider).toHaveBeenCalledWith(expect.objectContaining({
-          email: 'director@globalskill.edu', contactEmail: undefined, pincode: '110001',
+          email: 'director@globalskill.edu', contactEmail: undefined, pincode: '110001', emailVerificationToken,
         }));
       });
     });

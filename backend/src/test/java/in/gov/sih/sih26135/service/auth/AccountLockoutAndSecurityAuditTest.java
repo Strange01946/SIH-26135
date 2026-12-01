@@ -182,8 +182,8 @@ class AccountLockoutAndSecurityAuditTest {
     when(refSystemEventCategoryRepository.findByCategoryCode("SECURITY")).thenReturn(Optional.of(securityCategory));
     when(refSystemEventSeverityRepository.findBySeverityCode("INFO")).thenReturn(Optional.of(infoSeverity));
     when(jwtProperties.getAccessTokenExpirationMs()).thenReturn(900_000L);
-    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any())).thenReturn("access_token");
-    when(jwtTokenProvider.generateRefreshToken(anyLong())).thenReturn("refresh_token");
+    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any(), anyLong())).thenReturn("access_token");
+    when(jwtTokenProvider.generateRefreshToken(anyLong(), anyLong())).thenReturn("refresh_token");
 
     LoginRequest request = new LoginRequest("user1", "ValidPassword123!");
     AuthResponse response = authenticationService.login(request);
@@ -208,8 +208,8 @@ class AccountLockoutAndSecurityAuditTest {
     when(refSystemEventSeverityRepository.findBySeverityCode("INFO")).thenReturn(Optional.of(infoSeverity));
     when(passwordEncoder.matches("ValidPassword123!", user.getPasswordHash())).thenReturn(true);
     when(jwtProperties.getAccessTokenExpirationMs()).thenReturn(900_000L);
-    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any())).thenReturn("access_token");
-    when(jwtTokenProvider.generateRefreshToken(anyLong())).thenReturn("refresh_token");
+    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any(), anyLong())).thenReturn("access_token");
+    when(jwtTokenProvider.generateRefreshToken(anyLong(), anyLong())).thenReturn("refresh_token");
 
     LoginRequest request = new LoginRequest("user2", "ValidPassword123!");
     AuthResponse response = authenticationService.login(request);
@@ -284,7 +284,7 @@ class AccountLockoutAndSecurityAuditTest {
         .isInstanceOf(AccountLockedException.class);
 
     verify(passwordEncoder, never()).matches(anyString(), anyString());
-    verify(jwtTokenProvider, never()).generateAccessToken(anyLong(), anyString(), any());
+    verify(jwtTokenProvider, never()).generateAccessToken(anyLong(), anyString(), any(), anyLong());
   }
 
   @Test
@@ -300,8 +300,8 @@ class AccountLockoutAndSecurityAuditTest {
     when(refSystemEventSeverityRepository.findBySeverityCode("INFO")).thenReturn(Optional.of(infoSeverity));
     when(passwordEncoder.matches("CorrectPassword", user.getPasswordHash())).thenReturn(true);
     when(jwtProperties.getAccessTokenExpirationMs()).thenReturn(900_000L);
-    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any())).thenReturn("access_token");
-    when(jwtTokenProvider.generateRefreshToken(anyLong())).thenReturn("refresh_token");
+    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any(), anyLong())).thenReturn("access_token");
+    when(jwtTokenProvider.generateRefreshToken(anyLong(), anyLong())).thenReturn("refresh_token");
 
     LoginRequest request = new LoginRequest("user6", "CorrectPassword");
     AuthResponse response = authenticationService.login(request);
@@ -382,8 +382,8 @@ class AccountLockoutAndSecurityAuditTest {
     assertThatThrownBy(() -> authenticationService.login(request))
         .isInstanceOf(InvalidCredentialsException.class);
 
-    verify(jwtTokenProvider, never()).generateAccessToken(anyLong(), anyString(), any());
-    verify(jwtTokenProvider, never()).generateRefreshToken(anyLong());
+    verify(jwtTokenProvider, never()).generateAccessToken(anyLong(), anyString(), any(), anyLong());
+    verify(jwtTokenProvider, never()).generateRefreshToken(anyLong(), anyLong());
   }
 
   @Test
@@ -398,8 +398,8 @@ class AccountLockoutAndSecurityAuditTest {
     when(refSystemEventCategoryRepository.findByCategoryCode("SECURITY")).thenReturn(Optional.of(securityCategory));
     when(refSystemEventSeverityRepository.findBySeverityCode("INFO")).thenReturn(Optional.of(infoSeverity));
     when(jwtProperties.getAccessTokenExpirationMs()).thenReturn(900_000L);
-    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any())).thenReturn("access_token_123");
-    when(jwtTokenProvider.generateRefreshToken(anyLong())).thenReturn("refresh_token_456");
+    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any(), anyLong())).thenReturn("access_token_123");
+    when(jwtTokenProvider.generateRefreshToken(anyLong(), anyLong())).thenReturn("refresh_token_456");
 
     LoginRequest request = new LoginRequest("user11", "GoodPassword");
     AuthResponse response = authenticationService.login(request);
@@ -561,8 +561,8 @@ class AccountLockoutAndSecurityAuditTest {
     when(refSystemEventCategoryRepository.findByCategoryCode("SECURITY")).thenReturn(Optional.of(securityCategory));
     when(refSystemEventSeverityRepository.findBySeverityCode("INFO")).thenReturn(Optional.of(infoSeverity));
     when(jwtProperties.getAccessTokenExpirationMs()).thenReturn(900_000L);
-    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any())).thenReturn("access_token");
-    when(jwtTokenProvider.generateRefreshToken(anyLong())).thenReturn("refresh_token");
+    when(jwtTokenProvider.generateAccessToken(anyLong(), anyString(), any(), anyLong())).thenReturn("access_token");
+    when(jwtTokenProvider.generateRefreshToken(anyLong(), anyLong())).thenReturn("refresh_token");
 
     authenticationService.login(new LoginRequest("user17", "Pass"));
 

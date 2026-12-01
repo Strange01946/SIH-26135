@@ -44,6 +44,9 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class WorkflowSecurityScopeValidator {
+  public static final String CAREER_MANAGE = "hasAnyRole('super_admin', 'government_admin') and hasAuthority('employment.manage')";
+  public static final String CAREER_READ = "(" + CAREER_MANAGE + ") or hasAnyRole('state_admin', 'district_officer')";
+  public static final String CAREER_SURVEYS = CAREER_MANAGE + " and hasAuthority('survey.manage')";
   public static final String GOVERNMENT_MIS_READ = "hasAuthority('analytics.read') "
       + "or hasAnyAuthority('ROLE_super_admin', 'ROLE_state_admin', 'ROLE_district_officer')";
 
@@ -426,6 +429,16 @@ public class WorkflowSecurityScopeValidator {
     }
     criteria.setStateId(state);
     if (district != null) criteria.setDistrictId(district);
+  }
+
+  /** Uses the same resident state and district boundary for directory entries and individual records. */
+  public void validateGovernmentCareerTrainee(long traineeId) {
+    var area = new AnalyticsFilterCriteria();
+    applyGovernmentMisScope(area);
+    if ((area.getStateId() != null && !isTraineeInState(traineeId, area.getStateId()))
+        || (area.getDistrictId() != null && !isTraineeInDistrict(traineeId, area.getDistrictId()))) {
+      throw new AccessDeniedException("Access denied");
+    }
   }
 
   /**

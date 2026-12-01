@@ -42,7 +42,7 @@ export const apiClient: AxiosInstance = axios.create({
 
 /** Request interceptor: attach X-Correlation-ID and Authorization */
 function isPublicAuthRequest(url: string): boolean {
-  return /^\/api\/v1\/auth\/(?:login|refresh|register)(?:[/?]|$)/.test(url);
+  return /^\/api\/v1\/auth\/(?:login|refresh|register|password-reset)(?:[/?]|$)/.test(url);
 }
 
 apiClient.interceptors.request.use(

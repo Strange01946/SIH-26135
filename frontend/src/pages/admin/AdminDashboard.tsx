@@ -42,7 +42,7 @@ function consoleAccess(user: AuthenticatedUserResponse | null) {
     onboarding: (national && centralAdmin) || scopedOnboarding,
     operations: (national || assignedOperations)
       && has('analytics.read', 'audit.read', 'system.manage', 'system.event.read', 'system.event.manage'),
-    careers: national && centralAdmin && has('employment.manage'),
+    careers: ((national || assignedOperations) && centralAdmin && has('employment.manage')) || scopedOnboarding,
     users: (national && has('role_super_admin')) || scopedOnboarding,
     centers: national && centralAdmin && has('center.manage'),
     venueReview: (national || assignedOperations) && has('venue.booking.review'),
@@ -61,7 +61,7 @@ export function AdminDashboard() {
   const scope = access.national ? 'Nationwide'
     : user?.districtId ? `District ${user.districtId}` : user?.stateId ? `State ${user.stateId}` : undefined;
   const workspaces = [
-    { show: access.careers, title: 'Candidate career records', to: '/admin/careers', detail: 'Find a candidate, review employment, wages and skill gaps, or record an employment exit.' },
+    { show: access.careers, title: 'Candidate career records', to: '/admin/careers', detail: 'Browse trainees and review employment, wages and skill gaps.' },
     { show: access.outcomes, title: 'Retention, skill gaps and attrition', to: '/analytics/specialized?view=outcomes', detail: 'Compare longer-term employment outcomes and identify where candidates need more support.' },
     { show: access.outcomes && access.national, title: 'Data quality reports', to: '/analytics/specialized?view=operations', detail: 'Inspect data-quality rules, system health and incident trends.' },
     { show: access.users, title: 'User provisioning', to: '/admin/users', detail: 'Review accounts and provision roles within your permissions.' },

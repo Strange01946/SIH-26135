@@ -40,6 +40,7 @@ public class JwtTokenProvider {
   public static final String CLAIM_USER_ID = "uid";
   public static final String CLAIM_USERNAME = "username";
   public static final String CLAIM_AUTHORITIES = "authorities";
+  private static final String CLAIM_SESSION_VERSION = "sv";
 
   public static final String TOKEN_TYPE_ACCESS = "access";
   public static final String TOKEN_TYPE_REFRESH = "refresh";
@@ -80,6 +81,10 @@ public class JwtTokenProvider {
    * @return compact URL-safe JWT string
    */
   public String generateAccessToken(Long userId, String username, Collection<String> authorities) {
+    return generateAccessToken(userId, username, authorities, 0);
+  }
+
+  public String generateAccessToken(Long userId, String username, Collection<String> authorities, long sessionVersion) {
     if (userId == null) {
       throw new IllegalArgumentException("User ID cannot be null when generating access token");
     }
@@ -101,6 +106,7 @@ public class JwtTokenProvider {
         .claim(CLAIM_USERNAME, username.trim())
         .claim(CLAIM_TOKEN_TYPE, TOKEN_TYPE_ACCESS)
         .claim(CLAIM_AUTHORITIES, authorityList)
+        .claim(CLAIM_SESSION_VERSION, sessionVersion)
         .signWith(getSigningKey(), Jwts.SIG.HS256)
         .compact();
   }
@@ -114,6 +120,10 @@ public class JwtTokenProvider {
    * @return compact URL-safe JWT string
    */
   public String generateRefreshToken(Long userId) {
+    return generateRefreshToken(userId, 0);
+  }
+
+  public String generateRefreshToken(Long userId, long sessionVersion) {
     if (userId == null) {
       throw new IllegalArgumentException("User ID cannot be null when generating refresh token");
     }
@@ -129,6 +139,7 @@ public class JwtTokenProvider {
         .expiration(Date.from(expiry))
         .claim(CLAIM_USER_ID, userId)
         .claim(CLAIM_TOKEN_TYPE, TOKEN_TYPE_REFRESH)
+        .claim(CLAIM_SESSION_VERSION, sessionVersion)
         .signWith(getSigningKey(), Jwts.SIG.HS256)
         .compact();
   }
@@ -237,6 +248,13 @@ public class JwtTokenProvider {
           ErrorCode.INVALID_TOKEN_TYPE);
     }
     return claims;
+  }
+
+  public static long sessionVersion(Claims claims) {
+    Object version = claims.get(CLAIM_SESSION_VERSION);
+    if (version == null) return 0;
+    if (version instanceof Number number) return number.longValue();
+    throw new JwtValidationException("Invalid JWT session version", ErrorCode.GENERAL_ERROR);
   }
 
   /**

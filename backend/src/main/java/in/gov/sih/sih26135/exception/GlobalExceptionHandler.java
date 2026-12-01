@@ -769,6 +769,14 @@ public class GlobalExceptionHandler {
       case "INVALID_SEARCH_TERM" -> "Search term is invalid or exceeds maximum length";
       case "RESOURCE_CONFLICT" -> "A resource with the specified unique attributes already exists";
       case "MASKED_AADHAAR_REQUIRED" -> "Confirm that the Aadhaar copy is masked.";
+      case "REGISTRATION_OTP_INVALID" -> "This code is incorrect, expired, or already used. Request a new code if needed.";
+      case "REGISTRATION_OTP_ATTEMPTS" -> "All five attempts have been used. Request a new code.";
+      case "REGISTRATION_EMAIL_VERIFICATION_REQUIRED" -> "Verify the account email for this registration before submitting.";
+      case "REGISTRATION_OTP_RATE_LIMIT" -> "Wait before requesting another registration code.";
+      case "REGISTRATION_OTP_USERNAME" -> "Enter a username of at least three characters.";
+      case "PASSWORD_RESET_INVALID_CODE" -> "This code is incorrect, expired, or already used. Request a new code if needed.";
+      case "PASSWORD_RESET_INVALID_GRANT" -> "Your password reset verification has expired or was already used. Request a new code.";
+      case "PASSWORD_RESET_PASSWORD_MISMATCH" -> "New passwords must match.";
       case "MASKED_SALARY_PROOF_REQUIRED" -> "Confirm that the salary credit proof is masked.";
       case "DOCUMENT_SLOT_NOT_REQUIRED" -> "This document is not required by the current checklist.";
       case "DOCUMENT_SLOT_OCCUPIED" -> "This checklist item already has a submission. Replace it if it was rejected.";

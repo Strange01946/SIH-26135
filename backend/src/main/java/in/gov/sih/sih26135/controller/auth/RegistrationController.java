@@ -7,13 +7,16 @@ import in.gov.sih.sih26135.dto.registration.RegisterEmployerRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTraineeRequest;
 import in.gov.sih.sih26135.dto.registration.RegisterTrainingProviderRequest;
 import in.gov.sih.sih26135.dto.registration.RegistrationReferenceDataResponse;
+import in.gov.sih.sih26135.dto.registration.RegistrationEmailOtp;
 import in.gov.sih.sih26135.response.ApiResponse;
 import in.gov.sih.sih26135.service.RegistrationService;
+import in.gov.sih.sih26135.service.auth.RegistrationEmailVerification;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +34,27 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 public class RegistrationController {
 
   private final RegistrationService registrationService;
+  private final RegistrationEmailVerification emailVerification;
 
-  public RegistrationController(RegistrationService registrationService) {
+  public RegistrationController(RegistrationService registrationService, RegistrationEmailVerification emailVerification) {
     this.registrationService = registrationService;
+    this.emailVerification = emailVerification;
+  }
+
+  @Operation(summary = "Send an email code for registration")
+  @PostMapping("/email-otp")
+  public ResponseEntity<ApiResponse<RegistrationEmailOtp.Challenge>> sendRegistrationEmailCode(
+      @Valid @RequestBody RegistrationEmailOtp.Request request, HttpServletRequest httpRequest) {
+    var challenge = emailVerification.send(request, httpRequest.getRemoteAddr());
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(challenge));
+  }
+
+  @Operation(summary = "Verify a registration email code")
+  @PostMapping("/email-otp/verify")
+  public ResponseEntity<ApiResponse<RegistrationEmailOtp.Verification>> verifyRegistrationEmailCode(
+      @Valid @RequestBody RegistrationEmailOtp.Verify request) {
+    var verification = emailVerification.verify(request);
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(verification));
   }
 
   @Operation(summary = "Register Trainee", description = "Creates an active trainee account and records explicit core data processing consent")

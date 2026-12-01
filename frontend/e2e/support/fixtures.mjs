@@ -224,6 +224,8 @@ export function cleanFixtures(id) {
       WHERE LEFT(r.title,LENGTH('${id}-requirement-'))='${id}-requirement-';
     DELETE FROM training_requirements WHERE LEFT(title,LENGTH('${id}-requirement-'))='${id}-requirement-';
     DELETE l FROM audit_logs l JOIN users u ON u.user_id=l.actor_user_id WHERE u.username IN (${users});
+    DELETE l FROM audit_logs l JOIN users u ON u.user_id=l.entity_id
+      WHERE l.entity_type='User' AND l.actor_user_id IS NULL AND u.username IN (${users});
     DELETE l FROM system_event_logs l JOIN users u ON u.user_id=l.actor_user_id WHERE u.username IN (${users});
     DELETE r FROM import_records r JOIN import_batches b USING (import_batch_id) JOIN users u ON u.user_id=b.initiated_by_user_id WHERE u.username IN (${users});
     DELETE b FROM import_batches b JOIN users u ON u.user_id=b.initiated_by_user_id WHERE u.username IN (${users});

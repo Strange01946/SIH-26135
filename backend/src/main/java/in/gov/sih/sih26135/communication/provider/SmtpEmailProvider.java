@@ -5,7 +5,12 @@ import in.gov.sih.sih26135.communication.dto.ProviderDeliveryResult;
 import in.gov.sih.sih26135.communication.model.CommunicationChannel;
 import in.gov.sih.sih26135.event.CommunicationTriggerEvent;
 import in.gov.sih.sih26135.exception.BadRequestException;
+import jakarta.mail.MessagingException;
+import jakarta.mail.Transport;
 import jakarta.mail.internet.MimeMessage;
+import java.io.InterruptedIOException;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import java.util.Properties;
@@ -49,7 +54,10 @@ public class SmtpEmailProvider implements EmailCommunicationProvider {
     if (customMailSender != null) {
       return customMailSender;
     }
+    return configuredMailSender();
+  }
 
+  private JavaMailSenderImpl configuredMailSender() {
     CommunicationProperties.SmtpConfig config = properties.getSmtp();
     JavaMailSenderImpl sender = new JavaMailSenderImpl();
     sender.setHost(config.getHost());
@@ -63,11 +71,72 @@ public class SmtpEmailProvider implements EmailCommunicationProvider {
     props.put("mail.smtp.auth", String.valueOf(config.isAuth()));
     props.put("mail.smtp.starttls.enable", String.valueOf(config.isStarttls()));
     props.put("mail.smtp.starttls.required", String.valueOf(config.isStarttls()));
+    props.put("mail.smtp.ssl.checkserveridentity", "true");
+    props.put("mail.debug", "false");
     props.put("mail.smtp.connectiontimeout", config.getConnectionTimeoutMs());
     props.put("mail.smtp.timeout", config.getTimeoutMs());
     props.put("mail.smtp.writetimeout", config.getWriteTimeoutMs());
 
     return sender;
+  }
+
+  public boolean registrationDeliveryConfigured() {
+    var config = properties.getSmtp();
+    return config.isConfigured() && config.isAuth() && config.isStarttls();
+  }
+
+  public void sendRegistrationCode(String email, String code, String requestReference) throws MessagingException, java.io.UnsupportedEncodingException {
+    sendAccountCode(email, code, requestReference, "registration", "X-Registration-Challenge");
+  }
+
+  public void sendPasswordResetCode(String email, String code, String requestReference) throws MessagingException, java.io.UnsupportedEncodingException {
+    sendAccountCode(email, code, requestReference, "password reset", "X-Password-Reset-Challenge");
+  }
+
+  private void sendAccountCode(String email, String code, String requestReference, String purpose, String referenceHeader)
+      throws MessagingException, java.io.UnsupportedEncodingException {
+    if (!registrationDeliveryConfigured()) throw new IllegalStateException("Account email SMTP is unavailable");
+    var sender = configuredMailSender();
+    var message = sender.createMimeMessage();
+    var helper = new MimeMessageHelper(message, StandardCharsets.UTF_8.name());
+    helper.setFrom(properties.getSmtp().getFromEmail(), "Skill India Platform");
+    helper.setTo(email);
+    helper.setSubject("Skill India " + purpose + " code");
+    helper.setText("Your Skill India " + purpose + " code is " + code + ". It expires in 5 minutes.\n"
+        + "Enter it only on the platform. If you did not request a code, you can ignore this message.");
+    message.setHeader(referenceHeader, requestReference);
+    message.saveChanges();
+
+    var transport = connectRegistrationMail(sender);
+    try {
+      transport.sendMessage(message, message.getAllRecipients());
+    } finally {
+      closeTransport(transport);
+    }
+  }
+
+  private static Transport connectRegistrationMail(JavaMailSenderImpl sender) throws MessagingException {
+    for (int attempt = 0; ; attempt++) {
+      Transport transport = sender.getSession().getTransport("smtp");
+      try {
+        transport.connect(sender.getHost(), sender.getPort(), sender.getUsername(), sender.getPassword());
+        return transport;
+      } catch (MessagingException error) {
+        closeTransport(transport);
+        if (attempt != 0 || !transientConnectionFailure(error)) throw error;
+      }
+    }
+  }
+
+  private static boolean transientConnectionFailure(MessagingException error) {
+    for (Throwable cause = error.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof InterruptedIOException || cause instanceof ConnectException || cause instanceof NoRouteToHostException) return true;
+    }
+    return false;
+  }
+
+  private static void closeTransport(Transport transport) {
+    try { transport.close(); } catch (MessagingException ignored) { /* A failed QUIT does not undo an accepted message. */ }
   }
 
   @Override

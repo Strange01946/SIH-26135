@@ -324,7 +324,7 @@ class ProductionSecurityHardeningTest {
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter() {
       // Pass-through filter with test hook for simulating authenticated roles
-      return new JwtAuthenticationFilter(mock(JwtTokenProvider.class)) {
+      return new JwtAuthenticationFilter(mock(JwtTokenProvider.class), mock(in.gov.sih.sih26135.repository.UserRepository.class)) {
         @Override
         protected void doFilterInternal(
             HttpServletRequest request,
