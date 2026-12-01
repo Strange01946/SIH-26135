@@ -28,6 +28,7 @@ export interface DocumentRequirement {
   applicability: 'REQUIRED';
   proofOptions: { type: DocumentProof; label: string }[];
   document?: TraineeDocument;
+  proofContext: string;
 }
 interface DocumentChecklist {
   checklist: DocumentRequirement[];
@@ -35,6 +36,7 @@ interface DocumentChecklist {
   employmentStatusCode: string;
   employmentStatus: string;
   documentsVerified: boolean;
+  previousStatusProofs: TraineeDocument[];
 }
 export interface DocumentReviewRow {
   candidate: string;
@@ -57,7 +59,7 @@ export const getOwnDocuments = (signal?: AbortSignal) =>
 
 type Submission = { proofType?: DocumentProof; masked: boolean };
 
-export const uploadTraineeDocument = (file: File, input: Submission & { slot: string }) =>
+export const uploadTraineeDocument = (file: File, input: Submission & { slot: string; proofContext: string }) =>
   apiUpload<number>(own, multipart(file, input));
 
 export async function replaceTraineeDocument(document: TraineeDocument, file: File, input: Submission) {

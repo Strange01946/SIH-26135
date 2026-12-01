@@ -12,6 +12,7 @@ export function refreshTraineeEmployment(client: QueryClient, traineeId?: number
     client.invalidateQueries({ queryKey: ['trainee', 'outcomes', traineeId] }),
     client.invalidateQueries({ queryKey: ['trainee', 'own-profile'] }),
     client.invalidateQueries({ queryKey: ['trainee', 'identity'] }),
+    client.invalidateQueries({ queryKey: ['trainee', 'profile-share'] }),
     client.invalidateQueries({ queryKey: ownDocumentsKey }),
   ]);
 }

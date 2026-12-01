@@ -2,6 +2,7 @@ package in.gov.sih.sih26135.dto.trainee;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDateTime;
@@ -60,7 +61,8 @@ public final class TraineeDocuments {
   @Schema(name = "TraineeDocumentProofOption")
   public record ProofOption(Type type, String label) {}
   @Schema(name = "TraineeDocumentUpload")
-  public record Upload(@NotNull Slot slot, IdentityProof identityProof, Type proofType, boolean masked) {}
+  public record Upload(@NotNull Slot slot, IdentityProof identityProof, Type proofType, boolean masked,
+                       @Pattern(regexp = "profile|[a-f0-9]{64}") String proofContext) {}
   @Schema(name = "TraineeDocumentReplacement")
   public record Replacement(@Positive int version, IdentityProof identityProof, Type proofType, boolean masked) {}
   @Schema(name = "TraineeDocumentVerdict")
@@ -70,9 +72,10 @@ public final class TraineeDocuments {
                          LocalDateTime submittedAt, LocalDateTime reviewedAt, String rejectionReason) {}
   @Schema(name = "TraineeDocumentRequirement")
   public record Requirement(Slot slot, String label, boolean education, Applicability applicability,
-                            List<ProofOption> proofOptions, Document document) {}
+                            List<ProofOption> proofOptions, Document document, String proofContext) {}
   public record OwnDocuments(List<IdentityOption> identityOptions, List<Requirement> checklist, String educationLevel,
-                             String employmentStatusCode, String employmentStatus, boolean documentsVerified) {}
+                             String employmentStatusCode, String employmentStatus, boolean documentsVerified,
+                             List<Document> previousStatusProofs) {}
   public record ReviewItem(Document document, String candidate, String registrationNumber, String district, String state,
                            boolean documentsVerified) {}
   public record PrivateFile(String mediaType, byte[] content) {}

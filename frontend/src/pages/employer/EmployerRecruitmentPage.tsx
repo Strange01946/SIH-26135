@@ -10,7 +10,9 @@ import { Modal } from '@/components/common/Modal';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { DownloadRecruitmentPdf, RoundHistory, VacancyDetails } from '@/components/recruitment/RecruitmentDetails';
+import { RecruitmentHistory } from '@/components/recruitment/RecruitmentHistory';
 import { EmployerFormError, EmployerPageHeading, EmployerSelect, formatPay, indiaToday, showStatus, useEmployerReferences } from './EmployerUi';
+import { VacancyMatches } from './VacancyMatches';
 
 export default function EmployerRecruitmentPage() {
   const posting = Number(useParams().postingId);
@@ -90,6 +92,7 @@ export default function EmployerRecruitmentPage() {
       </div>
       {change.isError && !closing && <EmployerFormError error={change.error} />}
     </section>
+    {vacancy.canApply && <VacancyMatches key={posting} posting={posting} />}
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-navy">{roundLabel}</h2>
@@ -171,6 +174,7 @@ function CandidateCard({ app, vacancy, active, visibleRound, onSaved }: {
       <p>{[app.email, app.phone].filter(Boolean).join(' · ')}</p>
       <p>{[app.education, app.degreeName].filter(Boolean).join(' · ')}</p>
     </div>}
+    {app.name && <RecruitmentHistory history={app.employmentHistory ?? []} />}
     {app.resumeName && <DownloadRecruitmentPdf filename={app.resumeName} fetchPdf={() => getResume(app)} label="Download résumé" />}
     <RoundHistory results={active || visibleRound === 0 ? app.results : app.results.filter(item => item.round <= visibleRound)} />
     {active && app.canReview && <form className="space-y-2 border-t border-slate-200 pt-3" onSubmit={event => {

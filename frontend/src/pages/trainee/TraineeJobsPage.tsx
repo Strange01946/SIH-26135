@@ -2,7 +2,7 @@ import { useDeferredValue, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import {
-  applyForVacancy, findVacancies, getApplicationProfile, getOfferLetter, linkJobTraining, respondToOffer,
+  applyForVacancy, declineJobInvitation, findVacancies, getApplicationProfile, getJobInvitations, getOfferLetter, linkJobTraining, respondToOffer,
   type Application, type Training, type Vacancy,
 } from '@/api/recruitmentApi';
 import { Modal } from '@/components/common/Modal';
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { DownloadRecruitmentPdf, RoundHistory, VacancyDetails } from '@/components/recruitment/RecruitmentDetails';
+import { RecruitmentHistory } from '@/components/recruitment/RecruitmentHistory';
 import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { refreshTraineeEmployment, traineeApplicationsKey, useTraineeApplications } from '@/hooks/useTraineeApplications';
 import type { UseTraineeIdentityResult } from '@/hooks/useTraineeIdentity';
@@ -19,41 +20,58 @@ export default function TraineeJobsPage() {
   const { trainee, traineeId, isLoading: isIdentityLoading } = useOutletContext<UseTraineeIdentityResult>();
   const [params, setParams] = useSearchParams();
   const tracking = params.get('view') === 'applications';
+  const inviting = params.get('view') === 'invitations';
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [vacancy, setVacancy] = useState<Vacancy>();
+  const [invitationId, setInvitationId] = useState<number>();
   const [receipt, setReceipt] = useState('');
   const term = useDeferredValue(search.trim());
   const client = useQueryClient();
   const listings = useQuery({
     queryKey: ['recruitment', 'vacancies', page, term],
     queryFn: ({ signal }) => findVacancies(term, page, signal),
-    enabled: Boolean(traineeId) && !tracking,
+    enabled: Boolean(traineeId) && !tracking && !inviting,
   });
-  const { applications } = useTraineeApplications(traineeId, tracking);
+  const { applications } = useTraineeApplications(traineeId, !inviting);
   const profile = useQuery({
     queryKey: ['recruitment', 'application-profile'],
     queryFn: ({ signal }) => getApplicationProfile(signal),
     enabled: Boolean(traineeId) && (!!vacancy || tracking),
     staleTime: 0,
   });
+  const inviteKey = ['recruitment', 'invitations', traineeId];
+  const invitations = useQuery({ queryKey: inviteKey, queryFn: ({ signal }) => getJobInvitations(signal),
+    enabled: Boolean(traineeId) && inviting, refetchInterval: 15_000 });
+  const alreadyApplied = vacancy && (applications.data?.some(app => app.postingId === vacancy.id)
+    || invitations.data?.some(invite => invite.vacancy.id === vacancy.id && invite.status === 'ACCEPTED'));
+  const decline = useMutation({
+    mutationFn: declineJobInvitation,
+    onSuccess: async () => { await client.invalidateQueries({ queryKey: inviteKey }); },
+  });
   const apply = useMutation({
-    mutationFn: ({ job, data }: { job: Vacancy; data: FormData }) => {
+    mutationFn: ({ job, data, invite }: { job: Vacancy; data: FormData; invite?: number }) => {
       const resume = data.get('resume');
       const enrollmentId = Number(data.get('training')) || undefined;
-      return applyForVacancy(job.id, { degreeName: String(data.get('degree') ?? '').trim() || undefined, enrollmentId },
+      return applyForVacancy(job.id, { degreeName: String(data.get('degree') ?? '').trim() || undefined, enrollmentId, invitationId: invite },
         resume instanceof File && resume.name ? resume : undefined);
     },
     onSuccess: async () => {
       setVacancy(undefined);
       setReceipt('Application submitted. Follow your progress here.');
       setParams({ view: 'applications' });
-      await client.invalidateQueries({ queryKey: traineeApplicationsKey(traineeId) });
+      await Promise.all([client.invalidateQueries({ queryKey: traineeApplicationsKey(traineeId) }),
+        client.invalidateQueries({ queryKey: inviteKey })]);
     },
   });
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (vacancy && !apply.isPending) apply.mutate({ job: vacancy, data: new FormData(event.currentTarget) });
+    if (vacancy && !apply.isPending) apply.mutate({ job: vacancy, data: new FormData(event.currentTarget), invite: invitationId });
+  }
+  function openApplication(job: Vacancy, invite?: number) {
+    apply.reset();
+    setInvitationId(invite);
+    setVacancy(job);
   }
 
   if (isIdentityLoading) return <LoadingSpinner label="Loading your trainee profile" />;
@@ -65,11 +83,13 @@ export default function TraineeJobsPage() {
       <h1 className="text-2xl font-bold">Jobs and applications</h1>
       <p className="mt-1 text-sm text-blue-100">Find vacancies, apply, and follow your selection progress.</p>
     </header>
-    <nav aria-label="Job views" className="flex gap-2">
-      <button type="button" className={tracking ? 'btn-secondary' : 'btn-primary'} aria-pressed={!tracking}
+    <nav aria-label="Job views" className="flex flex-wrap gap-2">
+      <button type="button" className={tracking || inviting ? 'btn-secondary' : 'btn-primary'} aria-pressed={!tracking && !inviting}
         onClick={() => setParams({})}>Find jobs</button>
       <button type="button" className={tracking ? 'btn-primary' : 'btn-secondary'} aria-pressed={tracking}
         onClick={() => setParams({ view: 'applications' })}>My applications</button>
+      <button type="button" className={inviting ? 'btn-primary' : 'btn-secondary'} aria-pressed={inviting}
+        onClick={() => setParams({ view: 'invitations' })}>Job invitations</button>
     </nav>
     {receipt && <p className="rounded bg-emerald-50 p-3 text-emerald-900" role="status">{receipt}</p>}
     {tracking ? (
@@ -79,6 +99,25 @@ export default function TraineeJobsPage() {
             {applications.data.map(app => <ApplicationCard key={app.id} app={app} traineeId={traineeId}
               trainings={profile.data?.trainings ?? []} />)}
           </ul> : <EmptyState title="No applications yet" description="Applications you submit appear here." />
+    ) : inviting ? (
+      invitations.isPending ? <LoadingSpinner label="Loading job invitations" />
+        : invitations.isError ? <ErrorState error={invitations.error} title="Unable to load job invitations" onRetry={() => void invitations.refetch()} />
+          : invitations.data.length ? <ul className="grid gap-4 lg:grid-cols-2">
+            {invitations.data.map(invite => <li key={invite.id} className="card space-y-3">
+              <h2 className="text-lg font-semibold text-navy">{invite.vacancy.title}</h2>
+              <p className="text-sm">{invite.vacancy.employer} · {invite.vacancy.district}, {invite.vacancy.state}</p>
+              <span className="badge-info">{invite.status === 'ACCEPTED' ? 'Applied' : invite.status === 'PENDING' && !invite.vacancy.canApply
+                ? 'Applications unavailable' : showStatus(invite.status)}</span>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn-secondary" onClick={() => openApplication(invite.vacancy,
+                  invite.status === 'PENDING' ? invite.id : undefined)}>{invite.status === 'PENDING' && invite.vacancy.canApply
+                    ? 'Review invitation and apply' : 'View vacancy details'}</button>
+                {invite.status === 'PENDING' && <button type="button" className="btn-outline" disabled={decline.isPending}
+                  onClick={() => decline.mutate(invite.id)}>Decline invitation</button>}
+              </div>
+              {decline.isError && decline.variables === invite.id && <EmployerFormError error={decline.error} />}
+            </li>)}
+          </ul> : <EmptyState title="No job invitations yet" description="Employers can find matching trainees who enable Open to Work in My Profile." />
     ) : <>
       <label className="form-label max-w-md">Search by job, employer, skill or location
         <input type="search" className="form-input" maxLength={120} value={search}
@@ -93,7 +132,7 @@ export default function TraineeJobsPage() {
                 <h2 className="text-lg font-bold text-navy">{job.title}</h2>
                 <p className="text-sm text-slate-700">{job.employer} · {job.district}, {job.state}</p>
                 <p className="font-medium">{formatPay(job.minPay, job.currency)} – {formatPay(job.maxPay, job.currency)} · {job.payFrequency}</p>
-                <button type="button" className="btn-secondary" onClick={() => { apply.reset(); setVacancy(job); }}>
+                <button type="button" className="btn-secondary" onClick={() => openApplication(job)}>
                   {applied ? 'View vacancy' : 'View vacancy and apply'}
                 </button>
                 {applied && <span className="ml-2 badge-info">Applied</span>}
@@ -106,15 +145,17 @@ export default function TraineeJobsPage() {
       onClose={() => { if (!apply.isPending) setVacancy(undefined); }}>
       {vacancy && <div className="space-y-5">
         <VacancyDetails job={vacancy} />
-        {applications.data?.some(app => app.postingId === vacancy.id)
+        {alreadyApplied
           ? <p className="badge-info">You already applied</p>
-          : profile.isPending ? <LoadingSpinner label="Checking application details" />
+          : !vacancy.canApply ? <p className="badge-info">This vacancy is currently closed to applications</p>
+            : profile.isPending ? <LoadingSpinner label="Checking application details" />
             : profile.isError ? <ErrorState error={profile.error} title="Unable to check your profile" onRetry={() => void profile.refetch()} />
               : <form className="space-y-3 border-t border-slate-200 pt-4" onSubmit={submit}>
                 <h3 className="font-semibold text-navy">Details shared with {vacancy.employer}</h3>
                 <p className="text-sm">{profile.data.name}<DocumentVerifiedTick verified={trainee?.documentsVerified} />
                   {[profile.data.email, profile.data.phone, profile.data.education].filter(Boolean).map(value => ` · ${value}`).join('')}
                 </p>
+                <RecruitmentHistory history={profile.data.employmentHistory ?? []} />
                 {profile.data.missing.length > 0 && <p className="text-sm text-amber-900">
                   Add {profile.data.missing.join(', ')} in <Link className="underline" to="/trainee/profile">My Profile</Link>.
                 </p>}

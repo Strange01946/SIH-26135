@@ -225,6 +225,8 @@ test('profile levels and current employment update the required documents and pu
   expect((await publicCard()).documentsVerified).toBe(true);
   expect(await changeEducation('Graduate')).toBe(false);
   expect(educationSlots(await current())).toEqual(['CLASS_10', 'CLASS_12', 'GRADUATE_MARKSHEET']);
+  expect((await current()).checklist.filter(item => item.education).map(item => [item.slot, item.document?.status]))
+    .toEqual([['CLASS_10', 'VERIFIED'], ['CLASS_12', 'VERIFIED'], ['GRADUATE_MARKSHEET', undefined]]);
   expect((await publicCard()).documentsVerified).toBe(false);
 
   sql(`INSERT INTO trainee_consents(trainee_id,consent_type_id,consent_status_id,purpose,policy_version,granted_at)
@@ -241,6 +243,108 @@ test('profile levels and current employment update the required documents and pu
   expect(await required()).toEqual(['IDENTITY', 'PAN', 'CLASS_10', 'CLASS_12', 'GRADUATE_MARKSHEET']);
   expect(sql(`SELECT COUNT(*) FROM trainee_documents WHERE trainee_id=${run.trainee} AND checklist_slot IN ('BANK_CREDIT','PAYSLIP');`)).toBe('2');
 });
+
+test('new company, pay and career reports require fresh proofs while prior files stay private',
+  async ({ page, request, smoke, documentsFixture: run }) => {
+    test.setTimeout(95_000);
+    sql(`UPDATE trainees SET education_level_id=2 WHERE trainee_id=${run.trainee};
+      INSERT INTO trainee_consents(trainee_id,consent_type_id,consent_status_id,purpose,policy_version,granted_at)
+        SELECT ${run.trainee},consent_type_id,1,'Synthetic proof context test','1.0',NOW()
+        FROM ref_consent_type WHERE consent_code='EMPLOYMENT_FOLLOW_UP';`);
+    const owner = await login(request, run, 'trainee');
+    const admin = await login(request, run, 'admin');
+    const current = () => checklist(request, owner);
+    const slot = (payload, name) => payload.checklist.find(item => item.slot === name);
+    const startDate = sql('SELECT CURRENT_DATE - INTERVAL 20 DAY;');
+    const details = { jobTitle: 'Fixture technician', employerName: 'Alpha Fabrication', startDate, pay: 18000, payFrequencyId: 1 };
+    const id = await read(await request.post(employmentPath, { headers: owner, data: details }));
+    const jobPath = `${employmentPath}/${id}`;
+    const revise = async changes => read(await request.put(jobPath, { headers: owner, data: { ...details, ...changes } }));
+    const addPay = (days, pay) => request.post(`${jobPath}/pay-changes`, { headers: owner, data: {
+      effectiveFrom: sql(`SELECT CURRENT_DATE - INTERVAL ${days} DAY;`), pay, payFrequencyId: 1,
+    } });
+    const submit = async (name, options = {}) => read(await upload(request, owner, {
+      slot: name, proofContext: slot(await current(), name).proofContext, ...options,
+    }), 201);
+    const verified = async (name, options = {}) => {
+      const document = await submit(name, options);
+      expect((await certify(request, admin, document, 1, !!options.masked)).status()).toBe(204);
+      return document;
+    };
+
+    await verified('IDENTITY', { identityProof: 'PASSPORT' });
+    await verified('PAN');
+    const marksheet = await verified('CLASS_10');
+    const originalPay = await verified('PAYSLIP');
+    const originalCredit = await verified('BANK_CREDIT', { masked: true });
+    const original = await current();
+    const previousProof = slot(original, 'PAYSLIP');
+    expect(original.documentsVerified).toBe(true);
+
+    await revise({ jobTitle: 'Fixture Technician', employerName: '  ALPHA   Fabrication  ' });
+    await read(await addPay(15, 18000), 201);
+    expect(slot(await current(), 'PAYSLIP').document.id).toBe(originalPay);
+    expect((await current()).documentsVerified).toBe(true);
+
+    await revise({ employerName: 'Beta Fabrication' });
+    const changedEmployer = await current();
+    expect(changedEmployer.employmentStatusCode).toBe('WAGE_EMPLOYED');
+    expect(changedEmployer.documentsVerified).toBe(false);
+    expect(slot(changedEmployer, 'PAYSLIP').document).toBeFalsy();
+    expect(slot(changedEmployer, 'BANK_CREDIT').document).toBeFalsy();
+    expect(slot(changedEmployer, 'CLASS_10').document.id).toBe(marksheet);
+    expect(changedEmployer.previousStatusProofs.map(item => item.id)).toEqual(expect.arrayContaining([originalCredit, originalPay]));
+    expect((await upload(request, owner, { slot: 'PAYSLIP', proofContext: previousProof.proofContext })).status()).toBe(409);
+    expect((await request.get(`${own}/${originalPay}/file`, { headers: owner })).status()).toBe(200);
+    expect((await request.get(`${review}/${originalPay}/file`, { headers: admin })).status()).toBe(404);
+
+    const outstanding = await submit('PAYSLIP');
+    await read(await addPay(10, 22000), 201);
+    expect((await certify(request, admin, outstanding)).status()).toBe(409);
+    const reviewQueue = await read(await request.get(review, { headers: admin, params: { search: run.candidateCode } }));
+    expect(reviewQueue.content).toHaveLength(0);
+
+    await smoke.signIn('trainee', docsPage, run);
+    const salary = page.getByRole('region', { name: 'Documents for your current status' });
+    await expect(salary.getByText('Wage employed', { exact: true })).toBeVisible();
+    await expect(salary.getByRole('button', { name: 'Upload Masked salary credit proof' })).toBeVisible();
+    await page.getByText('Previous status proofs', { exact: true }).click();
+    await expect(page.getByText('Previously verified', { exact: false }).first()).toBeVisible();
+    await salary.getByRole('button', { name: 'Upload Payslips', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Upload Payslips' });
+    await dialog.getByLabel(/Document file/).setInputFiles(pdf);
+    const [created] = await Promise.all([smoke.waitApi('POST', own), dialog.getByRole('button', { name: 'Submit for review' }).click()]);
+    const revisedPay = await read(created, 201);
+    expect((await certify(request, admin, revisedPay)).status()).toBe(204);
+    await verified('BANK_CREDIT', { masked: true });
+    expect((await current()).documentsVerified).toBe(true);
+
+    await read(await addPay(8, 18000), 201);
+    expect(slot(await current(), 'PAYSLIP').document).toBeFalsy();
+    await verified('PAYSLIP');
+    await verified('BANK_CREDIT', { masked: true });
+    expect((await current()).documentsVerified).toBe(true);
+
+    const questionnaire = await read(await request.get(careerUpdatePath, { headers: owner }));
+    const workStatus = questionnaire.questions.find(item => /current work or education status/.test(item.text));
+    const wageEmployed = workStatus.options.find(option => option.label === 'Wage employed');
+    const organization = questionnaire.questions.find(item => /name of your employer or business/.test(item.text));
+    const monthlyIncome = questionnaire.questions.find(item => /current monthly wage/.test(item.text));
+    const report = async (company, income) => read(await request.post(careerUpdatePath, { headers: owner, data: {
+      versionId: questionnaire.versionId,
+      answers: [{ questionId: workStatus.id, optionIds: [wageEmployed.id] },
+        { questionId: organization.id, text: company }, { questionId: monthlyIncome.id, number: income }],
+    } }), 201);
+    // Target the same employment category using the trainee's career update workflow.
+    await report('Gamma Fabrication', 26000);
+    const reported = await current();
+    expect(reported.employmentStatusCode).toBe('WAGE_EMPLOYED');
+    expect(slot(reported, 'PAYSLIP').document).toBeFalsy();
+    expect(slot(reported, 'CLASS_10').document.id).toBe(marksheet);
+    const next = await verified('PAYSLIP');
+    await report('  gamma fabrication  ', 26000);
+    expect(slot(await current(), 'PAYSLIP').document.id).toBe(next);
+  });
 
 test('each current status shows the right proof options and accepts one alternative per requirement',
   async ({ page, request, smoke, documentsFixture: run }) => {

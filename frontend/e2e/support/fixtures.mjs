@@ -297,7 +297,7 @@ export function cleanFixtures(id) {
     DELETE FROM training_providers WHERE provider_code IN ('${id}-provider','${id}-outsider');
     DELETE FROM job_postings WHERE employer_id=@employer AND posting_title IN
       ('${id} career skills vacancy','${id} hiring vacancy','${id} recruitment vacancy','${id} recruitment offers',
-        '${id} custom vacancy','${id} second custom vacancy');
+        '${id} custom vacancy','${id} second custom vacancy','${id} invite vacancy','${id} invite decline vacancy');
     DELETE FROM employers WHERE employer_id=@employer AND employer_code='${id}-employer';
     ${removePublicOrganizations}
     DELETE FROM organizations WHERE organization_code IN ('${id}-provider','${id}-outsider','${id}-employer',${publicOrganizationCodes});

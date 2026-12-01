@@ -1,4 +1,4 @@
-import { apiClient, apiDownload, apiGet, apiGetPaged, apiUpload, apiUploadEnvelope } from './client';
+import { apiClient, apiDownload, apiGet, apiGetPaged, apiPut, apiUpload, apiUploadEnvelope } from './client';
 import type { EmployerVacancy } from './employerApi';
 import type { MisFilters } from './misApi';
 
@@ -12,6 +12,12 @@ export type Round = { number: number; name: string; description: string };
 export type Outcome = 'PASSED' | 'REJECTED' | 'WITHDRAWN' | 'NO_SHOW';
 export type RoundResult = { round: number; name: string; outcome: Outcome; message?: string };
 export type Training = { id: number; label: string; completedOn: string };
+export type WorkHistory = { role?: string; employer?: string; location?: string; startDate: string; endDate?: string; selfReported: boolean };
+export type Invitation = { id: number; vacancy: Vacancy; status: 'PENDING' | 'ACCEPTED' | 'DECLINED'; invitedAt: string };
+export type TraineeMatch = {
+  traineeId: number; name: string; education: string; matchPercent: number; matchedSkills: number; requiredSkills: number;
+  assessedMatches: number; certificateCount: number; bestScore?: number; invitationStatus?: Invitation['status']; employmentHistory: WorkHistory[];
+};
 
 export interface Vacancy {
   id: number;
@@ -65,6 +71,7 @@ export interface Application {
   degreeName?: string;
   resumeName?: string;
   canReview: boolean;
+  employmentHistory?: WorkHistory[];
 }
 
 export interface ApplicationProfile {
@@ -76,6 +83,7 @@ export interface ApplicationProfile {
   processingConsent: boolean;
   missing: string[];
   trainings: Training[];
+  employmentHistory?: WorkHistory[];
 }
 
 export interface RecruitmentCounts {
@@ -93,6 +101,13 @@ export const getApplicationProfile = (signal?: AbortSignal) =>
   apiGet<ApplicationProfile>(`${base}/profile`, { signal });
 export const getApplications = (signal?: AbortSignal) =>
   apiGet<Application[]>(`${base}/applications`, { signal });
+type Availability = { openToWork: boolean };
+export const getOpenToWork = (signal?: AbortSignal) => apiGet<Availability>(`${base}/open-to-work`, { signal });
+export const saveOpenToWork = (openToWork: boolean) => apiPut<Availability, Availability>(`${base}/open-to-work`, { openToWork });
+export const getJobInvitations = (signal?: AbortSignal) => apiGet<Invitation[]>(`${base}/invitations`, { signal });
+export const declineJobInvitation = (id: number) => apiClient.post(`${base}/invitations/${id}/decline`);
+export const getVacancyMatches = (posting: number, signal?: AbortSignal) => apiGet<TraineeMatch[]>(`${employerVacancy(posting)}/matches`, { signal });
+export const sendJobInvitation = (posting: number, trainee: number) => apiClient.post(`${employerVacancy(posting)}/invitations/${trainee}`);
 export const getRecruitmentCounts = (filters: MisFilters, signal?: AbortSignal) =>
   apiGet<RecruitmentCounts>('/api/v1/dashboards/mis/recruitment', { params: filters, signal });
 
@@ -103,7 +118,7 @@ function withDocument(part: string, input: object, filePart: string, file?: File
   return form;
 }
 
-export const applyForVacancy = (posting: number, input: { degreeName?: string; enrollmentId?: number }, resume?: File) =>
+export const applyForVacancy = (posting: number, input: { degreeName?: string; enrollmentId?: number; invitationId?: number }, resume?: File) =>
   apiUpload<number>(`${traineeVacancy(posting)}/applications`, withDocument('application', input, 'resume', resume));
 export const respondToOffer = (app: Application, decision: 'ACCEPT' | 'DECLINE') =>
   apiClient.post(`${applicationPath(app, false)}/response`, { decision });

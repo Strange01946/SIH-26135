@@ -213,13 +213,24 @@ test('recruitment from vacancy to round outcomes, accepted offer, joining and MI
 
   headers = await credentials(request, run, 'employer');
   const currentEmployer = await read(await request.get('/api/v1/employer/reference-data', { headers }));
+  const hireHeaders = await credentials(request, run, 'recruitmentHire');
   const sameEmployment = await read(await request.post(employmentHistory, {
-    headers: await credentials(request, run, 'recruitmentHire'),
+    headers: hireHeaders,
     data: { jobTitle: job.jobRole, employerName: currentEmployer.employerName,
       startDate: actualJoining, pay: 22000, payFrequencyId: 1 },
   }));
+  const documentsPath = '/api/v1/trainees/me/documents';
+  const payProof = async () => (await read(await request.get(documentsPath, { headers: hireHeaders }))).checklist.find(item => item.slot === 'PAYSLIP');
+  const prior = await payProof();
+  const submittedProof = await read(await request.post(documentsPath, { headers: hireHeaders,
+    multipart: { submission: payload({ slot: 'PAYSLIP', proofContext: prior.proofContext }), file: pdf },
+  }), 201);
   const joined = await request.post(joinPath, { headers, data: { actualJoining } });
   expect(joined.status(), await joined.text()).toBe(204);
+  const currentProof = await payProof();
+  expect(currentProof.proofContext).not.toBe(prior.proofContext);
+  expect(currentProof.document).toBeFalsy();
+  expect((await read(await request.get(documentsPath, { headers: hireHeaders }))).previousStatusProofs.map(item => item.id)).toContain(submittedProof);
   expect(sql(`SELECT employment_id FROM recruitment_applications WHERE job_application_id=${selected}`))
     .toBe(String(sameEmployment));
   await expect(history.getByText('Employer-confirmed', { exact: true })).toBeVisible({ timeout: 25_000 });

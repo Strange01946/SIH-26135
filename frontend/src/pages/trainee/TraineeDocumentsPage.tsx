@@ -20,7 +20,7 @@ export default function TraineeDocumentsPage() {
   const { user } = useAuth();
   const client = useQueryClient();
   const documents = useQuery({ queryKey: ownDocumentsKey, queryFn: ({ signal }) => getOwnDocuments(signal), retry: false,
-    refetchInterval: query => query.state.data?.checklist.some(item => item.document?.status === 'PENDING') ? 15_000 : false });
+    refetchOnMount: 'always', refetchOnWindowFocus: 'always', refetchInterval: 15_000 });
   const verified = documents.data?.documentsVerified;
   useEffect(() => {
     if (!user?.id || verified === undefined) return;
@@ -40,12 +40,13 @@ export default function TraineeDocumentsPage() {
       const file = form.get('file') as File;
       const input = { proofType: proofType || undefined, masked: form.get('masked') === 'on' };
       if (upload.document) await replaceTraineeDocument(upload.document, file, input);
-      else await uploadTraineeDocument(file, { slot: upload.slot, ...input });
+      else await uploadTraineeDocument(file, { slot: upload.slot, proofContext: upload.proofContext, ...input });
     },
     onSuccess: async () => {
       setUpload(undefined);
       await refresh();
     },
+    onError: () => { void client.invalidateQueries({ queryKey: ownDocumentsKey }); },
   });
   function open(item: DocumentRequirement) {
     save.reset();
@@ -80,6 +81,7 @@ export default function TraineeDocumentsPage() {
           <section aria-labelledby="status-docs" className="space-y-3">
             <h3 id="status-docs" className="text-lg font-semibold text-navy">Documents for your current status</h3>
             <p className="text-sm">Current status <strong>{documents.data.employmentStatus}</strong></p>
+            {statusDocuments.length > 0 && <p className="text-sm text-slate-700">Upload proofs for your current details. A new job or pay change can make a previous proof out of date.</p>}
             {statusDocuments.length > 0 ? <ul className="grid gap-4 lg:grid-cols-2">
               {statusDocuments.map(item => <ChecklistItem key={item.slot} item={item} onUpload={open} />)}
             </ul> : <p className="text-sm text-slate-700">No additional proof is required for this status.</p>}
@@ -94,6 +96,18 @@ export default function TraineeDocumentsPage() {
               {documents.data.checklist.filter(item => item.education).map(item => <ChecklistItem key={item.slot} item={item} onUpload={open} />)}
             </ul> : documents.data.educationLevel && <p className="text-sm">No marksheets are required at this education level.</p>}
           </section>
+          {documents.data.previousStatusProofs?.length > 0 && <details className="card space-y-3">
+            <summary className="cursor-pointer font-semibold text-navy">Previous status proofs</summary>
+            <ul className="space-y-3">
+              {documents.data.previousStatusProofs.map(document => <li key={document.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                <div className="text-sm">
+                  <p className="font-semibold">{document.typeLabel}</p>
+                  <p>Submitted {document.submittedAt.slice(0, 10)} · {document.status === 'VERIFIED' ? 'Previously verified' : 'Superseded'}</p>
+                </div>
+                <TraineeDocumentDownload document={document} />
+              </li>)}
+            </ul>
+          </details>}
         </>}
     <Modal open={!!upload} title={upload ? `${upload.document ? 'Re-upload' : 'Upload'} ${upload.label}` : 'Upload document'}
       onClose={() => { if (!save.isPending) setUpload(undefined); }}>

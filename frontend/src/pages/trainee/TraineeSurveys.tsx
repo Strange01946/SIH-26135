@@ -17,6 +17,7 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { SurveySubmissions } from '@/components/career/SurveySubmissions';
 import { careerDate } from '@/components/career/CareerInsights';
+import { refreshTraineeEmployment } from '@/hooks/useTraineeApplications';
 
 export function TraineeSurveys({ traineeId }: { traineeId: number }) {
   const queryClient = useQueryClient();
@@ -107,8 +108,7 @@ export function TraineeSurveys({ traineeId }: { traineeId: number }) {
                   setReceipt(`Survey submitted · ${name}`);
                   await Promise.all([
                     queryClient.invalidateQueries({ queryKey: overviewKey }),
-                    queryClient.invalidateQueries({ queryKey: ['trainee', 'recorded-career-status', traineeId] }),
-                    queryClient.invalidateQueries({ queryKey: ['trainee', 'own-profile'] }),
+                    refreshTraineeEmployment(queryClient, traineeId),
                   ]);
                 }}
               />

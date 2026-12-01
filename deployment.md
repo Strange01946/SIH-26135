@@ -73,9 +73,9 @@ Use the existing local main database, `SIH26135`, as the source. The app validat
 
    Keep the export somewhere private. It includes the selected main database’s schema and data. MySQL server accounts are separate. **Write down the exact spelling** printed by `println(sourceCatalog)`. Windows MySQL commonly stores the name as `sih26135`. Keep that spelling on Railway because MySQL views can reference the original catalog name and Linux MySQL can distinguish case. The cloud commands below show `sih26135`. Use `SIH26135` in them if that is the spelling your export reports. [MySQL Shell schema export](https://dev.mysql.com/doc/mysql-shell/8.4/en/mysql-shell-utilities-dump-instance-schema.html) · [MySQL identifier case sensitivity](https://dev.mysql.com/doc/refman/8.0/en/identifier-case-sensitivity.html)
 
-3. If your main database is behind the current code, apply **only the missing migrations**, in number order, before starting the cloud API. The files are in [`database/`](database/). An older main installation may need several of phases 20–48. Check its actual schema, or apply and verify the missing changes on a separate restore before the real deployment. Phase 19 is a read-only check and phase 17 was skipped. Phase 22 stops if legacy dedicated centres still exist. Resolve those records and their dependencies before proceeding.
+3. If your main database is behind the current code, apply **only the missing migrations**, in number order, before starting the cloud API. The files are in [`database/`](database/). An older main installation may need several of phases 20–50. Check its actual schema, or apply and verify the missing changes on a separate restore before the real deployment. Phase 19 is a read-only check and phase 17 was skipped. Phase 22 stops if legacy dedicated centres still exist. Resolve those records and their dependencies before proceeding.
 
-   For example, if only the two OTP migrations are missing, switch to SQL mode and run these commands against the intended `SIH26135` catalog. Read the result of each script before moving on.
+   For an existing installation with the document checklist from phase 46, switch to SQL mode and run the applicable missing migrations against the intended `SIH26135` catalog. Read the result of each script before moving on.
 
    ```sql
    \sql
@@ -83,8 +83,13 @@ Use the existing local main database, `SIH26135`, as the source. The app validat
    SELECT DATABASE(), @@hostname;
    \source E:/project/database/phase-47-registration-email-otp.sql
    \source E:/project/database/phase-48-password-reset.sql
+   \source E:/project/database/phase-49-recruitment-invitations.sql
+   \source E:/project/database/phase-50-current-status-document-proofs.sql
    SHOW COLUMNS FROM registration_otp_challenges LIKE 'purpose';
    SHOW COLUMNS FROM users LIKE 'session_version';
+   SHOW TABLES LIKE 'trainee_open_to_work';
+   SHOW TABLES LIKE 'recruitment_invitations';
+   SHOW COLUMNS FROM trainee_documents LIKE 'proof_context';
    ```
 
    You can apply missing SQL migrations to the **Railway copy** after step 3 instead. If you change the local source schema or data, export it again to a new folder and import the final export. [MySQL Shell `source` command](https://dev.mysql.com/doc/mysql-shell/8.4/en/mysql-shell-commands.html)

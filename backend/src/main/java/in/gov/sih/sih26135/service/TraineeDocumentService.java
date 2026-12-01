@@ -35,10 +35,12 @@ public class TraineeDocumentService {
       d.document_id,d.checklist_slot,d.document_type,d.media_type,d.version,d.review_status,
       d.submitted_at,d.reviewed_at,d.rejection_reason
       """;
-  private static final String REQUIRED_SUBMISSIONS = """
-      AND EXISTS (SELECT 1 FROM vw_trainee_document_requirements r
-        WHERE r.trainee_id=d.trainee_id AND r.checklist_slot=d.checklist_slot AND r.applicability='REQUIRED')
+  private static final String ACTIVE_REQUIREMENT = """
+      EXISTS (SELECT 1 FROM vw_trainee_document_requirements r
+        WHERE r.trainee_id=d.trainee_id AND r.checklist_slot=d.checklist_slot AND r.applicability='REQUIRED'
+          AND r.proof_context=d.proof_context)
       """;
+  private static final String REQUIRED_SUBMISSIONS = " AND " + ACTIVE_REQUIREMENT;
   private static final String REVIEW_SCOPE = """
       FROM trainee_documents d JOIN trainees t USING(trainee_id)
       JOIN states s ON s.state_id=t.state_id JOIN districts g ON g.district_id=t.district_id
@@ -67,9 +69,10 @@ public class TraineeDocumentService {
   public TraineeDocuments.OwnDocuments own() {
     long traineeId = trainee();
     var checklist = jdbc.query("SELECT " + DOCUMENT_COLUMNS + """
-        ,r.checklist_slot AS required_slot,r.applicability
+        ,r.checklist_slot AS required_slot,r.applicability,r.proof_context
         FROM vw_trainee_document_requirements r LEFT JOIN trainee_documents d
           ON d.trainee_id=r.trainee_id AND d.checklist_slot=r.checklist_slot AND r.applicability='REQUIRED'
+            AND d.proof_context=r.proof_context
         WHERE r.trainee_id=?
         """, (rs, row) -> {
       var slot = Slot.valueOf(rs.getString("required_slot"));
@@ -77,13 +80,18 @@ public class TraineeDocumentService {
       var document = rs.getObject(1) != null ? document(rs) : null;
       var options = slot.proofTypes().size() == 1 ? List.<TraineeDocuments.ProofOption>of()
           : slot.proofTypes().stream().map(type -> new TraineeDocuments.ProofOption(type, type.label())).toList();
-      return new TraineeDocuments.Requirement(slot, slot.label(), slot.proofTypes().contains(Type.MARKSHEET), applicability, options, document);
+      return new TraineeDocuments.Requirement(slot, slot.label(), slot.proofTypes().contains(Type.MARKSHEET),
+          applicability, options, document, rs.getString("proof_context"));
     }, traineeId).stream().sorted(Comparator.comparing(TraineeDocuments.Requirement::slot)).toList();
+    var previous = jdbc.query("SELECT " + DOCUMENT_COLUMNS + """
+        FROM trainee_documents d WHERE d.trainee_id=? AND d.checklist_slot IS NOT NULL AND d.proof_context<>'profile' AND NOT
+        """ + ACTIVE_REQUIREMENT + " ORDER BY d.submitted_at DESC,d.document_id DESC",
+        (rs, row) -> document(rs), traineeId);
     var options = Arrays.stream(IdentityProof.values())
         .map(proof -> new TraineeDocuments.IdentityOption(proof, proof.type().label())).toList();
     return jdbc.queryForObject("SELECT c.education_name,c.employment_code,c.employment_status," + badgeSql("c.trainee_id")
         + " FROM vw_trainee_document_context c WHERE c.trainee_id=?", (rs, row) ->
-          new TraineeDocuments.OwnDocuments(options, checklist, rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4)), traineeId);
+          new TraineeDocuments.OwnDocuments(options, checklist, rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4), previous), traineeId);
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -92,18 +100,20 @@ public class TraineeDocumentService {
     lockTrainee(trainee);
     consent.validateConsent(trainee, "DATA_PROCESSING");
     Slot slot = input.slot();
-    requireSlot(trainee, slot);
-    if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM trainee_documents WHERE trainee_id=? AND checklist_slot=?)",
-        Boolean.class, trainee, slot.name()))) {
+    String context = requireSlot(trainee, slot);
+    if (input.proofContext() != null) requireContext(input.proofContext(), context);
+    if (Boolean.TRUE.equals(jdbc.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM trainee_documents WHERE trainee_id=? AND checklist_slot=? AND proof_context=?)
+        """, Boolean.class, trainee, slot.name(), context))) {
       throw new ConflictException("This checklist item already has a submission. Replace it if it was rejected.", "DOCUMENT_SLOT_OCCUPIED");
     }
     Type type = submissionType(slot, input.proofType(), input.identityProof());
     requireMasked(type, input.masked());
     var encrypted = files.encrypt(file, binding(trainee, type.name()));
     jdbc.update("""
-        INSERT INTO trainee_documents(trainee_id,checklist_slot,document_type,media_type,encrypted_file)
-        VALUES (?,?,?,?,?)
-        """, trainee, slot.name(), type.name(), encrypted.mediaType(), encrypted.bytes());
+        INSERT INTO trainee_documents(trainee_id,checklist_slot,proof_context,document_type,media_type,encrypted_file)
+        VALUES (?,?,?,?,?,?)
+        """, trainee, slot.name(), context, type.name(), encrypted.mediaType(), encrypted.bytes());
     long id = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
     audit("CREATE", id, 1, Status.PENDING);
     return id;
@@ -114,13 +124,15 @@ public class TraineeDocumentService {
     long traineeId = trainee();
     lockTrainee(traineeId);
     consent.validateConsent(traineeId, "DATA_PROCESSING");
-    var current = jdbc.query("SELECT " + DOCUMENT_COLUMNS + """
+    var target = jdbc.query("SELECT " + DOCUMENT_COLUMNS + ",d.proof_context " + """
         FROM trainee_documents d WHERE d.document_id=? AND d.trainee_id=? AND d.checklist_slot IS NOT NULL FOR UPDATE
-        """, (rs, row) -> document(rs), id, traineeId).stream().findFirst().orElseThrow(TraineeDocumentService::missing);
+        """, (rs, row) -> new DocumentSubmission(document(rs), rs.getString("proof_context")), id, traineeId)
+        .stream().findFirst().orElseThrow(TraineeDocumentService::missing);
+    var current = target.document();
     if (current.status() != Status.REJECTED || input.version() != current.version()) {
       throw new ConflictException("Refresh the list and select the latest rejected document to replace.", "DOCUMENT_NOT_REPLACEABLE");
     }
-    requireSlot(traineeId, current.slot());
+    requireContext(target.context(), requireSlot(traineeId, current.slot()));
     Type type = submissionType(current.slot(), input.proofType(), input.identityProof());
     requireMasked(type, input.masked());
     var encrypted = files.encrypt(file, binding(traineeId, type.name()));
@@ -181,15 +193,15 @@ public class TraineeDocumentService {
     if (verdict.status() == Status.PENDING || (verdict.status() == Status.REJECTED && reason == null)) {
       throw new BadRequestException("Choose verified or rejected and provide a reason for rejection.", "INVALID_DOCUMENT_VERDICT");
     }
-    var queued = jdbc.query("SELECT " + DOCUMENT_COLUMNS + ",d.trainee_id " + REVIEW_SCOPE
+    var queued = jdbc.query("SELECT " + DOCUMENT_COLUMNS + ",d.trainee_id,d.proof_context " + REVIEW_SCOPE
         + " AND d.document_id=? AND d.checklist_slot IS NOT NULL FOR UPDATE OF t,d",
-        (rs, row) -> new ReviewTarget(document(rs), rs.getLong(10)), reviewer.state(), reviewer.state(),
+        (rs, row) -> new ReviewTarget(document(rs), rs.getLong("trainee_id"), rs.getString("proof_context")), reviewer.state(), reviewer.state(),
         reviewer.district(), reviewer.district(), id).stream().findFirst().orElseThrow(TraineeDocumentService::missing);
     var current = queued.document();
     if (current.version() != verdict.version() || current.status() != Status.PENDING) {
       throw new ConflictException("This submission has changed. Refresh the review queue.", "DOCUMENT_REVIEW_STALE");
     }
-    requireSlot(queued.traineeId(), current.slot());
+    requireContext(queued.context(), requireSlot(queued.traineeId(), current.slot()));
     consent.validateConsent(queued.traineeId(), "DATA_PROCESSING");
     if (verdict.status() == Status.VERIFIED) requireMasked(current.type(), verdict.masked());
     jdbc.update("""
@@ -229,12 +241,16 @@ public class TraineeDocumentService {
         Status.valueOf(rs.getString(6)), rs.getObject(7, LocalDateTime.class), rs.getObject(8, LocalDateTime.class), rs.getString(9));
   }
 
-  private void requireSlot(long trainee, Slot slot) {
-    if (!Boolean.TRUE.equals(jdbc.queryForObject("""
-        SELECT EXISTS(SELECT 1 FROM vw_trainee_document_requirements WHERE trainee_id=? AND checklist_slot=? AND applicability='REQUIRED')
-        """, Boolean.class, trainee, slot.name()))) {
-      throw new BadRequestException("This document is not required by the current checklist.", "DOCUMENT_SLOT_NOT_REQUIRED");
-    }
+  private String requireSlot(long trainee, Slot slot) {
+    return jdbc.queryForList("""
+        SELECT proof_context FROM vw_trainee_document_requirements WHERE trainee_id=? AND checklist_slot=? AND applicability='REQUIRED'
+        """, String.class, trainee, slot.name()).stream().findFirst().orElseThrow(() ->
+        new BadRequestException("This document is not required by the current checklist.", "DOCUMENT_SLOT_NOT_REQUIRED"));
+  }
+
+  private static void requireContext(String submitted, String current) {
+    if (!submitted.equals(current)) throw new ConflictException(
+        "The details for this proof have changed. Refresh the checklist and upload or review the current proof.", "DOCUMENT_CONTEXT_CHANGED");
   }
 
   private static Type submissionType(Slot slot, Type type, IdentityProof identityProof) {
@@ -268,5 +284,6 @@ public class TraineeDocumentService {
   private static String binding(long trainee, String type) { return trainee + ":" + type; }
   private static ResourceNotFoundException missing() { return new ResourceNotFoundException("Trainee document not found"); }
   private record Reviewer(long userId, Long state, Long district) {}
-  private record ReviewTarget(TraineeDocuments.Document document, long traineeId) {}
+  private record DocumentSubmission(TraineeDocuments.Document document, String context) {}
+  private record ReviewTarget(TraineeDocuments.Document document, long traineeId, String context) {}
 }

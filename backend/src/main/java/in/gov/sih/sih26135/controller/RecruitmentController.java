@@ -59,6 +59,31 @@ public class RecruitmentController {
     return ApiResponse.ok(recruitment.profile());
   }
 
+  @GetMapping("/open-to-work")
+  @PreAuthorize(TRAINEE)
+  public ApiResponse<Recruitment.Availability> recruitmentAvailability() {
+    return ApiResponse.ok(recruitment.availability());
+  }
+
+  @PutMapping("/open-to-work")
+  @PreAuthorize(TRAINEE)
+  public ApiResponse<Recruitment.Availability> saveRecruitmentAvailability(@Valid @RequestBody Recruitment.Availability input) {
+    return ApiResponse.ok(recruitment.setAvailability(input));
+  }
+
+  @GetMapping("/invitations")
+  @PreAuthorize(TRAINEE)
+  public ApiResponse<List<Recruitment.Invitation>> myRecruitmentInvitations() {
+    return ApiResponse.ok(recruitment.invitations());
+  }
+
+  @PostMapping("/invitations/{id}/decline")
+  @PreAuthorize(TRAINEE)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void declineRecruitmentInvitation(@PathVariable @Positive long id) {
+    recruitment.declineInvitation(id);
+  }
+
   @GetMapping("/applications")
   @PreAuthorize(TRAINEE)
   public ApiResponse<List<Recruitment.Application>> myRecruitmentApplications() {
@@ -102,6 +127,19 @@ public class RecruitmentController {
   public ApiResponse<Recruitment.Workspace> employerRecruitmentWorkspace(@PathVariable @Positive long posting,
       @RequestParam(required = false) @Min(0) @Max(12) Integer round) {
     return ApiResponse.ok(recruitment.workspace(posting, round));
+  }
+
+  @GetMapping("/employer/vacancies/{posting}/matches")
+  @PreAuthorize(EMPLOYER)
+  public ResponseEntity<ApiResponse<List<Recruitment.Match>>> recruitmentMatches(@PathVariable @Positive long posting) {
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ApiResponse.ok(recruitment.shortlist(posting)));
+  }
+
+  @PostMapping("/employer/vacancies/{posting}/invitations/{trainee}")
+  @PreAuthorize(EMPLOYER)
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void inviteRecruitmentCandidate(@PathVariable @Positive long posting, @PathVariable @Positive long trainee) {
+    recruitment.invite(posting, trainee);
   }
 
   @PutMapping("/employer/vacancies/{posting}")

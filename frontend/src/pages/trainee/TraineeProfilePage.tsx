@@ -11,6 +11,7 @@ import { StateDistrictFields } from '@/components/common/StateDistrictFields';
 import { ReportedCareer } from '@/components/career/ReportedCareer';
 import { OwnCareerSkills } from '@/components/career/CareerSkillsPanel';
 import { PendingJoiningOffers } from '@/components/recruitment/PendingJoiningOffers';
+import { OpenToWork } from '@/components/recruitment/OpenToWork';
 import { useTraineeApplications } from '@/hooks/useTraineeApplications';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { ErrorState } from '@/components/feedback/ErrorState';
@@ -219,6 +220,7 @@ export function TraineeProfilePage() {
       </section>
       <TraineeProfileShare traineeId={profile.data.profile.id} />
       <OwnCareerSkills traineeId={profile.data.profile.id} edit />
+      <OpenToWork traineeId={profile.data.profile.id} />
       {saved && <p className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-900" role="status">Profile saved.</p>}
       <PersonalDetailsForm key={formVersion} data={profile.data} reference={reference.data} saving={update.isPending} error={update.error}
         save={data => { setSaved(false); update.mutate(data); }}

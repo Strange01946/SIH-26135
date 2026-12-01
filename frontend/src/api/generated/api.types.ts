@@ -390,6 +390,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/recruitment/open-to-work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recruitmentAvailability"];
+        put: operations["saveRecruitmentAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recruitment/employer/vacancies/{posting}": {
         parameters: {
             query?: never;
@@ -1808,6 +1824,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["respondToRecruitmentOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/invitations/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["declineRecruitmentInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/invitations/{trainee}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inviteRecruitmentCandidate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3967,6 +4015,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["recruitmentApplicationProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myRecruitmentInvitations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recruitment/employer/vacancies/{posting}/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["recruitmentMatches"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8884,6 +8964,45 @@ export interface components {
             /** Format: int64 */
             enrollmentId?: number;
         };
+        Availability: {
+            openToWork: boolean;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseAvailability: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Availability"];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
         VacancyEdit: {
             title: string;
             description: string;
@@ -12412,6 +12531,7 @@ export interface components {
             /** @enum {string} */
             proofType?: "AADHAAR" | "PASSPORT" | "VOTER_ID" | "DRIVING_LICENSE" | "PAN" | "BANK_CREDIT" | "PF" | "PAYSLIP" | "TRAINING_ENROLLMENT_LETTER" | "TRAINING_ID_CARD" | "BUSINESS_REGISTRATION_CERTIFICATE" | "BUSINESS_INCOME_PROOF" | "APPRENTICESHIP_AGREEMENT" | "APPRENTICESHIP_CONTRACT" | "ADMISSION_LETTER" | "STUDENT_ID_CARD" | "MARKSHEET";
             masked?: boolean;
+            proofContext?: string;
         };
         TraineeDocumentReplacement: {
             /** Format: int32 */
@@ -16108,6 +16228,7 @@ export interface components {
             employmentStatusCode?: string;
             employmentStatus?: string;
             documentsVerified?: boolean;
+            previousStatusProofs?: components["schemas"]["TraineeDocument"][];
         };
         TraineeDocument: {
             /** Format: int64 */
@@ -16143,6 +16264,7 @@ export interface components {
             applicability?: "REQUIRED";
             proofOptions?: components["schemas"]["TraineeDocumentProofOption"][];
             document?: components["schemas"]["TraineeDocument"];
+            proofContext?: string;
         };
         TraineeDocumentTypeOption: {
             /** @enum {string} */
@@ -16978,6 +17100,7 @@ export interface components {
             processingConsent?: boolean;
             missing?: string[];
             trainings?: components["schemas"]["Training"][];
+            employmentHistory?: components["schemas"]["WorkHistory"][];
         };
         Training: {
             /** Format: int64 */
@@ -16985,6 +17108,60 @@ export interface components {
             label?: string;
             /** Format: date */
             completedOn?: string;
+        };
+        WorkHistory: {
+            role?: string;
+            employer?: string;
+            location?: string;
+            /** Format: date */
+            startDate?: string;
+            /** Format: date */
+            endDate?: string;
+            selfReported?: boolean;
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseListInvitation: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Invitation"][];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        Invitation: {
+            /** Format: int64 */
+            id?: number;
+            vacancy?: components["schemas"]["Vacancy"];
+            status?: string;
+            /** Format: date-time */
+            invitedAt?: string;
         };
         /** @description Standard generic envelope for REST API responses */
         ApiResponseWorkspace: {
@@ -17025,6 +17202,60 @@ export interface components {
         Workspace: {
             vacancy?: components["schemas"]["Vacancy"];
             candidates?: components["schemas"]["Application"][];
+        };
+        /** @description Standard generic envelope for REST API responses */
+        ApiResponseListMatch: {
+            /**
+             * @description Whether the request completed successfully
+             * @example true
+             */
+            success?: boolean;
+            /**
+             * @description Machine-readable status or error code
+             * @example SUCCESS
+             */
+            code?: string;
+            /**
+             * @description Human-readable result or status message
+             * @example Operation completed successfully
+             */
+            message?: string;
+            /** @description Payload data of type T */
+            data?: components["schemas"]["Match"][];
+            /**
+             * Format: date-time
+             * @description UTC ISO-8601 timestamp of response generation
+             * @example 2026-11-19T18:00:00Z
+             */
+            timestamp?: string;
+            /**
+             * @description Request URI path
+             * @example /api/v1/trainees
+             */
+            path?: string;
+            /**
+             * @description Unique correlation identifier for request tracing across services
+             * @example c8f9b2a1-0000-4000-a000-000000000001
+             */
+            correlationId?: string;
+        };
+        Match: {
+            /** Format: int64 */
+            traineeId?: number;
+            name?: string;
+            education?: string;
+            matchPercent?: number;
+            /** Format: int32 */
+            matchedSkills?: number;
+            /** Format: int32 */
+            requiredSkills?: number;
+            /** Format: int32 */
+            assessedMatches?: number;
+            /** Format: int32 */
+            certificateCount?: number;
+            bestScore?: number;
+            invitationStatus?: string;
+            employmentHistory?: components["schemas"]["WorkHistory"][];
         };
         /** @description Standard generic envelope for REST API responses */
         ApiResponsePagedResponseProviderDataQualityIssueResponse: {
@@ -26844,6 +27075,50 @@ export interface operations {
             };
         };
     };
+    recruitmentAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAvailability"];
+                };
+            };
+        };
+    };
+    saveRecruitmentAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Availability"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAvailability"];
+                };
+            };
+        };
+    };
     employerRecruitmentWorkspace: {
         parameters: {
             query?: {
@@ -30849,6 +31124,47 @@ export interface operations {
                 "application/json": components["schemas"]["OfferResponse"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    declineRecruitmentInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inviteRecruitmentCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+                trainee: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -34936,6 +35252,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseProfile"];
+                };
+            };
+        };
+    };
+    myRecruitmentInvitations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListInvitation"];
+                };
+            };
+        };
+    };
+    recruitmentMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posting: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListMatch"];
                 };
             };
         };

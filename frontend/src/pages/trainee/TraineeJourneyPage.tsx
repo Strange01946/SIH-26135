@@ -21,7 +21,7 @@ import { TraineeSurveys } from './TraineeSurveys';
 import { TraineeJobForm } from './TraineeJobForm';
 import { canRecordPayChange, TraineePayChangeForm } from './TraineePayChangeForm';
 import { PendingJoiningOffers } from '@/components/recruitment/PendingJoiningOffers';
-import { useTraineeApplications } from '@/hooks/useTraineeApplications';
+import { refreshTraineeEmployment, useTraineeApplications } from '@/hooks/useTraineeApplications';
 
 interface TraineeContextType {
   trainee: TraineeProfile | null;
@@ -236,7 +236,8 @@ export const TraineeJourneyPage: React.FC = () => {
           setPayJob(undefined);
           setRetentionEmploymentId(payJob.id);
           setEmploymentMessage('Pay change saved.');
-          await queryClient.invalidateQueries({ queryKey: ['career', 'retention', payJob.id] });
+          await Promise.all([refreshTraineeEmployment(queryClient, traineeId),
+            queryClient.invalidateQueries({ queryKey: ['career', 'retention', payJob.id] })]);
         }} />}
 
       <TraineeSurveys traineeId={traineeId} />

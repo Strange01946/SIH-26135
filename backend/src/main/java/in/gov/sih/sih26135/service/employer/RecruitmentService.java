@@ -74,9 +74,11 @@ public class RecruitmentService {
   private final TraineeEmploymentService traineeEmployment;
   private final AuditLogService audit;
   private final JobPostingSkills postingSkills;
+  private final RecruitmentDiscovery discovery;
 
   public RecruitmentService(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, EmployerPortalService employers,
-      TraineeConsentService consent, TraineeEmploymentService traineeEmployment, AuditLogService audit, JobPostingSkills postingSkills) {
+      TraineeConsentService consent, TraineeEmploymentService traineeEmployment, AuditLogService audit, JobPostingSkills postingSkills,
+      RecruitmentDiscovery discovery) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.employers = employers;
@@ -84,6 +86,43 @@ public class RecruitmentService {
     this.traineeEmployment = traineeEmployment;
     this.audit = audit;
     this.postingSkills = postingSkills;
+    this.discovery = discovery;
+  }
+
+  public Recruitment.Availability availability() {
+    return new Recruitment.Availability(discovery.available(trainee()));
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public Recruitment.Availability setAvailability(Recruitment.Availability input) {
+    long trainee = trainee();
+    if (input.openToWork() && !canShare(trainee)) {
+      throw new AccessDeniedException("Grant data processing and employer sharing consent to appear in job shortlists.");
+    }
+    discovery.setAvailable(trainee, input.openToWork());
+    return input;
+  }
+
+  public List<Recruitment.Match> shortlist(long posting) {
+    owned(posting, false);
+    return vacancy(posting).canApply() ? discovery.shortlist(posting, null) : List.of();
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public void invite(long posting, long trainee) {
+    owned(posting, true);
+    if (!vacancy(posting).canApply()) throw new ConflictException("This vacancy is no longer accepting applications.", "JOB_INTAKE_CLOSED");
+    discovery.invite(posting, trainee);
+  }
+
+  public List<Recruitment.Invitation> invitations() {
+    return discovery.inbox(trainee()).stream().map(item -> new Recruitment.Invitation(
+        item.id(), vacancy(item.posting()), item.status(), item.invitedAt())).toList();
+  }
+
+  @Transactional(isolation = Isolation.READ_COMMITTED)
+  public void declineInvitation(long id) {
+    discovery.decline(id, trainee());
   }
 
   public PagedResponse<Recruitment.Vacancy> vacancies(String search, int page, int size) {
@@ -140,7 +179,7 @@ public class RecruitmentService {
       if (rs.getString(2) == null || rs.getString(2).isBlank()) missing.add("Email");
       if (rs.getString(4) == null) missing.add("Education level");
       return new Recruitment.Profile(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-          sharing, processing, missing, trainings);
+          sharing, processing, missing, trainings, discovery.history(trainee));
     }, trainee);
   }
 
@@ -166,6 +205,7 @@ public class RecruitmentService {
     if (exists("SELECT EXISTS(SELECT 1 FROM job_applications WHERE job_posting_id=? AND trainee_id=?)", posting, trainee)) {
       throw new ConflictException("You already applied for this vacancy.", "ALREADY_APPLIED");
     }
+    if (input.invitationId() != null) discovery.requirePending(input.invitationId(), posting, trainee);
     checkTraining(trainee, input.enrollmentId(), today());
     var document = resume == null ? null : pdf(resume);
     jdbc.update("""
@@ -179,6 +219,7 @@ public class RecruitmentService {
         """, id, profile.name(), profile.email(), profile.phone(), profile.education(), clean(input.degreeName()),
         document == null ? null : document.filename(), document == null ? null : document.content());
     audit(id, "Application submitted", "APPLIED");
+    discovery.applicationSubmitted(posting, trainee);
     return id;
   }
 
@@ -205,8 +246,7 @@ public class RecruitmentService {
     return jdbc.query(APPLICATIONS + filter, (rs, row) -> {
       long id = rs.getLong("job_application_id");
       long trainee = rs.getLong("trainee_id");
-      boolean showProfile = employer && consent.hasActiveConsent(trainee, "EMPLOYER_SHARING")
-          && consent.hasActiveConsent(trainee, "DATA_PROCESSING");
+      boolean showProfile = employer && canShare(trainee);
       var results = results(id);
       String status = rs.getString("status");
       var deadline = instant(rs, "deadline_utc");
@@ -225,8 +265,12 @@ public class RecruitmentService {
           showProfile ? rs.getString("phone") : null, showProfile ? rs.getString("education") : null,
           showProfile ? rs.getString("degree_name") : null, !employer || showProfile ? rs.getString("resume_name") : null,
           employer && posting != null && posting.stage().equals("SELECTION") && status.equals("IN_REVIEW"),
-          showProfile && rs.getBoolean("documents_verified"));
+          showProfile && rs.getBoolean("documents_verified"), showProfile ? discovery.history(trainee) : List.of());
     }, args);
+  }
+
+  private boolean canShare(long trainee) {
+    return consent.hasActiveConsent(trainee, "EMPLOYER_SHARING") && consent.hasActiveConsent(trainee, "DATA_PROCESSING");
   }
 
   private List<Recruitment.RoundResult> results(long application) {
