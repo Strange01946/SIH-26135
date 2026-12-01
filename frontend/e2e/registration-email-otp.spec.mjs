@@ -13,6 +13,9 @@ test('registration blocks missing grants and rejects wrong, expired, replaced an
     districtId: run.district, pincode: '110001' };
   const verify = (challengeId, code) => request.post(`${emailOtp}/verify`, { data: { challengeId, code } });
   const register = (data = input) => request.post(base + '/trainee', { data });
+  const unavailable = await request.post(emailOtp, { data: { kind: 'TRAINEE', username, email } });
+  expect(unavailable.status()).toBe(503);
+  expect(await unavailable.json()).toMatchObject({ code: 'REGISTRATION_OTP_UNAVAILABLE' });
   expect((await register()).status()).toBe(400);
   const organization = { username, email, password: run.password, stateId: run.state, districtId: run.district,
     contactPersonName: 'Synthetic contact', registrationNumber: run.id + '-otp', pincode: '110001' };

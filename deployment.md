@@ -2,14 +2,14 @@
 
 Deploy the Spring Boot API and the `SIH26135` MySQL database in the **same Railway project and environment**. Deploy the React frontend on **Vercel**. The browser calls the Railway API over HTTPS, and the API connects to MySQL over Railway’s private network.
 
-**Check your Railway plan first.** Registration and Forgot password currently send real OTPs through Gmail SMTP on port `587`. Railway permits outbound SMTP on **Pro and higher**. Free, Trial, and Hobby can host the API, but completing either OTP flow on those plans would require a backend change to use an HTTPS email provider. Configuring SendGrid for notifications alone does not switch the OTP code to SendGrid. [Railway outbound networking](https://docs.railway.com/networking/outbound-networking)
+**OTP email uses Gmail API over HTTPS.** Spring Boot generates, stores, and verifies the codes and uses one authorized Gmail mailbox to send them. This works with Railway’s outbound HTTPS on Free, Trial, and Hobby, subject to each plan’s hosting limits. The authorization is a one-time setup for your sender account. Trainees, providers, and employers receive OTPs in their own inboxes. [Gmail API sending](https://developers.google.com/workspace/gmail/api/guides/sending) · [Railway outbound networking](https://docs.railway.com/networking/outbound-networking)
 
 Commands labelled **PowerShell** run on your Windows computer. Commands labelled **MySQL Shell** run after you open `mysqlsh`. Replace values such as `YOUR_DB_PROXY_HOST` and the example domains with your own values.
 
 ## 1. Prepare the code and deployment credentials
 
 1. Review `git status --short` from `E:\project`. Commit the app changes you want to deploy, including new source files, the frontend lockfile, and database migrations. Push the commit to the GitHub branch you will select on both platforms. Check the commit on GitHub before importing the project.
-2. Keep database dumps, environment files, passwords, and keys outside the repository. Generate a **new Gmail app password** for Railway and revoke the one previously shared. Enable 2-Step Verification on the Gmail account if needed. [Google app passwords](https://support.google.com/accounts/answer/185833)
+2. Keep database dumps, environment files, and credentials outside the repository. Set up the sender OAuth credentials below. Revoke the old Gmail app password if it was used only for OTP delivery. [Google app passwords](https://support.google.com/accounts/answer/185833)
 3. Give the deployed super admin a new password and an email you control. If you are importing the original local admin, use the one-time password reset in step 5 before exposing the service. Use synthetic data for the college presentation, especially for identity documents, pay proofs, and resumes.
 4. Generate independent secrets on your computer and save them in a password manager. The following commands display them in your private terminal so you can copy them into Railway. Preserve the existing document key if you are transferring encrypted uploads.
 
@@ -21,6 +21,36 @@ node -p "require('node:crypto').randomBytes(32).toString('base64')"
 # SIH_TRAINEE_DOCUMENT_KEY, only for a database with no existing encrypted uploads
 node -p "require('node:crypto').randomBytes(32).toString('base64')"
 ```
+
+### Set up Gmail API for OTP email
+
+If you already have the OAuth client ID, client secret, and a working refresh token for the sender, go straight to step 5 below. Use the OAuth client and sender mailbox you authorized when you generated the refresh token.
+
+1. In Google Cloud Console, create or select a project you own. Go to **APIs & Services → Library**, search for **Gmail API**, and enable it. Then open **Google Auth Platform** and complete **Branding**, **Audience**, and **Data Access**. Set the app name and support email and add the send-only scope `https://www.googleapis.com/auth/gmail.send`. [Gmail API scopes](https://developers.google.com/workspace/gmail/api/auth/scopes)
+2. If Google offers **Personal** mode and only your own account will authorize the sender, use it. Otherwise, for a personal Gmail account, choose **External** and add the Gmail sender under **Test users** while you are in **Testing**. External Testing refresh tokens for `gmail.send` expire after **7 days**. For a longer-running deployment, use Personal mode where eligible or follow Google’s publishing and verification requirements for your selected audience. Users receiving OTPs are email recipients and do not authorize the OAuth client. [Google Auth Platform setup](https://support.google.com/cloud/answer/15544987) · [Google refresh token expiration](https://developers.google.com/identity/protocols/oauth2#expiration)
+3. Open **Google Auth Platform → Clients → Create client**. Choose **Web application**. Under **Authorized redirect URIs**, add `https://developers.google.com/oauthplayground`. Save the **Client ID** and **Client secret** in your password manager. This redirect is for getting the initial refresh token. Your Railway and Vercel URLs do not participate in the authorization flow. [Google web server OAuth](https://developers.google.com/identity/protocols/oauth2/web-server)
+4. Open **OAuth 2.0 Playground**. Click the gear icon, choose **Server-side** and **Offline** access if prompted, tick **Use your own OAuth credentials**, and enter your client ID and client secret. In Step 1, paste `https://www.googleapis.com/auth/gmail.send` into the scope box and choose **Authorize APIs**. Sign in as the Gmail mailbox you want to send from and grant the send permission. In Step 2, click **Exchange authorization code for tokens** and copy the **Refresh token**. Use your own client credentials for this exchange. [Google OAuth 2.0 Playground](https://developers.google.com/oauthplayground/)
+5. Use the following four values in **Railway → backend → Variables**. The backend obtains and refreshes access tokens automatically. Use the address of the Gmail account you authorized in step 4.
+
+   | Variable | Value |
+   | --- | --- |
+   | `GMAIL_API_CLIENT_ID` | Your Google OAuth client ID |
+   | `GMAIL_API_CLIENT_SECRET` | The same OAuth client’s secret |
+   | `GMAIL_API_REFRESH_TOKEN` | The refresh token for the sender mailbox |
+   | `GMAIL_API_FROM_EMAIL` | The Gmail address you authorized |
+
+   For a local test, set the same values in the PowerShell window that starts Spring Boot. Use PowerShell 7 for `-MaskInput`. Keep the OTP HMAC key configured as above. These values are scoped to that PowerShell session and the backend it launches. Set them again if you start the backend from a new terminal.
+
+   ```powershell
+   $env:GMAIL_API_CLIENT_ID = Read-Host 'Google OAuth client ID'
+   $env:GMAIL_API_CLIENT_SECRET = Read-Host 'Google OAuth client secret' -MaskInput
+   $env:GMAIL_API_REFRESH_TOKEN = Read-Host 'Gmail refresh token' -MaskInput
+   $env:GMAIL_API_FROM_EMAIL = Read-Host 'Authorized Gmail sender address'
+   ```
+
+### Local Gmail API verification
+
+Verified on **1 December 2026** using `SIH26135_TEST` and a real Gmail inbox. Trainee registration received both the first code and the resend. The browser rejected an incorrect and a replaced code, then completed registration with the new code. Forgot Password received its own email, updated the password, and rejected the old password and session. The first registration request returned HTTP `503`. The retry and resend succeeded. Use step 7 to verify delivery from the Railway deployment.
 
 ## 2. Prepare and export your local main database
 
@@ -154,19 +184,17 @@ Use the existing local main database, `SIH26135`, as the source. The app validat
    | `COMMUNICATION_PROVIDER_MODE` | `LIVE`, required for `SIH26135` |
    | `COMMUNICATION_LIVE_RECIPIENT_OVERRIDE_ENABLED` | `false` |
    | `COMMUNICATION_ALLOW_TEST_WEBHOOK_SIGNATURES` | `false` |
-   | `COMMUNICATION_EMAIL_PROVIDER_TYPE` | `SMTP` |
-   | `SMTP_HOST` | `smtp.gmail.com` |
-   | `SMTP_PORT` | `587` |
-   | `SMTP_USERNAME` | Your Gmail address |
-   | `SMTP_APP_PASSWORD` | Your new Gmail app password |
-   | `SMTP_FROM_EMAIL` | The same Gmail address |
-   | `SMTP_AUTH` | `true` |
-   | `SMTP_STARTTLS` | `true` |
+   | `GMAIL_API_CLIENT_ID` | Your Gmail API OAuth client ID from step 1 |
+   | `GMAIL_API_CLIENT_SECRET` | Your Gmail API OAuth client secret from step 1 |
+   | `GMAIL_API_REFRESH_TOKEN` | Gmail sender refresh token from step 1 |
+   | `GMAIL_API_FROM_EMAIL` | Authorized Gmail sender address |
+
+   Add all four Gmail values to the Railway **backend** service and apply the staged changes. Railway reads its own service variables when it deploys. Store the client secret and refresh token as backend secrets. [Railway service variables](https://docs.railway.com/variables)
 
    If your local `local-demo` backend generated the document key file at `%USERPROFILE%\.sih26135\trainee-documents.key`, it contains the raw bytes. In a private terminal, convert those bytes to Base64 with `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.sih26135\trainee-documents.key"))` and set that exact value on Railway. If local deployment used `SIH_TRAINEE_DOCUMENT_KEY` already, use that value instead. Keep a backup of the key with your secrets. [Railway variables and references](https://docs.railway.com/variables)
 
 4. Use the default Spring profile for deployment. Leave `SPRING_PROFILES_ACTIVE` unset and leave Swagger and Hibernate schema generation at their defaults. For a regular deployment, set `APP_BOOTSTRAP_SUPERADMIN_ENABLED=false` after step 5.
-5. If your exported database lacks the Communication Center’s dispatch tables, follow the [queue setup](#optional-communication-center-queue-setup) below. The registration and reset OTPs send directly over SMTP. For bulk file staging across API redeployments, attach a backend volume at `/data` and set `IMPORT_PIPELINE_STAGING_DIRECTORY=/data/imports`. Trainee documents and application resumes are stored in MySQL. [Railway volume mounts](https://docs.railway.com/volumes)
+5. If your exported database lacks the Communication Center’s dispatch tables, follow the [queue setup](#optional-communication-center-queue-setup) below. Account OTPs send directly through Gmail API. For bulk file staging across API redeployments, attach a backend volume at `/data` and set `IMPORT_PIPELINE_STAGING_DIRECTORY=/data/imports`. Trainee documents and application resumes are stored in MySQL. [Railway volume mounts](https://docs.railway.com/volumes)
 
 ## 5. Secure the super-admin account and publish the API
 
@@ -225,7 +253,12 @@ When Railway reports a healthy deployment, open **backend → Settings → Netwo
 
    Look for a successful response and `Access-Control-Allow-Origin` equal to your Vercel origin. In the browser’s Network tab, API requests should target the Railway hostname.
 3. In a private browser window, sign in with the secured super-admin account. Open Career Progression and Government MIS, and verify that the state and district lists load. Check provider and employer access with authorized demo accounts you control.
-4. Use an email you control to complete registration with a real OTP, then finish **Forgot password** for that test account and sign in with its new password. Confirm the email arrives in the recipient inbox. The readiness endpoint only checks application and database health. OTP attempts are rate-limited. If users share one limit behind the edge, review trusted proxy handling before public use. The OTP code reads the servlet remote address, so only use Railway’s documented client address header through a trusted proxy configuration. [Railway request headers](https://docs.railway.com/networking/public-networking/specs-and-limits) · [Spring Boot trusted proxy configuration](https://docs.spring.io/spring-boot/3.4/how-to/webserver.html)
+4. Use an email you control to verify delivery from the deployed Vercel app. Confirm an actual OTP arrives for each flow. The backend readiness check covers the application and database.
+
+   - **Trainee registration:** Request a code. Use **Resend** when the cooldown ends. Confirm both messages arrive, the first code is rejected, and the new code completes registration.
+   - **Forgot password:** Request a code for the test account, verify it, and choose a new password. Confirm the new password signs in and the old password is rejected.
+
+   OTP attempts are rate-limited. If users share one limit behind the edge, review trusted proxy handling before public use. The OTP code reads the servlet remote address, so only use Railway’s documented client address header through a trusted proxy configuration. [Railway request headers](https://docs.railway.com/networking/public-networking/specs-and-limits) · [Spring Boot trusted proxy configuration](https://docs.spring.io/spring-boot/3.4/how-to/webserver.html)
 5. Refresh a deep link such as `/forgot-password`. Scan a newly downloaded certificate QR from a phone and open it in an incognito window. Share a trainee profile card using its public link and open it while signed out. If you migrated uploaded documents, verify that an authorized reviewer can open a synthetic uploaded document after redeployment.
 
 ## Troubleshooting
@@ -237,7 +270,8 @@ When Railway reports a healthy deployment, open **backend → Settings → Netwo
 | Startup rejects `MOCK` or `DEMO` | Set `COMMUNICATION_PROVIDER_MODE=LIVE` on the backend and redeploy. |
 | Frontend login fails with a CORS error | Compare the browser origin to `SECURITY_CORS_ALLOWED_ORIGINS` exactly. Check `VITE_API_BASE_URL` and redeploy the service whose settings changed. |
 | Sign-in page opens but other routes 404 on refresh | Check that `frontend/vercel.json` is committed and that Vercel’s Root Directory is `frontend`. |
-| OTP delivery times out | Check the Railway plan and redeploy after a plan upgrade. Verify Gmail authentication, the sender address, and the app password. [Railway SMTP troubleshooting](https://docs.railway.com/networking/outbound-networking) |
+| OTP email is unavailable or missing | Verify all four `GMAIL_API_*` values are configured on the Railway backend and apply the changes. Check backend logs for the Google request stage and HTTP status. OAuth `400` or `401` during token exchange can mean the refresh token expired, was revoked, or belongs to a different OAuth client. Gmail send `403` can indicate a disabled API, missing `gmail.send` scope, permission issue, or Google quota. If Gmail accepted the email, check Spam and confirm the address. [Google token expiration](https://developers.google.com/identity/protocols/oauth2#expiration) · [Gmail API errors](https://developers.google.com/workspace/gmail/api/guides/handle-errors) |
+| Registration temporarily returns `503` | Check the backend logs for an HTTPS delivery error. If the request was transiently unavailable, wait for the 60-second resend cooldown and request a fresh code. Use the latest code. |
 | A previous upload will not decrypt | Verify the deployed `SIH_TRAINEE_DOCUMENT_KEY` matches the key that encrypted it. |
 | A QR code opens localhost or an obsolete URL | Set `CERTIFICATE_PUBLIC_ORIGIN` to the stable public frontend origin, redeploy the API and download a fresh PDF. Copy trainee profile links from the public frontend. |
 
@@ -321,4 +355,4 @@ ALTER TABLE communication_dispatch_jobs
   ADD COLUMN lease_version INT UNSIGNED NOT NULL DEFAULT 1 AFTER scheduled_at;
 ```
 
-Set `COMMUNICATION_QUEUE_WORKER_ENABLED=false` while queue setup is pending. Once the tables exist, set it to `true`, redeploy, and test configured channels with a consenting test recipient. Gmail is the email transport in this guide. SMS and WhatsApp delivery require separate provider variables if you intend to use those channels.
+Set `COMMUNICATION_QUEUE_WORKER_ENABLED=false` while queue setup is pending. Once the tables exist, set it to `true`, redeploy, and test configured channels with a consenting test recipient. The Communication Center has separate providers. To send queued notification emails over HTTPS, configure the existing SendGrid adapter with `COMMUNICATION_EMAIL_PROVIDER_TYPE=SENDGRID`, `SENDGRID_API_KEY`, and `SENDGRID_FROM_EMAIL`. SMS and WhatsApp use their own provider variables. The optional SMTP notification adapter requires Railway Pro or above. [Railway outbound networking](https://docs.railway.com/networking/outbound-networking)

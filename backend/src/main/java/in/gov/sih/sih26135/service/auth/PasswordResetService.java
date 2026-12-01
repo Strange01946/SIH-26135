@@ -60,7 +60,7 @@ public class PasswordResetService {
     } catch (RejectedExecutionException ex) {
       log.warn("Password reset delivery queue is full");
     }
-    // Every identifier gets the same response before account lookup or SMTP delivery.
+    // Every identifier gets the same response before account lookup or email delivery.
     return new PasswordReset.Challenge(id, RegistrationEmailVerification.CODE_TTL, RegistrationEmailVerification.RESEND_DELAY);
   }
 

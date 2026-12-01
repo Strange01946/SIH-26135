@@ -1,6 +1,6 @@
 package in.gov.sih.sih26135.service.auth;
 
-import in.gov.sih.sih26135.communication.provider.SmtpEmailProvider;
+import in.gov.sih.sih26135.communication.provider.GmailAccountCodeSender;
 import in.gov.sih.sih26135.dto.auth.PasswordReset;
 import in.gov.sih.sih26135.dto.registration.RegistrationEmailOtp;
 import in.gov.sih.sih26135.dto.registration.RegistrationEmailOtp.Kind;
@@ -54,11 +54,11 @@ public class RegistrationEmailVerification {
   private final JdbcTemplate jdbc;
   private final TransactionTemplate transactions;
   private final UserRepository users;
-  private final SmtpEmailProvider mail;
+  private final GmailAccountCodeSender mail;
   private final SecretKeySpec key;
 
   public RegistrationEmailVerification(JdbcTemplate jdbc, PlatformTransactionManager manager, UserRepository users,
-      SmtpEmailProvider mail, @Value("${registration.email-otp.hmac-key:}") String configuredKey) {
+      GmailAccountCodeSender mail, @Value("${registration.email-otp.hmac-key:}") String configuredKey) {
     this.jdbc = jdbc;
     this.users = users;
     this.mail = mail;
@@ -71,7 +71,7 @@ public class RegistrationEmailVerification {
 
   public RegistrationEmailOtp.Challenge send(RegistrationEmailOtp.Request request, String remoteAddress) {
     requireKey();
-    if (!mail.registrationDeliveryConfigured()) throw unavailable();
+    if (!mail.isConfigured()) throw unavailable();
     String email = normalize(request.email());
     if (request.username().strip().length() < 3) throw new OtpError(HttpStatus.BAD_REQUEST, "REGISTRATION_OTP_USERNAME");
     byte[] emailKey = digest("email", email);
@@ -84,7 +84,7 @@ public class RegistrationEmailVerification {
 
   void requestResetDelivery(User account, String address, UUID challenge) {
     requireKey();
-    if (!mail.registrationDeliveryConfigured()) throw unavailable();
+    if (!mail.isConfigured()) throw unavailable();
     String email = normalize(account.getEmail());
     byte[] emailKey = digest("password-reset-account", account.getId().toString());
     byte[] binding = resetBinding(account);
@@ -106,9 +106,11 @@ public class RegistrationEmailVerification {
     try {
       if (purpose == Purpose.REGISTRATION) mail.sendRegistrationCode(email, code, id);
       else mail.sendPasswordResetCode(email, code, id);
-    } catch (jakarta.mail.MessagingException | java.io.UnsupportedEncodingException | RuntimeException deliveryError) {
+    } catch (RuntimeException deliveryError) {
       jdbc.update("UPDATE registration_otp_challenges SET state='FAILED' WHERE challenge_id=? AND state='PENDING'", id);
-      log.warn("Account email delivery failed for {} ({})", purpose, deliveryError.getClass().getSimpleName());
+      String summary = deliveryError instanceof GmailAccountCodeSender.DeliveryException
+          ? deliveryError.getMessage() : deliveryError.getClass().getSimpleName();
+      log.warn("Account email delivery failed for {} ({})", purpose, summary);
       throw unavailable();
     }
     int updated = jdbc.update("""

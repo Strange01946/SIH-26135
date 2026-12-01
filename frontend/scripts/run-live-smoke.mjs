@@ -111,6 +111,8 @@ try {
       '--spring.jpa.hibernate.ddl-auto=validate', '--communication.mode=MOCK', '--communication.queue.worker-enabled=false',
       '--career.followup.automatic-enabled=false',
       '--communication.allow-test-webhook-signatures=false', '--security.jwt.access-token-expiration-ms=' + ttlMs,
+      '--registration.email-otp.gmail.client-id=', '--registration.email-otp.gmail.client-secret=',
+      '--registration.email-otp.gmail.refresh-token=', '--registration.email-otp.gmail.from-email=',
       '--server.tomcat.basedir=' + join(workspace, 'tomcat'),
       '--import-pipeline.staging-directory=' + join(workspace, 'imports'),
     ], backend, {
