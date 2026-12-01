@@ -1,0 +1,486 @@
+{
+  "source": "100_Tech_Job_Roles_Skill_Levels.xlsx, Tech Job Roles!A4:G104",
+  "levels": ["AWARENESS", "BASIC", "INTERMEDIATE", "ADVANCED", "EXPERT"],
+  "roles": [
+    {"code":"TECH-ROLE-001","name":"Software Development Engineer","levels":[["AI/ML","Kubernetes"],["Cloud","HLD","CI/CD"],["OS","CN","DBMS","Git","testing","LLD"],["Programming","DSA","OOP","debugging"],["Software engineering"]]},
+    {"code":"TECH-ROLE-002","name":"Backend Developer","levels":[["Service mesh","AI integration"],["Kubernetes","Kafka","gRPC"],["Docker","Redis","Linux","CI/CD","HLD"],["Backend framework","SQL","REST","authentication","LLD"],["Backend architecture"]]},
+    {"code":"TECH-ROLE-003","name":"Frontend Developer","levels":[["WebAssembly","micro-frontends"],["Node.js","SQL","CI/CD"],["TypeScript","Git","REST","testing","accessibility"],["HTML","CSS","JavaScript","React/Angular/Vue","state management"],["Frontend architecture"]]},
+    {"code":"TECH-ROLE-004","name":"Full Stack Developer","levels":[["Kubernetes","distributed systems"],["Cloud","Kafka","HLD"],["Docker","TypeScript","security","testing","CI/CD"],["Frontend","backend","SQL","REST APIs"],["Full-stack architecture"]]},
+    {"code":"TECH-ROLE-005","name":"Java Developer","levels":[["GraalVM","Kubernetes"],["Kafka","cloud","JVM tuning"],["Maven","JUnit","JDBC","Hibernate","concurrency"],["Core Java","OOP","collections","Spring Boot","SQL"],["Java internals"]]},
+    {"code":"TECH-ROLE-006","name":"Python Developer","levels":[["Cython","distributed computing"],["Cloud","Kubernetes","Celery"],["Docker","Linux","Pytest","ORM","async programming"],["Python","OOP","Django/FastAPI/Flask","SQL"],["Python internals"]]},
+    {"code":"TECH-ROLE-007","name":".NET Developer","levels":[["Service mesh","distributed systems"],["Blazor","SignalR","Docker"],["Azure","xUnit","authentication","Entity Framework"],["C#","ASP.NET Core","LINQ","SQL Server"],[".NET architecture"]]},
+    {"code":"TECH-ROLE-008","name":"Node.js Developer","levels":[["Kubernetes","service mesh"],["Kafka","serverless","GraphQL"],["TypeScript","Redis","Jest","Docker"],["JavaScript","Node.js","Express/NestJS","asynchronous programming"],["Node.js internals"]]},
+    {"code":"TECH-ROLE-009","name":"PHP Developer","levels":[["Kubernetes","microservices"],["Cloud","Docker","queues"],["Composer","PHPUnit","JavaScript","caching","security"],["PHP","Laravel/Symfony","MySQL","APIs"],["PHP application architecture"]]},
+    {"code":"TECH-ROLE-010","name":"API Integration Engineer","levels":[["Service mesh","distributed systems"],["gRPC","Kubernetes","SOAP"],["GraphQL","message queues","monitoring","OpenAPI"],["REST","HTTP","JSON","OAuth","webhooks","API testing"],["Enterprise API integration"]]},
+    {"code":"TECH-ROLE-011","name":"Android Developer","levels":[["Android kernel","NDK"],["CI/CD","Bluetooth"],["Firebase","Room","testing","REST","coroutines"],["Kotlin","Android SDK","Compose","MVVM","lifecycle"],["Android architecture"]]},
+    {"code":"TECH-ROLE-012","name":"iOS Developer","levels":[["Metal","ARKit"],["Objective-C","CI/CD"],["Core Data","XCTest","networking","concurrency"],["Swift","SwiftUI/UIKit","Xcode","memory management"],["iOS architecture"]]},
+    {"code":"TECH-ROLE-013","name":"Flutter Developer","levels":[["Native OS internals"],["Kotlin","Swift","CI/CD"],["Firebase","REST","testing","local storage"],["Dart","Flutter","widgets","state management"],["Flutter architecture"]]},
+    {"code":"TECH-ROLE-014","name":"React Native Developer","levels":[["Mobile OS internals"],["Kotlin","Swift"],["TypeScript","native debugging","testing","APIs"],["JavaScript","React Native","React","navigation","state management"],["Cross-platform architecture"]]},
+    {"code":"TECH-ROLE-015","name":"Desktop Application Developer","levels":[["GPU computing"],["Cloud","networking"],["Databases","installers","multithreading","debugging"],["C++/C#/Java","GUI frameworks","OOP"],["Desktop software architecture"]]},
+    {"code":"TECH-ROLE-016","name":"Systems Software Engineer","levels":[["FPGA","GPU programming"],["Compiler construction"],["Linux internals","IPC","networking","assembly","profiling"],["C/C++/Rust","OS","memory management","concurrency"],["Low-level systems programming"]]},
+    {"code":"TECH-ROLE-017","name":"Embedded Systems Engineer","levels":[["FPGA","cloud IoT"],["Python","embedded Linux"],["CAN","RTOS","interrupts","timers"],["C/C++","microcontrollers","electronics","UART","SPI","I2C"],["Embedded system design"]]},
+    {"code":"TECH-ROLE-018","name":"Firmware Engineer","levels":[["Cloud","IoT platforms"],["OTA updates","Python"],["RTOS","secure boot","assembly","memory optimization"],["C","registers","device drivers","bootloaders","JTAG"],["Firmware architecture"]]},
+    {"code":"TECH-ROLE-019","name":"Game Developer","levels":[["AR/VR","custom engines"],["Multiplayer networking","AI"],["Animation","shaders","optimization","3D modelling"],["C++/C#","Unity/Unreal","game physics","mathematics"],["Game engine development"]]},
+    {"code":"TECH-ROLE-020","name":"IoT Engineer","levels":[["Digital twins","edge AI"],["LoRaWAN","Kubernetes"],["Cloud IoT","CoAP","security","embedded Linux"],["Sensors","microcontrollers","C/Python","MQTT","networking"],["IoT architecture"]]},
+    {"code":"TECH-ROLE-021","name":"Data Analyst","levels":[["Deep learning","Kubernetes"],["ML","cloud computing"],["Python","Pandas","NumPy","statistics","business analytics"],["Excel","SQL","Power BI/Tableau","data cleaning","visualization"],["Analytical problem-solving"]]},
+    {"code":"TECH-ROLE-022","name":"Business Intelligence Developer","levels":[["Deep learning","streaming"],["Python","Spark","cloud"],["ETL","data warehouses","Power Query"],["SQL","DAX","Power BI/Tableau","data modelling"],["BI architecture"]]},
+    {"code":"TECH-ROLE-023","name":"Data Scientist","levels":[["Kubernetes","distributed infrastructure"],["MLOps","cloud","Docker"],["Deep learning","SQL","A/B testing","NLP"],["Python","statistics","probability","ML","feature engineering","EDA"],["Statistical modelling"]]},
+    {"code":"TECH-ROLE-024","name":"Data Engineer","levels":[["Deep learning","GPU computing"],["Kubernetes","Flink"],["Docker","cloud","Kafka","Spark","Airflow"],["Python","SQL","ETL/ELT","data pipelines","data modelling"],["Data pipeline architecture"]]},
+    {"code":"TECH-ROLE-025","name":"Big Data Engineer","levels":[["Deep learning","CUDA"],["Kubernetes","Terraform"],["Kafka","Hive","cloud storage","Flink"],["Spark","Hadoop","Scala/Python","SQL","distributed computing"],["Distributed data processing"]]},
+    {"code":"TECH-ROLE-026","name":"Analytics Engineer","levels":[["ML","Kubernetes"],["Streaming","Docker"],["Python","Airflow","BI tools","Git","data testing"],["SQL","dbt","data modelling","warehouses"],["Analytics architecture"]]},
+    {"code":"TECH-ROLE-027","name":"Database Administrator","levels":[["ML","blockchain"],["Kubernetes","NoSQL"],["Linux","scripting","replication","cloud migration","sharding"],["SQL","indexing","backup","recovery","database security","performance tuning"],["Database administration"]]},
+    {"code":"TECH-ROLE-028","name":"Database Developer","levels":[["Distributed computing","AI"],["Cloud","NoSQL"],["ETL","database testing","transactions"],["SQL","stored procedures","indexing","normalization","query optimization"],["Database programming"]]},
+    {"code":"TECH-ROLE-029","name":"Data Architect","levels":[["AI model training","GPU computing"],["Programming frameworks"],["Cloud","Kafka","Spark","lakehouse","data security"],["Data warehouses","distributed databases","governance","data modelling"],["Enterprise data architecture"]]},
+    {"code":"TECH-ROLE-030","name":"Data Governance Specialist","levels":[["ML","distributed systems"],["Python","cloud"],["SQL","data catalogues","MDM","auditing"],["Data quality","metadata","lineage","privacy","governance policies"],["Data governance strategy"]]},
+    {"code":"TECH-ROLE-031","name":"Machine Learning Engineer","levels":[["FPGA","distributed GPU infrastructure"],["Kubernetes","CUDA","cloud"],["SQL","APIs","Docker","model deployment","PyTorch/TensorFlow"],["Python","mathematics","statistics","ML algorithms","model evaluation"],["ML system design"]]},
+    {"code":"TECH-ROLE-032","name":"AI Engineer","levels":[["AI hardware design"],["Kubernetes","CUDA"],["LLMs","RAG","vector databases","cloud","AI safety"],["Python","deep learning","PyTorch","model integration","AI APIs","evaluation"],["AI system architecture"]]},
+    {"code":"TECH-ROLE-033","name":"Generative AI / LLM Engineer","levels":[["Custom AI chips"],["CUDA","distributed training"],["Fine-tuning","quantization","RLHF","Docker","agent frameworks"],["Python","transformers","LLMs","RAG","embeddings","prompt engineering","vector databases","evaluation"],["Generative AI architecture"]]},
+    {"code":"TECH-ROLE-034","name":"NLP Engineer","levels":[["Robotics","computer vision"],["Cloud","Kubernetes"],["Information retrieval","linguistic fundamentals","deployment","multilingual modelling"],["Python","NLP","transformers","Hugging Face","PyTorch","embeddings"],["Language modelling"]]},
+    {"code":"TECH-ROLE-035","name":"Computer Vision Engineer","levels":[["NLP","blockchain"],["CUDA","embedded systems"],["Object tracking","edge deployment","3D vision","optimization"],["Python","OpenCV","CNNs","vision transformers","detection","segmentation"],["Computer vision systems"]]},
+    {"code":"TECH-ROLE-036","name":"MLOps Engineer","levels":[["AI hardware design"],["CUDA","advanced mathematics"],["Terraform","Kubernetes","cloud","feature stores","ML algorithms"],["Python","Docker","Linux","CI/CD","MLflow","model serving","monitoring"],["ML infrastructure"]]},
+    {"code":"TECH-ROLE-037","name":"AI Research Scientist","levels":[["Product management"],["Cloud deployment","DevOps"],["CUDA","distributed training","MLOps"],["Linear algebra","calculus","probability","PyTorch/JAX","optimization","research methodology"],["Deep learning research"]]},
+    {"code":"TECH-ROLE-038","name":"Robotics Software Engineer","levels":[["Blockchain","web development"],["FPGA","reinforcement learning"],["OpenCV","SLAM","sensor fusion","simulation"],["C++","Python","ROS2","control systems","kinematics"],["Autonomous robotics"]]},
+    {"code":"TECH-ROLE-039","name":"Speech AI Engineer","levels":[["Robotics","blockchain"],["Cloud","embedded programming"],["Phonetics","transformers","multilingual speech","deployment"],["Python","digital signal processing","audio processing","ASR","TTS","deep learning"],["Speech modelling"]]},
+    {"code":"TECH-ROLE-040","name":"Recommendation Systems Engineer","levels":[["Robotics","computer vision"],["Reinforcement learning","Kubernetes"],["Spark","embeddings","retrieval","A/B testing","deep learning"],["Python","SQL","statistics","ranking algorithms","collaborative filtering"],["Recommendation algorithms"]]},
+    {"code":"TECH-ROLE-041","name":"DevOps Engineer","levels":[["AI/ML","eBPF"],["DSA","HLD","service mesh"],["Kubernetes","Terraform","Ansible","GitOps","monitoring","security"],["Linux","Git","Bash/Python","Docker","CI/CD","AWS/Azure/GCP","networking"],["DevOps architecture"]]},
+    {"code":"TECH-ROLE-042","name":"Cloud Engineer","levels":[["ML","blockchain"],["Kubernetes","software design"],["Docker","Terraform","scripting","monitoring","cost optimization"],["AWS/Azure/GCP","Linux","IAM","networking","cloud compute and storage"],["Cloud infrastructure"]]},
+    {"code":"TECH-ROLE-043","name":"Cloud Architect","levels":[["AI model development"],["Programming frameworks"],["Kubernetes","Terraform","CI/CD","cost optimization"],["Cloud services","networking","IAM","scalability","disaster recovery","security","distributed systems"],["Cloud architecture"]]},
+    {"code":"TECH-ROLE-044","name":"Site Reliability Engineer","levels":[["ML research","FPGA"],["Service mesh","eBPF"],["Kubernetes","Terraform","chaos engineering","load testing","distributed systems"],["Linux","automation","observability","networking","incident response","SLI/SLO"],["Reliability engineering"]]},
+    {"code":"TECH-ROLE-045","name":"Platform Engineer","levels":[["AI model training"],["Frontend","service mesh"],["GitOps","APIs","Backstage","observability","security"],["Kubernetes","Docker","Terraform","CI/CD","cloud","developer platforms"],["Platform architecture"]]},
+    {"code":"TECH-ROLE-046","name":"Infrastructure Engineer","levels":[["ML","application development"],["Kubernetes","programming"],["Cloud","Ansible","Terraform","monitoring","backup"],["Linux/Windows Server","networking","storage","virtualization","security"],["Infrastructure architecture"]]},
+    {"code":"TECH-ROLE-047","name":"Kubernetes Engineer","levels":[["AI/ML","blockchain"],["Application development","Go"],["Argo CD","Prometheus","CNI","ingress","cluster security","operators"],["Kubernetes","Docker","Helm","Linux","networking","YAML"],["Container orchestration"]]},
+    {"code":"TECH-ROLE-048","name":"Cloud Security Engineer","levels":[["ML research"],["Application development","Kubernetes operators"],["Terraform","SIEM","CSPM","incident response","container security"],["Cloud security","IAM","networking","encryption","access policies"],["Cloud security architecture"]]},
+    {"code":"TECH-ROLE-049","name":"DevSecOps Engineer","levels":[["ML","blockchain"],["Application frameworks"],["Terraform","Kubernetes","SBOM","IAM","policy as code"],["CI/CD","Docker","Linux","SAST","DAST","secrets management","dependency scanning"],["Software supply-chain security"]]},
+    {"code":"TECH-ROLE-050","name":"Build and Release Engineer","levels":[["AI/ML","distributed databases"],["Kubernetes","cloud architecture"],["Docker","artifact repositories","Bazel","testing automation"],["Git","Jenkins/GitHub Actions","Maven/Gradle","scripting","release management"],["Build and release architecture"]]},
+    {"code":"TECH-ROLE-051","name":"Cybersecurity Analyst","levels":[["Blockchain","AI security"],["Programming","reverse engineering"],["Python","vulnerability assessment","IDS/IPS","incident response"],["Networking","Linux","Windows","SIEM","log analysis","security fundamentals"],["Security analysis"]]},
+    {"code":"TECH-ROLE-052","name":"SOC Analyst","levels":[["Cryptographic research"],["Python","malware analysis"],["EDR","MITRE ATT&CK","scripting","threat hunting"],["SIEM","log analysis","network security","threat detection","incident triage"],["Security operations"]]},
+    {"code":"TECH-ROLE-053","name":"Penetration Tester","levels":[["Hardware security"],["Assembly","reverse engineering"],["Python","Active Directory","API security","reporting"],["Linux","networking","HTTP","OWASP","Burp Suite","Nmap","vulnerability testing"],["Authorized security assessment"]]},
+    {"code":"TECH-ROLE-054","name":"Application Security Engineer","levels":[["Hardware security","FPGA"],["Assembly","binary analysis"],["CI/CD security","SAST/DAST","cloud","cryptography"],["Secure coding","OWASP","threat modelling","API security","authentication","code review"],["Application security architecture"]]},
+    {"code":"TECH-ROLE-055","name":"Digital Forensics Analyst","levels":[["Blockchain","AI/ML"],["Reverse engineering","cloud"],["Python","Autopsy","Volatility","mobile and network forensics"],["File systems","OS internals","evidence handling","disk and memory analysis"],["Digital forensic investigation"]]},
+    {"code":"TECH-ROLE-056","name":"Malware Analyst","levels":[["Web development"],["Cloud","networking automation"],["Python","sandbox analysis","Ghidra/IDA","debugging"],["Assembly","C/C++","OS internals","reverse engineering","malware analysis"],["Binary analysis"]]},
+    {"code":"TECH-ROLE-057","name":"Incident Response Engineer","levels":[["AI research"],["Reverse engineering"],["Cloud security","Python","threat intelligence","automation"],["SIEM","EDR","networking","forensics","incident handling","containment"],["Cyber incident management"]]},
+    {"code":"TECH-ROLE-058","name":"Threat Intelligence Analyst","levels":[["Quantum computing"],["Reverse engineering","programming"],["Python","SIEM","malware fundamentals","STIX/TAXII"],["OSINT","MITRE ATT&CK","threat research","intelligence analysis","reporting"],["Cyber threat intelligence"]]},
+    {"code":"TECH-ROLE-059","name":"IAM Engineer","levels":[["AI/ML","blockchain"],["Kubernetes","application development"],["LDAP","Python","cloud IAM","RBAC","identity governance"],["OAuth","OIDC","SAML","Active Directory","authentication","authorization"],["Identity architecture"]]},
+    {"code":"TECH-ROLE-060","name":"GRC Analyst","levels":[["AI/ML","software architecture"],["Python","SQL"],["NIST frameworks","privacy","Excel","cloud security","control testing"],["Governance","risk assessment","compliance","ISO 27001","auditing","policies"],["Enterprise technology risk management"]]},
+    {"code":"TECH-ROLE-061","name":"Network Engineer","levels":[["AI/ML","blockchain"],["Python","SDN","cloud"],["OSPF","BGP","firewalls","VPN","Wireshark","Linux"],["TCP/IP","subnetting","OSI","routing","switching","VLANs","Cisco IOS"],["Network engineering"]]},
+    {"code":"TECH-ROLE-062","name":"Network Architect","levels":[["ML research"],["Programming","scripting"],["SDN","cloud networking","automation","load balancing","segment routing"],["BGP","OSPF","MPLS","network design","security","scalability"],["Enterprise network architecture"]]},
+    {"code":"TECH-ROLE-063","name":"SDN Engineer","levels":[["AI/ML","optical networking"],["P4","eBPF"],["Mininet","VXLAN","Open vSwitch","NETCONF","YANG"],["TCP/IP","OpenFlow","Python","Linux","SDN controllers","virtualization"],["Programmable networking"]]},
+    {"code":"TECH-ROLE-064","name":"Network Automation Engineer","levels":[["AI research"],["Go","custom controllers"],["Nornir","Terraform","YANG","testing","CI/CD"],["Python","networking","Ansible","APIs","Git","NETCONF"],["Network automation architecture"]]},
+    {"code":"TECH-ROLE-065","name":"NOC Engineer","levels":[["AI/ML","SDN internals"],["Cloud","automation"],["Linux","SNMP","Wireshark","scripting","incident management"],["TCP/IP","monitoring","troubleshooting","routing","ticketing"],["Network operations"]]},
+    {"code":"TECH-ROLE-066","name":"System Administrator","levels":[["AI/ML","blockchain"],["Kubernetes","programming"],["Ansible","backup","virtualization","Active Directory","security"],["Linux/Windows Server","networking","user management","Bash/PowerShell"],["Systems administration"]]},
+    {"code":"TECH-ROLE-067","name":"IT Support Engineer","levels":[["Distributed systems","AI/ML"],["Cloud","scripting"],["Active Directory","ticketing","remote support","security"],["OS troubleshooting","hardware","networking","software installation","communication"],["Technical troubleshooting"]]},
+    {"code":"TECH-ROLE-068","name":"Storage Engineer","levels":[["AI/ML","blockchain"],["Kubernetes","programming"],["Linux","iSCSI","Fibre Channel","distributed storage"],["SAN","NAS","RAID","file systems","storage networking","backup"],["Storage architecture"]]},
+    {"code":"TECH-ROLE-069","name":"Virtualization Engineer","levels":[["AI/ML","blockchain"],["Kubernetes","programming"],["Cloud","backup","Linux","PowerShell","high availability"],["VMware/Hyper-V/KVM","virtual machines","networking","storage"],["Virtualization architecture"]]},
+    {"code":"TECH-ROLE-070","name":"Telecom Engineer","levels":[["Web development","blockchain"],["Python","SDN","cloud"],["LTE/5G","optical fibre","Open RAN","routing","network troubleshooting"],["Telecommunications","RF","cellular networks","signal processing"],["Telecommunications architecture"]]},
+    {"code":"TECH-ROLE-071","name":"Manual QA Engineer","levels":[["Kubernetes","distributed systems"],["Programming","Selenium","performance testing"],["SQL","Postman","API testing","Agile"],["SDLC","STLC","test cases","functional testing","regression testing","bug reporting","Jira"],["Software quality assurance"]]},
+    {"code":"TECH-ROLE-072","name":"Automation Test Engineer","levels":[["Distributed systems","AI testing"],["Kubernetes","HLD"],["SQL","Docker","CI/CD","API testing","reporting"],["Java/Python/JS","Selenium/Playwright","TestNG/Pytest","Git"],["Test automation architecture"]]},
+    {"code":"TECH-ROLE-073","name":"SDET","levels":[["AI model development"],["Kubernetes","chaos engineering"],["Docker","databases","CI/CD","mocking","performance testing"],["Programming","DSA","OOP","test framework development","API automation","LLD"],["Quality engineering"]]},
+    {"code":"TECH-ROLE-074","name":"Performance Test Engineer","levels":[["AI/ML","FPGA"],["Kubernetes","HLD"],["SQL","Linux","cloud","profiling","Grafana"],["JMeter/k6/LoadRunner","HTTP","load testing","metrics","bottleneck analysis"],["Performance engineering"]]},
+    {"code":"TECH-ROLE-075","name":"API Test Engineer","levels":[["Blockchain","AI/ML"],["gRPC","GraphQL"],["SQL","CI/CD","contract testing","mocking"],["REST","HTTP","JSON","Postman","REST Assured","authentication","API automation"],["API quality engineering"]]},
+    {"code":"TECH-ROLE-076","name":"Mobile QA Engineer","levels":[["Mobile kernel internals"],["Mobile security","cloud"],["Java/Python","ADB","Xcode","APIs","CI/CD"],["Appium","Android/iOS testing","device testing","test design"],["Mobile testing architecture"]]},
+    {"code":"TECH-ROLE-077","name":"Accessibility Test Engineer","levels":[["Cloud architecture","AI/ML"],["Backend development","programming"],["CSS","JavaScript","Axe","automation"],["WCAG","HTML","ARIA","keyboard navigation","screen readers","accessibility auditing"],["Digital accessibility"]]},
+    {"code":"TECH-ROLE-078","name":"Data Quality Engineer","levels":[["Deep learning","AI research"],["Kubernetes","anomaly detection"],["Spark","Airflow","dbt","Great Expectations"],["SQL","Python","ETL testing","data validation","data quality metrics"],["Data quality architecture"]]},
+    {"code":"TECH-ROLE-079","name":"Embedded Software Test Engineer","levels":[["Web development","AI/ML"],["FPGA","cloud"],["Python","RTOS","CAN","hardware-in-the-loop testing"],["C/C++","embedded systems","hardware testing","debugging","test design"],["Embedded system verification"]]},
+    {"code":"TECH-ROLE-080","name":"Test Architect","levels":[["AI research","hardware design"],["Specialized testing technologies"],["Cloud","security testing","distributed systems","performance testing","leadership"],["Programming","system design","automation frameworks","CI/CD","testing strategy"],["Enterprise testing architecture"]]},
+    {"code":"TECH-ROLE-081","name":"SAP Technical Consultant","levels":[["AI/ML","Kubernetes"],["JavaScript","cloud"],["SAP BTP","CDS views","OData","Fiori","integration"],["SAP ecosystem","ABAP","S/4HANA","SQL","business processes"],["SAP architecture"]]},
+    {"code":"TECH-ROLE-082","name":"Salesforce Developer","levels":[["Kubernetes","distributed systems"],["Cloud infrastructure","MuleSoft"],["JavaScript","REST APIs","Salesforce Flow","security","testing"],["Apex","SOQL","Salesforce platform","LWC","data modelling"],["Salesforce architecture"]]},
+    {"code":"TECH-ROLE-083","name":"ServiceNow Developer","levels":[["AI/ML","Kubernetes"],["Python","cloud infrastructure"],["REST APIs","CMDB","Flow Designer","access controls","ITOM"],["JavaScript","ServiceNow","Glide APIs","ITSM","workflow development"],["ServiceNow architecture"]]},
+    {"code":"TECH-ROLE-084","name":"RPA Developer","levels":[["Deep learning","distributed systems"],["ML","cloud computing"],["Python","SQL","APIs","OCR","process mining"],["UiPath/Automation Anywhere","workflow design","debugging","process automation"],["Enterprise automation"]]},
+    {"code":"TECH-ROLE-085","name":"Low-Code Developer","levels":[["Distributed systems","Kubernetes"],["Python","cloud"],["JavaScript","REST APIs","custom connectors","security"],["Power Apps/OutSystems/Mendix","databases","workflows","Power Automate"],["Low-code application architecture"]]},
+    {"code":"TECH-ROLE-086","name":"Mainframe Developer","levels":[["AI/ML","Kubernetes"],["Java","cloud"],["CICS","VSAM","SQL","debugging","integration"],["COBOL","JCL","z/OS","DB2","batch processing"],["Mainframe architecture"]]},
+    {"code":"TECH-ROLE-087","name":"Blockchain Developer","levels":[["Quantum computing"],["Zero-knowledge proofs","DevOps"],["JavaScript","Ethereum tooling","testing","contract security"],["Solidity/Rust","smart contracts","cryptography","blockchain","Web3"],["Blockchain protocol development"]]},
+    {"code":"TECH-ROLE-088","name":"AR/VR Developer","levels":[["Blockchain","cloud architecture"],["SLAM","computer vision"],["OpenXR","shaders","3D modelling","optimization"],["Unity/Unreal","C#/C++","3D mathematics","spatial interaction"],["Immersive application development"]]},
+    {"code":"TECH-ROLE-089","name":"Quantitative Developer","levels":[["Web development","blockchain"],["CUDA","FPGA","cloud"],["Financial markets","Linux","multithreading","networking"],["C++/Python","DSA","probability","statistics","numerical methods","optimization"],["Quantitative computing"]]},
+    {"code":"TECH-ROLE-090","name":"GIS Developer","levels":[["Blockchain","robotics"],["Machine learning","cloud"],["PostGIS","GeoJSON","web mapping","remote sensing"],["Python","GIS","spatial databases","QGIS/ArcGIS","spatial analysis"],["Geospatial system development"]]},
+    {"code":"TECH-ROLE-091","name":"UI Designer","levels":[["Backend","cloud","AI/ML"],["HTML","CSS","JavaScript"],["Accessibility","prototyping","responsive design","motion design"],["Figma","typography","color theory","layout","visual hierarchy","design systems"],["Visual interface design"]]},
+    {"code":"TECH-ROLE-092","name":"UX Designer","levels":[["Backend","cloud"],["HTML","CSS","statistics"],["Figma","accessibility","interaction design","analytics"],["User research","wireframing","prototyping","usability testing","information architecture"],["User experience design"]]},
+    {"code":"TECH-ROLE-093","name":"UX Researcher","levels":[["Software architecture","cloud"],["SQL","Python"],["Statistics","survey design","product analytics","experimentation"],["User interviews","research methodology","usability testing","qualitative analysis"],["User experience research"]]},
+    {"code":"TECH-ROLE-094","name":"Business Analyst","levels":[["Cloud","AI/ML"],["Python","programming"],["SQL","Excel","UML","BPMN","Agile","Jira"],["Requirements gathering","business processes","documentation","stakeholder communication"],["Business analysis"]]},
+    {"code":"TECH-ROLE-095","name":"Technical Product Manager","levels":[["ML internals","Kubernetes"],["Programming","cloud"],["APIs","SQL","UX","Agile","system design"],["Product strategy","requirements","prioritization","product metrics","communication"],["Technical product strategy"]]},
+    {"code":"TECH-ROLE-096","name":"Technical Program Manager","levels":[["AI model development"],["Programming","databases"],["Cloud","system design","Agile","budgeting","metrics"],["Project planning","risk management","dependency management","SDLC","communication"],["Technical program management"]]},
+    {"code":"TECH-ROLE-097","name":"Software Architect","levels":[["Quantum computing","specialized AI"],["Domain-specific frameworks"],["Kubernetes","DevOps","cloud","observability","messaging"],["HLD","LLD","design patterns","databases","security","scalability","distributed systems"],["Software architecture"]]},
+    {"code":"TECH-ROLE-098","name":"Solutions Architect","levels":[["Specialized ML","quantum computing"],["Frontend development"],["Programming","databases","cost estimation","presentation"],["Cloud","networking","security","system integration","requirement analysis","system design"],["Enterprise solution architecture"]]},
+    {"code":"TECH-ROLE-099","name":"Engineering Manager","levels":[["Emerging specialized technologies"],["Financial modelling"],["Agile","budgeting","hiring","performance management","system design"],["Software engineering","technical leadership","team management","delivery planning"],["Engineering leadership"]]},
+    {"code":"TECH-ROLE-100","name":"Technical Writer","levels":[["AI/ML","distributed systems"],["Programming","CSS","Linux"],["Git","OpenAPI","HTML","API documentation","docs-as-code"],["English","technical writing","Markdown","research","information organization"],["Technical communication"]]}
+  ],
+  "roleAliases": {
+    "Software Development Engineer": [
+      "SDE",
+      "Software Developer",
+      "Software Engineer"
+    ],
+    "Backend Developer": [
+      "Backend Dev",
+      "Back End Developer"
+    ],
+    "Frontend Developer": [
+      "Frontend Dev",
+      "Front End Developer"
+    ],
+    "Full Stack Developer": [
+      "Fullstack Developer",
+      "Full Stack Dev"
+    ],
+    "Java Developer": [
+      "Java",
+      "Java Backend Developer",
+      "Java Backend Dev",
+      "Java Programmer"
+    ],
+    "Python Developer": [
+      "Python",
+      "Python Backend Developer",
+      "Python Dev",
+      "Python Programmer"
+    ],
+    ".NET Developer": [
+      "Dotnet Developer",
+      "C# Developer"
+    ],
+    "Node.js Developer": [
+      "NodeJS Developer",
+      "Node Developer"
+    ],
+    "API Integration Engineer": [
+      "API Developer"
+    ],
+    "Site Reliability Engineer": [
+      "SRE"
+    ],
+    "Software Architect": [
+      "Application Architect"
+    ],
+    "DevOps Engineer": [
+      "Dev Ops Engineer",
+      "DevOps Specialist"
+    ],
+    "Machine Learning Engineer": [
+      "ML Engineer"
+    ],
+    "Generative AI / LLM Engineer": [
+      "GenAI Engineer",
+      "LLM Engineer",
+      "Generative AI Engineer"
+    ],
+    "NLP Engineer": [
+      "Natural Language Processing Engineer"
+    ],
+    "Business Intelligence Developer": [
+      "BI Developer"
+    ],
+    "Database Administrator": [
+      "DBA"
+    ],
+    "System Administrator": [
+      "Sysadmin",
+      "Systems Administrator"
+    ],
+    "SOC Analyst": [
+      "Security Operations Center Analyst"
+    ],
+    "IAM Engineer": [
+      "Identity and Access Management Engineer"
+    ],
+    "GRC Analyst": [
+      "Governance Risk and Compliance Analyst"
+    ],
+    "SDET": [
+      "Software Development Engineer in Test",
+      "Software Developer in Test"
+    ],
+    "Manual QA Engineer": [
+      "Manual Tester",
+      "QA Tester"
+    ],
+    "Automation Test Engineer": [
+      "QA Automation Engineer",
+      "Automation Tester"
+    ],
+    "RPA Developer": [
+      "Robotic Process Automation Developer"
+    ],
+    "UI Designer": [
+      "User Interface Designer"
+    ],
+    "UX Designer": [
+      "User Experience Designer"
+    ],
+    "Technical Writer": [
+      "Documentation Specialist"
+    ],
+    "GIS Developer": [
+      "Geographic Information Systems Developer"
+    ]
+  },
+  "skillAliases": {
+    "Java": [
+      "Core Java",
+      "Java Programming",
+      "Java Language"
+    ],
+    "JavaScript": [
+      "JS",
+      "ECMAScript",
+      "Java Script"
+    ],
+    "TypeScript": [
+      "TS",
+      "Type Script"
+    ],
+    "Node.js": [
+      "NodeJS",
+      "Node JS"
+    ],
+    "Spring Boot": [
+      "SpringBoot",
+      "Spring Boot Framework"
+    ],
+    "SQL": [
+      "Structured Query Language"
+    ],
+    "PostgreSQL": [
+      "Postgres",
+      "Postgre SQL"
+    ],
+    "React": [
+      "ReactJS",
+      "React JS",
+      "React.js"
+    ],
+    "Vue": [
+      "VueJS",
+      "Vue JS",
+      "Vue.js"
+    ],
+    "Angular": [
+      "AngularJS",
+      "Angular JS"
+    ],
+    "Kubernetes": [
+      "K8s"
+    ],
+    "GitHub Actions": [
+      "GitHub CI"
+    ],
+    "Docker": [
+      "Docker Containers"
+    ],
+    "CI/CD": [
+      "CI CD",
+      "Continuous Integration and Continuous Delivery",
+      "Continuous Integration and Deployment"
+    ],
+    "REST": [
+      "REST API",
+      "REST APIs",
+      "RESTful API",
+      "RESTful APIs"
+    ],
+    "OOP": [
+      "Object Oriented Programming",
+      "Object-Oriented Programming"
+    ],
+    "DSA": [
+      "Data Structures and Algorithms"
+    ],
+    "Machine learning": [
+      "ML"
+    ],
+    "NLP": [
+      "Natural Language Processing"
+    ],
+    "EDA": [
+      "Exploratory Data Analysis"
+    ],
+    "DBMS": [
+      "Database Management Systems"
+    ],
+    "Cloud": [
+      "Cloud Computing"
+    ],
+    "AWS": [
+      "Amazon Web Services"
+    ],
+    "Azure": [
+      "Microsoft Azure"
+    ],
+    "GCP": [
+      "Google Cloud Platform",
+      "Google Cloud"
+    ],
+    "Bash": [
+      "Bash Scripting"
+    ],
+    "ASP.NET Core": [
+      "ASP NET Core"
+    ],
+    "C++": [
+      "CPP"
+    ],
+    "C#": [
+      "C Sharp"
+    ],
+    "Power BI": [
+      "PowerBI"
+    ]
+  },
+  "alternatives": {
+    "React/Angular/Vue": [
+      "React",
+      "Angular",
+      "Vue"
+    ],
+    "Django/FastAPI/Flask": [
+      "Django",
+      "FastAPI",
+      "Flask"
+    ],
+    "Express/NestJS": [
+      "Express",
+      "NestJS"
+    ],
+    "Laravel/Symfony": [
+      "Laravel",
+      "Symfony"
+    ],
+    "SwiftUI/UIKit": [
+      "SwiftUI",
+      "UIKit"
+    ],
+    "C++/C#/Java": [
+      "C++",
+      "C#",
+      "Java"
+    ],
+    "C/C++/Rust": [
+      "C",
+      "C++",
+      "Rust"
+    ],
+    "C/C++": [
+      "C",
+      "C++"
+    ],
+    "C++/C#": [
+      "C++",
+      "C#"
+    ],
+    "Unity/Unreal": [
+      "Unity",
+      "Unreal"
+    ],
+    "C/Python": [
+      "C",
+      "Python"
+    ],
+    "Power BI/Tableau": [
+      "Power BI",
+      "Tableau"
+    ],
+    "A/B testing": [
+      "A",
+      "B testing"
+    ],
+    "Scala/Python": [
+      "Scala",
+      "Python"
+    ],
+    "PyTorch/TensorFlow": [
+      "PyTorch",
+      "TensorFlow"
+    ],
+    "PyTorch/JAX": [
+      "PyTorch",
+      "JAX"
+    ],
+    "Bash/Python": [
+      "Bash",
+      "Python"
+    ],
+    "AWS/Azure/GCP": [
+      "AWS",
+      "Azure",
+      "GCP"
+    ],
+    "Linux/Windows Server": [
+      "Linux",
+      "Windows Server"
+    ],
+    "Jenkins/GitHub Actions": [
+      "Jenkins",
+      "GitHub Actions"
+    ],
+    "Maven/Gradle": [
+      "Maven",
+      "Gradle"
+    ],
+    "CI/CD security": [
+      "CI",
+      "CD security"
+    ],
+    "Ghidra/IDA": [
+      "Ghidra",
+      "IDA"
+    ],
+    "Bash/PowerShell": [
+      "Bash",
+      "PowerShell"
+    ],
+    "VMware/Hyper-V/KVM": [
+      "VMware",
+      "Hyper-V",
+      "KVM"
+    ],
+    "LTE/5G": [
+      "LTE",
+      "5G"
+    ],
+    "Java/Python/JS": [
+      "Java",
+      "Python",
+      "JS"
+    ],
+    "Selenium/Playwright": [
+      "Selenium",
+      "Playwright"
+    ],
+    "TestNG/Pytest": [
+      "TestNG",
+      "Pytest"
+    ],
+    "JMeter/k6/LoadRunner": [
+      "JMeter",
+      "k6",
+      "LoadRunner"
+    ],
+    "Java/Python": [
+      "Java",
+      "Python"
+    ],
+    "UiPath/Automation Anywhere": [
+      "UiPath",
+      "Automation Anywhere"
+    ],
+    "Power Apps/OutSystems/Mendix": [
+      "Power Apps",
+      "OutSystems",
+      "Mendix"
+    ],
+    "Solidity/Rust": [
+      "Solidity",
+      "Rust"
+    ],
+    "C#/C++": [
+      "C#",
+      "C++"
+    ],
+    "C++/Python": [
+      "C++",
+      "Python"
+    ],
+    "QGIS/ArcGIS": [
+      "QGIS",
+      "ArcGIS"
+    ]
+  }
+}

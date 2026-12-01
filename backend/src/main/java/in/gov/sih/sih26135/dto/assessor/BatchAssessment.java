@@ -21,7 +21,7 @@ public final class BatchAssessment {
   public record Candidate(long traineeId, String name, String registrationNumber, Boolean appeared, int present,
                           int trainingSessions, Long resultId, String outcome, BigDecimal theory,
                           BigDecimal practical, BigDecimal viva, BigDecimal total, Long certificateId,
-                          List<TrainingSessionMark> sessionMarks) {}
+                          List<TrainingSessionMark> sessionMarks, boolean documentsVerified) {}
   public record Review(Publication publication, List<Candidate> candidates) {}
   public record Appointment(String batchCode, String title, LocalDateTime startsAt, String venue, String brief,
                             String assessor, String status, LocalDateTime completedAt, Long resultId, String outcome,

@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
@@ -59,7 +60,7 @@ export function AdminCareersPage() {
                   <li key={candidate.id}>
                     <button type="button" aria-pressed={traineeId === candidate.id} onClick={() => setTraineeId(candidate.id)}
                       className="block w-full rounded p-2 text-left hover:bg-slate-50 aria-pressed:bg-navy-50 focus-visible:outline-2">
-                      <span className="block text-sm font-semibold text-navy">{candidate.name}</span>
+                      <span className="block text-sm font-semibold text-navy">{candidate.name}<DocumentVerifiedTick verified={candidate.documentsVerified} /></span>
                       <span className="block text-xs text-slate-600">{candidate.registrationNumber}</span>
                     </button>
                   </li>
@@ -117,7 +118,7 @@ function CandidateWorkbench({ traineeId }: { traineeId: number }) {
       <header className="card flex flex-wrap items-center justify-between gap-3 border-l-4 border-l-navy p-4">
         <div>
           <p className="text-xs font-medium text-slate-600">{candidate.registrationNumber}</p>
-          <h2 className="text-xl font-semibold text-navy">{candidate.name}</h2>
+          <h2 className="text-xl font-semibold text-navy">{candidate.name}<DocumentVerifiedTick verified={candidate.documentsVerified} /></h2>
         </div>
         {!history.data.reportedUpdate && <div className="text-sm">
           <p className="text-xs text-slate-600">Current employment status</p>

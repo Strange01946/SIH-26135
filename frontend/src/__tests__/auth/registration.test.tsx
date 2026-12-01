@@ -20,6 +20,7 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       districts: [{ id: 1001, code: '1001', name: 'New Delhi', parentId: 101 }],
       organizationTypes: [{ id: 5, code: 'TRAINING_PROVIDER', name: 'Training Provider' }],
       employmentStatuses: [{ id: 1, code: 'UNEMPLOYED', name: 'Unemployed' }],
+      educationLevels: [{ id: 2, code: 'SECONDARY', name: 'Secondary (10th)' }],
     });
   });
 
@@ -40,6 +41,9 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       expect(screen.getByText('Candidate / Trainee Self-Registration')).toBeInTheDocument();
       expect(screen.getByPlaceholderText('e.g. ramesh_kumar')).toBeInTheDocument();
       expect(screen.getByLabelText(/PIN Code/i)).toBeRequired();
+      expect(screen.getByLabelText(/Highest completed education level/i)).toBeRequired();
+      expect(screen.getByLabelText(/^Current employment status/i)).toBeRequired();
+      expect(await screen.findByRole('option', { name: 'Secondary (10th)' })).toBeInTheDocument();
     });
 
     it('switches tabs and displays Training Provider application form', async () => {
@@ -77,6 +81,8 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       const firstNameInput = screen.getByLabelText(/First Name \*/i);
       await userEvent.type(firstNameInput, 'Rahul');
       await userEvent.selectOptions(screen.getByLabelText(/Gender/), '1');
+      await userEvent.selectOptions(screen.getByLabelText(/Highest completed education level/i), '2');
+      await userEvent.selectOptions(screen.getByLabelText(/^Current employment status/i), '1');
       await userEvent.click(screen.getByRole('checkbox', { name: /I agree to the use of my information/i }));
       await userEvent.selectOptions(screen.getByLabelText(/State or union territory/i), '101');
       await userEvent.selectOptions(screen.getByLabelText(/District/i), '1001');
@@ -290,7 +296,7 @@ describe('Phase 30.3A — Registration & Onboarding Frontend Unit Tests', () => 
       expect(screen.getByText('Provision Privileged User Account')).toBeInTheDocument();
       const role = screen.getByRole('combobox', { name: 'Role Classification' });
       expect(Array.from((role as HTMLSelectElement).options, option => option.textContent))
-        .toEqual(['District Officer', 'State Admin']);
+        .toEqual(['District Officer', 'State Admin', 'Assessor']);
     });
   });
 });

@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getEmployerEmployments, getEmploymentTrainee, recordEmployerEmploymentExit, recordEmployerEmploymentPay, type EmployerEmployment } from '@/api/employerApi';
@@ -45,7 +46,7 @@ export default function EmployerEmploymentPage() {
           <ul className="grid gap-4 lg:grid-cols-2">
             {list.data.content.map(job => <li className="card space-y-3" key={job.id}>
               <div className="flex flex-wrap justify-between gap-2">
-                <h2 className="font-semibold text-navy">{job.candidate}</h2>
+                <h2 className="font-semibold text-navy">{job.candidate}<DocumentVerifiedTick verified={job.documentsVerified} /></h2>
                 <span className="badge-info">{showStatus(job.status)}</span>
               </div>
               <p className="text-sm">{job.role ?? 'Employment'} · Joined {job.startedOn}{job.endedOn && ` · Ended ${job.endedOn}`}</p>
@@ -87,7 +88,7 @@ export default function EmployerEmploymentPage() {
             event.preventDefault();
             if (!save.isPending) save.mutate({ ...active, data: new FormData(event.currentTarget) });
           }}>
-            <p className="font-semibold">{active.job.candidate}</p>
+            <p className="font-semibold">{active.job.candidate}<DocumentVerifiedTick verified={active.job.documentsVerified} /></p>
             <label className="form-label">{active.action === 'pay' ? 'Effective date' : 'Last working day'}
               <input className="form-input" name="date" type="date" min={active.job.startedOn} max={indiaToday()} required />
             </label>
@@ -120,7 +121,7 @@ function TraineeDetails({ employmentId, onClose }: { employmentId: number; onClo
       {profile.isFetching ? <LoadingSpinner label="Loading trainee details" />
         : profile.isError ? <ErrorState error={profile.error} title="Unable to load trainee details" onRetry={() => void profile.refetch()} />
           : profile.data && <>
-            <p className="font-semibold text-navy">{profile.data.name}</p>
+            <p className="font-semibold text-navy">{profile.data.name}<DocumentVerifiedTick verified={profile.data.documentsVerified} /></p>
             {profile.data.sharingEnabled
               ? <dl className="grid gap-3 break-words text-sm sm:grid-cols-2">
                 <div><dt>Registration number</dt><dd className="font-semibold">{profile.data.registrationNumber}</dd></div>

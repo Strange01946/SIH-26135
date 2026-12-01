@@ -156,14 +156,15 @@ public class TrainingRegistrationService {
         """, Boolean.class, batchId, providerId))) throw missingBatch();
     var entries = jdbc.query("""
         SELECT e.enrollment_id,e.enrollment_number,t.trainee_id,t.registration_number,t.email,t.phone,
-               CONCAT_WS(' ',t.first_name,NULLIF(t.middle_name,''),NULLIF(t.last_name,'')) AS full_name,s.status_code
+               CONCAT_WS(' ',t.first_name,NULLIF(t.middle_name,''),NULLIF(t.last_name,'')) AS full_name,s.status_code,%s AS documents_verified
         FROM training_enrollments e JOIN trainees t USING (trainee_id)
         JOIN ref_enrollment_status s USING (enrollment_status_id)
         WHERE e.batch_id=? AND e.provider_id=? AND e.deleted_at IS NULL AND t.deleted_at IS NULL
         ORDER BY e.enrollment_id LIMIT ? OFFSET ?
-        """, (rs, row) -> new RosterCandidate(rs.getLong("trainee_id"), rs.getLong("enrollment_id"),
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")),
+        (rs, row) -> new RosterCandidate(rs.getLong("trainee_id"), rs.getLong("enrollment_id"),
             rs.getString("enrollment_number"), rs.getString("full_name"), rs.getString("registration_number"),
-            rs.getString("status_code"), rs.getString("email"), rs.getString("phone")),
+            rs.getString("status_code"), rs.getString("email"), rs.getString("phone"), rs.getBoolean("documents_verified")),
         batchId, providerId, size + 1, (long) page * size);
     return new TrainingRosterPage(entries.stream().limit(size).map(this::withConsentedContact).toList(), entries.size() > size);
   }
@@ -173,7 +174,7 @@ public class TrainingRegistrationService {
     boolean mayShare = (candidate.email() != null || candidate.phone() != null) && consent.hasActiveConsent(traineeId, PROCESSING)
         && consent.hasActiveConsent(traineeId, "PROVIDER_CONTACT_SHARING");
     return new TrainingRosterEntry(candidate.enrollmentId(), candidate.number(), candidate.name(), candidate.registrationNumber(),
-        candidate.status(), mayShare ? candidate.email() : null, mayShare ? candidate.phone() : null);
+        candidate.status(), mayShare ? candidate.email() : null, mayShare ? candidate.phone() : null, candidate.documentsVerified());
   }
 
   private PublishedBatch lookup(long batchId) {
@@ -219,5 +220,5 @@ public class TrainingRegistrationService {
   private record ExistingEnrollment(String number, String status) {}
 
   private record RosterCandidate(long traineeId, long enrollmentId, String number, String name, String registrationNumber,
-                                 String status, String email, String phone) {}
+                                 String status, String email, String phone, boolean documentsVerified) {}
 }

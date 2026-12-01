@@ -344,7 +344,7 @@ class WorkflowAuthorizationAndConsentIntegrationTest {
     }
 
     @Test
-    @DisplayName("Verification workflow requires verification.manage")
+    @DisplayName("Retired verification workflow is unavailable even with verification.manage")
     void verificationWorkflow_rbacCheck() throws Exception {
       // Employment officer lacks verification.manage -> 403 Forbidden
       mockMvc.perform(post(VERIFICATION_WORKFLOW_URL + "/initiate-from-survey")
@@ -355,13 +355,13 @@ class WorkflowAuthorizationAndConsentIntegrationTest {
           .andExpect(jsonPath("$.success").value(false))
           .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
-      // Verifier has verification.manage -> Passes method security (400 validation error, not 403)
+      // The retired endpoint is also unavailable to the former verification role.
       mockMvc.perform(post(VERIFICATION_WORKFLOW_URL + "/initiate-from-survey")
               .header("Authorization", verifierToken)
               .contentType(MediaType.APPLICATION_JSON)
               .content("{}"))
-          .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.code").value("SURVEY_RESPONSE_ID_REQUIRED"));
+          .andExpect(status().isForbidden())
+          .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test

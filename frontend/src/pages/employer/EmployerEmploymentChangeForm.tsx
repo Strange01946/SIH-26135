@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { recordEmployerEmploymentChange, type EmployerEmployment, type EmploymentChangeType } from '@/api/employerApi';
@@ -36,7 +37,7 @@ export function EmployerEmploymentChangeForm({ job, action, onClose, onSaved }: 
   });
   return <Modal open title={location ? 'Change work location' : 'Change job role'} onClose={() => { if (!save.isPending) onClose(); }}>
     <div className="space-y-4 p-6">
-      <p className="font-semibold text-navy">{job.candidate}</p>
+      <p className="font-semibold text-navy">{job.candidate}<DocumentVerifiedTick verified={job.documentsVerified} /></p>
       {location && geography.isPending ? <LoadingSpinner label="Loading states and districts" />
         : location && geography.isError ? <ErrorState title="Unable to load work locations" error={geography.error}
           onRetry={() => void geography.refetch()} />

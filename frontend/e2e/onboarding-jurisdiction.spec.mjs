@@ -9,7 +9,7 @@ async function apply(request, run, name, type, stateId, districtId) {
   const organizationName = run.id + '-' + name.replaceAll('_', '-');
   const organization = type === 'training-provider'
     ? { providerName: organizationName, registrationNumber: organizationName, pincode: '110001' }
-    : { employerName: organizationName };
+    : { employerName: organizationName, registrationNumber: organizationName };
   const response = await request.post(register + '/' + type, { data: {
     ...organization, username, email: username + '@example.invalid', password: run.password,
     contactPersonName: 'Smoke contact', stateId, districtId,

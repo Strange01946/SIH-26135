@@ -1,11 +1,13 @@
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useTraineeIdentity } from '@/hooks/useTraineeIdentity';
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 
 const TABS = [
   { name: 'Overview', to: '/trainee/dashboard', end: true },
   { name: 'My Profile', to: '/trainee/profile' },
+  { name: 'My Documents', to: '/trainee/documents' },
   { name: 'Training & Attendance', to: '/trainee/training' },
   { name: 'Jobs and applications', to: '/trainee/jobs' },
   { name: 'DPDP Privacy & Consent', to: '/trainee/consent' },
@@ -41,7 +43,7 @@ export const TraineePortalLayout: React.FC = () => {
               <div>
                 <p className="text-xs uppercase tracking-wider text-gov-neutral-300 font-medium">Candidate</p>
                 <p className="text-base font-bold text-white leading-tight">
-                  {trainee.firstName} {trainee.lastName ?? ''}
+                  {trainee.firstName} {trainee.lastName ?? ''}<DocumentVerifiedTick verified={trainee.documentsVerified} />
                 </p>
                 <p className="text-xs text-gov-neutral-200 font-mono mt-0.5">
                   Reg: {trainee.registrationNumber}

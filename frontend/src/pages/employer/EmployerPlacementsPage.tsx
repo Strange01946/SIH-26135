@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { confirmEmployerPlacement, getEmployerPlacements, type EmployerPlacement } from '@/api/employerApi';
@@ -65,7 +66,7 @@ export function EmployerPlacementsPage() {
                 {placements.data.content.map((record) => (
                   <tr key={record.id}>
                     <td className="p-3">
-                      <p className="font-semibold text-slate-900">{record.candidateName}</p>
+                      <p className="font-semibold text-slate-900">{record.candidateName}<DocumentVerifiedTick verified={record.documentsVerified} /></p>
                       <p className="text-xs text-slate-600">{record.number}{record.course && ` · ${record.course}`}</p>
                     </td>
                     <td className="p-3">{record.jobRole || '—'}</td>
@@ -92,7 +93,7 @@ export function EmployerPlacementsPage() {
           <ErrorState error={references.error} title="Unable to load placement options" onRetry={() => void references.refetch()} />
         ) : (
           <form onSubmit={submit} key={selected.id} className="space-y-4 p-6">
-            <p className="text-sm text-slate-600">{selected.candidateName} · {selected.number}</p>
+            <p className="text-sm text-slate-600">{selected.candidateName}<DocumentVerifiedTick verified={selected.documentsVerified} /> · {selected.number}</p>
             <fieldset disabled={confirm.isPending} className="grid gap-4 sm:grid-cols-2">
               <EmployerSelect name="jobRoleId" label="Job role" options={references.data.jobRoles} required defaultValue={selected.jobRoleId ?? ''} />
               <label className="space-y-1 text-sm font-medium"><span>Joining date</span>

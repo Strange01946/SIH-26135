@@ -1,11 +1,11 @@
 import { apiClient, apiGet, apiPut } from './client';
 
-export type CareerOption = { id: number; name: string };
+export type CareerOption = { id: number; name: string; aliases?: string[] };
 export type CareerSkillsReference = { roles: CareerOption[]; skills: CareerOption[]; levels: CareerOption[] };
 export type CareerSkill = { name: string; skillId?: number; levelId?: number; level?: string; rank?: number };
 export type CareerEvidence = { skillId: number; skill: string; level: string; rank: number; observedAt: string; source: string };
 export type CareerRequirement = { skillId: number; skill: string; requiredLevel: string; requiredRank: number;
-  currentLevel?: string; currentRank?: number; source: string; needsTraining: boolean };
+  currentLevel?: string; currentRank?: number; source: string; needsTraining: boolean; longTerm?: boolean };
 export type CareerSkillsProfile = { revision: number; desiredRoleId?: number; desiredJobTitle?: string; skills: CareerSkill[];
   evidence: CareerEvidence[]; requirements: CareerRequirement[] };
 export type SaveCareerSkills = { revision: number; desiredRoleId?: number; desiredJobTitle?: string;

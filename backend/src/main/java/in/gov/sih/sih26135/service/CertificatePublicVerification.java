@@ -55,14 +55,15 @@ public class CertificatePublicVerification {
           CASE WHEN cs.status_code<>'ISSUED' THEN cs.status_code
             WHEN c.expiry_date<CURRENT_DATE THEN 'EXPIRED'
             WHEN vs.status_code='REJECTED' THEN 'REJECTED'
-            ELSE 'ISSUED' END
+            ELSE 'ISSUED' END,%s
         FROM certificate_verification_links l JOIN certifications c USING (certification_id)
         JOIN trainees t USING (trainee_id) JOIN courses cr USING (course_id)
         JOIN ref_certificate_status cs USING (certificate_status_id)
         JOIN ref_certificate_verification_status vs USING (certificate_verification_status_id)
         WHERE l.verification_token=? AND c.deleted_at IS NULL AND t.deleted_at IS NULL AND c.issue_date<=CURRENT_DATE
-        """, (rs, row) -> new PublicCertificateDetails(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-            rs.getObject(5, LocalDate.class), rs.getString(6)), token).stream().findFirst();
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")),
+        (rs, row) -> new PublicCertificateDetails(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+            rs.getObject(5, LocalDate.class), rs.getString(6), rs.getBoolean(7)), token).stream().findFirst();
   }
 
   public Optional<byte[]> pdf(String token) {
@@ -100,5 +101,5 @@ public class CertificatePublicVerification {
   }
 
   public record PublicCertificateDetails(String certificateNumber, String traineeName, String training, String issuer,
-                                         LocalDate issueDate, String status) {}
+                                         LocalDate issueDate, String status, boolean documentsVerified) {}
 }

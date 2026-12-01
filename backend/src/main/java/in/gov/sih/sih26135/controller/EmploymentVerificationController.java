@@ -1,5 +1,6 @@
 package in.gov.sih.sih26135.controller;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.validation.annotation.Validated;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotBlank;
@@ -34,6 +35,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
  * Produces: EmploymentVerificationResponse enveloped in ApiResponse
  */
 @Validated
+@Hidden
 @RestController
 @RequestMapping("/api/v1/employment-verifications")
 @PreAuthorize("hasAuthority('verification.manage') and (!hasAuthority('ROLE_employer') or hasAnyAuthority('ROLE_super_admin', 'ROLE_government_admin'))")

@@ -11,7 +11,7 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { matchKeywords } from '@/lib/keywordSearch';
 import { EmployerFormError, EmployerPageHeading, EmployerPager, EmployerSelect, formatPay, indiaToday, showStatus, useEmployerReferences } from './EmployerUi';
-import { EmployerSkillFields } from './EmployerSkillFields';
+import { EmployerSkillFields, MAX_POSTING_SKILLS, PostingCustomSkillFields, skillNameKey, type PostingCustomSkill } from './EmployerSkillFields';
 
 export function EmployerVacanciesPage() {
   const [page, setPage] = useState(0);
@@ -82,7 +82,7 @@ export function EmployerVacanciesPage() {
                 {job.skills.length > 0 && (
                   <ul aria-label="Required skills" className="flex flex-wrap gap-2">
                     {job.skills.map((skill) => (
-                      <li className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-800" key={skill.id}>
+                      <li className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-800" key={`${skill.custom ? 'custom' : 'catalog'}-${skill.id}`}>
                         {skill.name} · {skill.level}
                       </li>
                     ))}
@@ -155,10 +155,12 @@ function VacancyForm({ references, onPublished, onPending }: {
   const [nextRound, setNextRound] = useState(2);
   const [roleSearch, setRoleSearch] = useState('');
   const [roleId, setRoleId] = useState('');
-  const matchingRoles = matchKeywords(references.jobRoles, roleSearch, role => role.label);
+  const matchingRoles = matchKeywords(references.jobRoles, roleSearch, role => [role.label, ...(role.aliases ?? [])]);
   const selectedRole = references.jobRoles.find(role => String(role.id) === roleId);
   const roleOptions = selectedRole && !matchingRoles.includes(selectedRole) ? [selectedRole, ...matchingRoles] : matchingRoles;
   const [selected, setSelected] = useState<EmployerRoleSkill[]>([]);
+  const [customSkills, setCustomSkills] = useState<PostingCustomSkill[]>([]);
+  const customNames = new Set(customSkills.map(skill => skillNameKey(skill.name)));
   const [formError, setFormError] = useState('');
   const profile = useQuery({
     queryKey: ['employer', 'role-profile', roleId],
@@ -166,7 +168,8 @@ function VacancyForm({ references, onPublished, onPending }: {
     enabled: !!roleId,
     retry: false,
   });
-  const savedSkills = profile.data?.skills ?? [];
+  const privateSkills = profile.data?.skills ?? [];
+  const savedSkills = privateSkills.length ? privateSkills : profile.data?.catalogSkills ?? [];
   const submit = useMutation({
     mutationFn: publishEmployerVacancy,
     onMutate: () => onPending(true),
@@ -187,10 +190,10 @@ function VacancyForm({ references, onPublished, onPending }: {
       districtId: Number(read('districtId')),
       vacancies: Number(read('vacancies')), minimumPay: Number(read('minimumPay')), maximumPay: Number(read('maximumPay')),
       payFrequencyId: Number(read('payFrequencyId')), closingDate: read('closingDate') || undefined,
-      skills: selected.map(({ skillId, levelId }) => ({ skillId, levelId })),
+      skills: selected.map(({ skillId, levelId }) => ({ skillId, levelId })), customSkills,
       rounds: rounds.map(id => ({ name: read(`roundName-${id}`), description: read(`roundDescription-${id}`) })),
     };
-    if (!input.title || input.minimumPay > input.maximumPay || selected.length === 0) {
+    if (!input.title || input.minimumPay > input.maximumPay || selected.length + customSkills.length === 0) {
       setFormError(!input.title ? 'Enter a vacancy title.'
         : input.minimumPay > input.maximumPay ? 'Maximum pay must be at least the minimum pay.'
           : 'Add at least one required skill.');
@@ -198,6 +201,16 @@ function VacancyForm({ references, onPublished, onPending }: {
     }
     setFormError('');
     submit.mutate(input);
+  }
+
+  function loadRoleSkills() {
+    const defaults = savedSkills.filter(skill => !customNames.has(skillNameKey(skill.label)));
+    if (defaults.length + customSkills.length > MAX_POSTING_SKILLS) {
+      setFormError(`Remove some custom skills before loading defaults. A vacancy can have up to ${MAX_POSTING_SKILLS} skills.`);
+      return;
+    }
+    setSelected(defaults);
+    setFormError('');
   }
 
   return (
@@ -241,18 +254,20 @@ function VacancyForm({ references, onPublished, onPending }: {
           <textarea name="description" rows={3} maxLength={8000} className="form-input" required /></label>
       </fieldset>
       {savedSkills.length > 0 && (
-        <button type="button" className="btn-secondary" disabled={submit.isPending} onClick={() => {
-          setSelected(savedSkills);
-          setFormError('');
-        }}>{selected.length ? 'Replace skills with saved role profile' : 'Use saved role profile'}</button>
+        <button type="button" className="btn-secondary" disabled={submit.isPending} onClick={loadRoleSkills}>{privateSkills.length
+          ? selected.length ? 'Replace skills with saved role profile' : 'Use saved role profile'
+          : selected.length ? 'Replace skills with catalog defaults' : 'Use catalog skill defaults'}</button>
       )}
       {!!roleId && profile.isError && <p role="alert" className="text-sm text-red-800">
         Could not load the saved role profile. <button type="button" className="underline" onClick={() => void profile.refetch()}>Retry</button>
       </p>}
-      <EmployerSkillFields levels={references.skillLevels} selected={selected} disabled={submit.isPending} onChange={(skills) => {
-        setSelected(skills);
-        setFormError('');
-      }} />
+      <EmployerSkillFields levels={references.skillLevels} selected={selected} disabled={submit.isPending}
+        maxSkills={MAX_POSTING_SKILLS - customSkills.length} excludedNames={customNames} onChange={skills => {
+          setSelected(skills);
+          setFormError('');
+        }} />
+      <PostingCustomSkillFields levels={references.skillLevels} selected={customSkills} catalogSkills={selected}
+        disabled={submit.isPending} onChange={skills => { setCustomSkills(skills); setFormError(''); }} />
       <fieldset className="space-y-3" disabled={submit.isPending}>
         <legend className="font-semibold text-navy">Selection rounds</legend>
         {rounds.map((id, index) => <div key={id} className="space-y-2 rounded-lg border border-slate-200 p-3">

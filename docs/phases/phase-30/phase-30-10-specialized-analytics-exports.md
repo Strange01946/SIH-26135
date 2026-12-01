@@ -2,7 +2,7 @@
 
 Open **Government MIS → Specialized analytics & exports** at `/analytics/specialized`. This matrix follows the numbered queries in `database/phase-18-dashboard-analytical-queries.sql`. The example endpoint names in the frontend brief differ from the implemented Phase 27 contract.
 
-Q12–Q22 use the Government MIS read permission and enforce account jurisdiction. National roles can report nationwide, state administrators are bound to their state, and district officers are bound to their district. The dashboard and exports report exact aggregate counts within that boundary. Location and gender filter trainee records. Financial year, scheme and sector select a training enrollment cohort.
+Active queries use the Government MIS read permission and enforce account jurisdiction. National roles can report nationwide, state administrators are bound to their state, and district officers are bound to their district. The dashboard and exports report exact aggregate counts within that boundary. Location and gender filter trainee records. Financial year, scheme and sector select a training enrollment cohort.
 
 | Query | GET endpoint under `/api/v1/dashboards` | UI and units | Filters | Suppression behavior | Verification |
 | --- | --- | --- | --- | --- | --- |
@@ -15,8 +15,8 @@ Q12–Q22 use the Government MIS read permission and enforce account jurisdictio
 | Q18 | `/specialized/outcomes` → `separations` | Voluntary, involuntary, and other or unclassified exit counts | Reporting cohort | Exact counts | `specialized-outcomes.spec.mjs` |
 | Q19 | `/specialized/outreach` → `followups` | Scheduled, due, upcoming, completed, unavailable and cancelled employment follow-up assignments by automatic or staff-assigned source. Due and upcoming use current consent and opening dates. | Reporting cohort | Exact counts | `specialized-outreach.spec.mjs`, `specialized-outcomes.spec.mjs` |
 | Q20 | `/specialized/outreach` → `surveys` | Assigned surveys, open and due assignments, assignments with a submission, and direct submissions by survey purpose | Reporting cohort, purpose search and sort | Exact counts | `specialized-outreach.spec.mjs` |
-| Q21 | `/specialized/outreach` → `requests`, `directJobs` | Actual verification requests across all cycles. Counts include open, overdue, verified, rejected, other outcomes, and closed without an outcome. Jobs recorded by trainees and confirmed by employers outside the request workflow are counted separately. | Reporting cohort | Exact counts | `specialized-outreach.spec.mjs` |
-| Q22 | `/specialized/outreach` → `methods` | Latest recorded verification outcomes per job, grouped by method and outcome, with counts of outcomes backed by evidence | Reporting cohort, method search and sort | Exact counts | `specialized-outreach.spec.mjs` |
+| Q21 | `/specialized/outreach` → `directJobs` | Employment records by source, with separate counts for trainee-reported and employer-confirmed jobs | Reporting cohort | Exact counts | `specialized-outreach.spec.mjs` |
+| Q22 | Retired with the employment verification workflow | Historical verification records are retained. | | | |
 
 ## Additional views
 

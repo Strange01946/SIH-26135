@@ -10,21 +10,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class SpecializedOutreachService {
   public record SpecializedOutreach(List<OutreachAssignmentCounts> followups, List<OutreachSurveyCounts> surveys,
-                                     VerificationRequestCounts requests, DirectJobRecordCounts directJobs,
-                                     List<CurrentVerificationMethodCounts> methods) {}
+                                     DirectJobRecordCounts directJobs) {}
   public record OutreachAssignmentCounts(String source, long scheduled, long due, long upcoming, long completed,
                                           long unavailable, long cancelled) {}
   public record OutreachSurveyCounts(String purposeCode, String purpose, long assigned, long due,
                                       long assignedSubmitted, long directSubmitted) {}
-  public record VerificationRequestCounts(long open, long overdue, long verified, long rejected,
-                                           long otherOutcomes, long closedWithoutOutcome) {}
   public record DirectJobRecordCounts(long traineeReported, long employerConfirmed) {}
-  public record CurrentVerificationMethodCounts(String methodCode, String method, long recorded, long verified,
-                                                long rejected, long other, long withEvidence) {}
 
   private static final String JOB_RECORDS = """
       , job_records AS (
-        SELECT e.employment_id,e.trainee_id,src.source_code,v.status_code,v.is_verified_flag
+        SELECT src.source_code,v.status_code,v.is_verified_flag
         FROM candidates c JOIN employment_records e USING (trainee_id)
         JOIN ref_employment_info_source src USING (employment_info_source_id)
         JOIN ref_record_verification_status v USING (record_verification_status_id)
@@ -40,7 +35,7 @@ public class SpecializedOutreachService {
 
   public SpecializedOutreach report(AnalyticsFilterCriteria criteria) {
     var cohort = MisReportingCohort.from(criteria);
-    return new SpecializedOutreach(assignments(cohort), surveys(cohort), requests(cohort), directJobs(cohort), methods(cohort));
+    return new SpecializedOutreach(assignments(cohort), surveys(cohort), directJobs(cohort));
   }
 
   private List<OutreachAssignmentCounts> assignments(MisReportingCohort cohort) {
@@ -79,46 +74,12 @@ public class SpecializedOutreachService {
             rs.getLong(5), rs.getLong(6)), cohort.arguments(LatestCareerUpdate.CONSENT_CODE));
   }
 
-  private VerificationRequestCounts requests(MisReportingCohort cohort) {
-    return jdbc.queryForObject(cohort.sql() + JOB_RECORDS + """
-        SELECT SUM(rs.is_open_flag=1 AND v.employment_verification_id IS NULL),
-          SUM(rs.is_open_flag=1 AND v.employment_verification_id IS NULL AND r.due_at<CURRENT_TIMESTAMP),
-          SUM(vs.is_verified_flag=1),SUM(vs.status_code='REJECTED'),
-          SUM(v.employment_verification_id IS NOT NULL AND vs.is_verified_flag=0 AND vs.status_code<>'REJECTED'),
-          SUM(rs.is_open_flag=0 AND v.employment_verification_id IS NULL)
-        FROM job_records j JOIN employment_verification_requests r
-          ON r.employment_id=j.employment_id AND r.trainee_id=j.trainee_id
-        JOIN ref_employment_verification_request_status rs USING (employment_verification_request_status_id)
-        LEFT JOIN employment_verifications v ON v.employment_verification_request_id=r.employment_verification_request_id
-          AND v.employment_id=j.employment_id AND v.trainee_id=j.trainee_id
-        LEFT JOIN ref_record_verification_status vs ON vs.record_verification_status_id=v.record_verification_status_id
-        """, (rs, row) -> new VerificationRequestCounts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4),
-            rs.getLong(5), rs.getLong(6)), cohort.arguments());
-  }
-
   private DirectJobRecordCounts directJobs(MisReportingCohort cohort) {
     return jdbc.queryForObject(cohort.sql() + JOB_RECORDS + """
         SELECT SUM(j.source_code='TRAINEE_DECLARATION' AND j.status_code='SELF_REPORTED'),
                SUM(j.source_code='EMPLOYER_CONFIRMATION' AND j.is_verified_flag=1)
-        FROM job_records j WHERE NOT EXISTS (
-          SELECT 1 FROM employment_verification_requests r
-          WHERE r.employment_id=j.employment_id AND r.trainee_id=j.trainee_id
-        )
+        FROM job_records j
         """, (rs, row) -> new DirectJobRecordCounts(rs.getLong(1), rs.getLong(2)), cohort.arguments());
   }
 
-  private List<CurrentVerificationMethodCounts> methods(MisReportingCohort cohort) {
-    return jdbc.query(cohort.sql() + JOB_RECORDS + """
-        SELECT m.method_code,m.method_name,COUNT(*),SUM(vs.is_verified_flag=1),SUM(vs.status_code='REJECTED'),
-          SUM(vs.is_verified_flag=0 AND vs.status_code<>'REJECTED'),
-          SUM(EXISTS(SELECT 1 FROM employment_verification_evidence e
-            WHERE e.employment_verification_id=v.employment_verification_id))
-        FROM job_records j JOIN employment_verifications v ON v.employment_id=j.employment_id AND v.trainee_id=j.trainee_id
-        JOIN ref_record_verification_status vs ON vs.record_verification_status_id=v.record_verification_status_id
-        JOIN ref_employment_verification_method m USING (employment_verification_method_id)
-        WHERE v.is_current=1
-        GROUP BY m.method_code,m.method_name,m.sort_order ORDER BY m.sort_order,m.method_code
-        """, (rs, row) -> new CurrentVerificationMethodCounts(rs.getString(1), rs.getString(2), rs.getLong(3),
-            rs.getLong(4), rs.getLong(5), rs.getLong(6), rs.getLong(7)), cohort.arguments());
-  }
 }

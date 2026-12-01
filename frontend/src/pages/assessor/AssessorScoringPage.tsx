@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import React, { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
@@ -389,7 +390,7 @@ export function AssessorScoringPage(): React.JSX.Element {
             <select className="form-input" value={skillCandidate} onChange={event => setSkillCandidate(event.target.value)}>
               <option value="">Select a trainee</option>
               {roster.candidates.map(candidate => <option key={candidate.traineeId} value={candidate.traineeId}>
-                {candidate.fullName} · {candidate.registrationNumber}
+                {candidate.fullName}<DocumentVerifiedTick verified={candidate.documentsVerified} /> · {candidate.registrationNumber}
               </option>)}
             </select>
           </label>
@@ -645,7 +646,7 @@ export function AssessorScoringPage(): React.JSX.Element {
 
                     {/* Candidate Identity */}
                     <td className="px-4 py-3.5">
-                      <div className="font-semibold text-gray-900">{c.fullName}</div>
+                      <div className="font-semibold text-gray-900">{c.fullName}<DocumentVerifiedTick verified={c.documentsVerified} /></div>
                       <div className="text-xs text-gray-500 font-mono">
                         Reg: {c.registrationNumber || c.traineeCode} &bull; Attempt: #{c.attemptNumber}
                       </div>

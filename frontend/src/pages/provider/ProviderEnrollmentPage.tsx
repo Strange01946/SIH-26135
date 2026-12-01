@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -230,7 +231,7 @@ export function ProviderEnrollmentPage(): React.JSX.Element {
               <div className="flex items-center justify-between pb-2 border-b border-blue-100">
                 <div>
                   <h3 className="text-sm font-bold text-navy">
-                    {searchedTrainee.firstName} {searchedTrainee.lastName}
+                    {searchedTrainee.firstName} {searchedTrainee.lastName}<DocumentVerifiedTick verified={searchedTrainee.documentsVerified} />
                   </h3>
                   <div className="font-mono text-xs text-gray-600">
                     Reg: {searchedTrainee.registrationNumber}

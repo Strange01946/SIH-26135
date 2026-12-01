@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -163,7 +164,7 @@ function CandidateCard({ app, vacancy, active, visibleRound, onSaved }: {
   const noShow = useMutation({ mutationFn: () => markDidNotJoin(app), onSuccess: onSaved });
   return <li className="card space-y-3">
     <div className="flex flex-wrap justify-between gap-2">
-      <h3 className="font-semibold text-navy">{app.name ?? 'Applicant details restricted'}</h3>
+      <h3 className="font-semibold text-navy">{app.name ?? 'Applicant details restricted'}<DocumentVerifiedTick verified={app.documentsVerified} /></h3>
       <span className="badge-info">{showStatus(app.status)}</span>
     </div>
     {app.name && <div className="text-sm text-slate-700">
@@ -237,7 +238,7 @@ function OfferForm({ app, onSent }: { app: Application; onSent: () => Promise<vo
   if (reference.isPending) return <LoadingSpinner label="Loading offer options" />;
   if (reference.isError) return <ErrorState error={reference.error} title="Unable to load offer options" onRetry={() => void reference.refetch()} />;
   return <form className="space-y-3" onSubmit={submit}>
-    <p className="font-medium">{app.name} · {app.vacancy}</p>
+    <p className="font-medium">{app.name}<DocumentVerifiedTick verified={app.documentsVerified} /> · {app.vacancy}</p>
     <label className="form-label">Starting pay (INR)
       <input className="form-input" name="pay" type="number" min={0} max="9999999999.99" step="0.01" required />
     </label>

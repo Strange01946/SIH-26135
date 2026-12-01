@@ -14,6 +14,7 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { ReportedCareer } from '@/components/career/ReportedCareer';
 import { OwnCareerSkills } from '@/components/career/CareerSkillsPanel';
 import { PendingJoiningOffers } from '@/components/recruitment/PendingJoiningOffers';
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useTraineeApplications } from '@/hooks/useTraineeApplications';
 import { calculateAttendanceStats } from './TraineeTrainingPage';
 import {
@@ -152,7 +153,7 @@ export const TraineeOverviewPage: React.FC = () => {
             </dt>
             <dd className="text-sm font-semibold text-gov-neutral-900 mt-1">
               {trainee.firstName} {trainee.middleName ? `${trainee.middleName} ` : ''}
-              {trainee.lastName ?? ''}
+              {trainee.lastName ?? ''}<DocumentVerifiedTick verified={trainee.documentsVerified} />
             </dd>
           </div>
           <div>

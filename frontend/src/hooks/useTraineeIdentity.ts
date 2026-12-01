@@ -39,6 +39,8 @@ export function useTraineeIdentity(): UseTraineeIdentityResult {
     },
     enabled: isAuthenticated && Boolean(userId),
     staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30_000,
     retry: (failureCount, error: any) => {
       // Do not retry 404 (unlinked candidate) or 403 (unauthorized)
       if (error?.status === 404 || error?.status === 403) {

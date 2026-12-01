@@ -16,11 +16,15 @@ public final class KeywordSearch {
   private static final Map<String, String> RELATED = Map.ofEntries(
       Map.entry("developer", "develop"), Map.entry("developers", "develop"), Map.entry("development", "develop"),
       Map.entry("devlopment", "develop"), Map.entry("devloper", "develop"),
+      Map.entry("dev", "develop"), Map.entry("devs", "develop"),
       Map.entry("programmer", "program"), Map.entry("programmers", "program"), Map.entry("programming", "program"),
       Map.entry("installer", "install"), Map.entry("installation", "install"));
   private static final Set<String> CONNECTORS = Set.of("and", "for", "the", "in", "of", "with");
+  private static final Set<String> JOB_GRADES = Set.of("junior", "senior", "jr", "sr");
   private static final Pattern SEPARATORS = Pattern.compile("[^\\p{L}\\p{M}\\p{N}+#]+");
   private static final Pattern TYPABLE_WORD = Pattern.compile("[a-z]{4,40}");
+  private static final Pattern DOTNET = Pattern.compile("(?<![\\p{L}\\p{N}])\\.net\\b");
+  private static final Pattern JAVASCRIPT = Pattern.compile("\\bjava[\\s-]+script\\b");
 
   private final List<String> terms;
 
@@ -60,31 +64,42 @@ public final class KeywordSearch {
   }
 
   public <T> T resolve(List<T> options, Function<T, String> name, boolean allowRoleQualifier) {
+    return resolveWithAliases(options, name, ignored -> List.of(), allowRoleQualifier);
+  }
+
+  public <T> T resolveWithAliases(List<T> options, Function<T, String> name,
+                                 Function<T, List<String>> aliases, boolean allowRoleQualifier) {
     if (isEmpty()) return null;
     var input = catalogWords(terms, allowRoleQualifier);
     return uniqueBest(options, option -> {
       var candidate = catalogWords(words(name.apply(option)), allowRoleQualifier);
-      if (candidate.size() != input.size()) {
-        // A shorter job title may omit a specialization. Require every word and a unique best role.
-        if (!allowRoleQualifier || input.size() < 2 || candidate.size() <= input.size()) return 0;
-        return input.stream().allMatch(term -> candidate.stream().anyMatch(word -> wordScore(term, word, false) >= 75))
-            ? 1 : 0;
-      }
-      int score = 0;
-      for (int i = 0; i < input.size(); i++) {
-        int similarity = wordScore(input.get(i), candidate.get(i), false);
-        if (similarity == 0) return 0;
-        score += similarity;
-      }
-      return score;
+      int canonical = catalogScore(input, candidate, allowRoleQualifier);
+      int alias = aliases.apply(option).stream().mapToInt(value ->
+          catalogScore(input, catalogWords(words(value), allowRoleQualifier), allowRoleQualifier)).max().orElse(0);
+      return Math.max(canonical, alias);
     });
   }
 
+  private static int catalogScore(List<String> input, List<String> candidate, boolean allowRoleQualifier) {
+    if (candidate.size() != input.size()) {
+      // A shorter job title may omit a specialization. Require every word and a unique best role.
+      if (!allowRoleQualifier || input.size() < 2 || candidate.size() <= input.size()) return 0;
+      return input.stream().allMatch(term -> candidate.stream().anyMatch(word -> wordScore(term, word, false) >= 75)) ? 1 : 0;
+    }
+    int score = 0;
+    for (int i = 0; i < input.size(); i++) {
+      int similarity = wordScore(input.get(i), candidate.get(i), false);
+      if (similarity == 0) return 0;
+      score += similarity;
+    }
+    return score;
+  }
+
   private static List<String> catalogWords(List<String> words, boolean role) {
-    if (!role && words.contains("java") && words.stream().allMatch(Set.of("java", "programming", "language")::contains)) {
+    if (!role && words.contains("java") && words.stream().allMatch(Set.of("java", "core", "programming", "language")::contains)) {
       return List.of("java");
     }
-    return words.stream().sorted().toList();
+    return words.stream().filter(word -> !role || !JOB_GRADES.contains(word)).sorted().toList();
   }
 
   private static <T> T uniqueBest(List<T> options, ToIntFunction<T> scorer) {
@@ -104,12 +119,16 @@ public final class KeywordSearch {
 
   private static List<String> words(String text) {
     if (text == null) return List.of();
-    return Arrays.stream(SEPARATORS.split(Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT)))
+    String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+    normalized = DOTNET.matcher(normalized).replaceAll("dotnet");
+    normalized = JAVASCRIPT.matcher(normalized).replaceAll("javascript");
+    return Arrays.stream(SEPARATORS.split(normalized))
         .filter(word -> !word.isBlank() && !CONNECTORS.contains(word)).distinct().toList();
   }
 
   private static int wordScore(String term, String word, boolean partial) {
     if (term.equals(word)) return 100;
+    if (term.equals("java") && word.equals("javascript")) return 0;
     if (RELATED.getOrDefault(term, term).equals(RELATED.getOrDefault(word, word))) return 75;
     if (partial && term.length() >= 2 && word.startsWith(term)) return 60;
     if (partial && term.length() >= 3 && word.contains(term)) return 50;

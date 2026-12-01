@@ -16,7 +16,7 @@ import { OutcomePanels, OutreachPanels } from './SpecializedQueryPanels';
 
 const views = {
   outcomes: 'Retention, skills and attrition',
-  outreach: 'Outreach and verification',
+  outreach: 'Outreach and employment',
   cohorts: 'Wages and early warnings',
   operations: 'Data quality and operations',
 } as const;
@@ -117,7 +117,7 @@ function Outreach({ filters, userId }: { filters: MisFilters; userId?: number })
   const query = useQuery({ queryKey: ['specialized-analytics', 'outreach', userId, filters],
     queryFn: ({ signal }) => getSpecializedOutreach(filters, signal), retry: false,
     refetchOnWindowFocus: 'always', refetchOnMount: 'always' });
-  return <QueryContent query={query} label="outreach and verification">{(data) => <OutreachPanels {...data} />}</QueryContent>;
+  return <QueryContent query={query} label="outreach and employment">{(data) => <OutreachPanels {...data} />}</QueryContent>;
 }
 
 function CohortReports({ filters, userId }: { filters: MisFilters; userId?: number }) {

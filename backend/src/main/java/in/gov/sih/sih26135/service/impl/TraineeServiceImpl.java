@@ -16,6 +16,7 @@ import in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator;
 import in.gov.sih.sih26135.service.ActiveGeography;
 import in.gov.sih.sih26135.service.CareerRecordStatus;
 import in.gov.sih.sih26135.service.LatestCareerUpdate;
+import in.gov.sih.sih26135.service.TraineeDocumentService;
 import in.gov.sih.sih26135.service.TraineeService;
 import in.gov.sih.sih26135.service.AuditLogService;
 import java.time.LocalDateTime;
@@ -152,7 +153,9 @@ public class TraineeServiceImpl implements TraineeService {
     trainee.setStateId(request.stateId());
     trainee.setDistrictId(request.districtId());
     trainee.setEducationLevelId(request.educationLevelId());
-    return selfProfile(saveProfileChange(trainee, before, privateBefore));
+    var profile = selfProfile(saveProfileChange(trainee, before, privateBefore));
+    refreshDocumentBadge(profile.profile());
+    return profile;
   }
 
   private Trainee ownTrainee(boolean lock) {
@@ -347,7 +350,17 @@ public class TraineeServiceImpl implements TraineeService {
       trainee.setProfileStatusId(request.getProfileStatusId());
     }
 
-    return traineeMapper.toResponse(saveProfileChange(trainee, before, privateBefore));
+    var response = traineeMapper.toResponse(saveProfileChange(trainee, before, privateBefore));
+    if (jdbc != null && (request.getEducationLevelId() != null || request.getCurrentEmploymentStatusId() != null)) {
+      refreshDocumentBadge(response);
+    }
+    return response;
+  }
+
+  private void refreshDocumentBadge(TraineeResponse response) {
+    traineeRepository.flush();
+    response.setDocumentsVerified(Boolean.TRUE.equals(jdbc.queryForObject(
+        "SELECT " + TraineeDocumentService.badgeSql("?"), Boolean.class, response.getId())));
   }
 
   private Trainee saveProfileChange(Trainee trainee, Map<String, Object> before, Map<String, Object> privateBefore) {

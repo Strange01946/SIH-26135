@@ -194,14 +194,15 @@ function PendingOnboarding({ userId }: { userId: number | undefined }) {
 function Outreach({ userId }: { userId: number | undefined }) {
   const query = useQuery({ queryKey: ['admin', 'outreach', userId], queryFn: ({ signal }) => getSpecializedOutreach({}, signal) });
   return (
-    <SummaryCard id="admin-outreach" title="Follow-up and verification" caption="All reporting periods"
-      link={{ to: '/analytics/specialized?view=outreach', label: 'Open outreach and verification reports' }}>
-      <SummaryData query={query} label="outreach and verification">{({ followups, surveys, requests }) => (
+    <SummaryCard id="admin-outreach" title="Follow-ups and employment" caption="All reporting periods"
+      link={{ to: '/analytics/specialized?view=outreach', label: 'Open outreach and employment reports' }}>
+      <SummaryData query={query} label="outreach and employment">{({ followups, surveys, directJobs }) => (
         <dl className="divide-y divide-slate-200">
           <Metric label="Follow-ups open and due"><Value value={(followups ?? []).reduce((sum, row) => sum + (row.due ?? 0), 0)} /></Metric>
           <Metric label="Survey submissions"><Value value={(surveys ?? []).reduce((sum, row) =>
             sum + (row.assignedSubmitted ?? 0) + (row.directSubmitted ?? 0), 0)} /></Metric>
-          <Metric label="Open verification requests"><Value value={requests?.open} /></Metric>
+          <Metric label="Trainee-reported jobs"><Value value={directJobs?.traineeReported} /></Metric>
+          <Metric label="Employer-confirmed jobs"><Value value={directJobs?.employerConfirmed} /></Metric>
         </dl>
       )}</SummaryData>
     </SummaryCard>

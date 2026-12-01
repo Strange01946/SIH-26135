@@ -102,7 +102,7 @@ test('trainee publishes a private-by-default career card and can revoke its publ
   ]));
   expect(publicCard.certificate).toEqual({ title: 'Fixture training course ' + run.id, issuer: 'Fixture Skill Council', issuedOn: expect.any(String) });
   expect(Object.keys(publicCard).sort()).toEqual([
-    'name', 'role', 'roleKind', 'location', 'openToWork', 'completedTraining', 'recentTraining', 'certificatesEarned', 'skills', 'certificate',
+    'name', 'role', 'roleKind', 'location', 'openToWork', 'completedTraining', 'recentTraining', 'certificatesEarned', 'skills', 'certificate', 'documentsVerified',
   ].sort());
   expect(JSON.stringify(publicCard)).not.toMatch(/Private home address|Private accounting skill|example.invalid|9900000314|18500|110001|private-certificate|Smoke district/);
   expect(JSON.stringify(publicCard)).not.toContain(run.candidateCode);

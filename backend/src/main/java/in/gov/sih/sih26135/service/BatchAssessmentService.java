@@ -65,14 +65,16 @@ public class BatchAssessmentService {
   private final AuditLogService audit;
   private final ObjectMapper mapper;
   private final TraineeConsentService consent;
+  private final CareerCatalog catalog;
 
   public BatchAssessmentService(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, AuditLogService audit, ObjectMapper mapper,
-      TraineeConsentService consent) {
+                                TraineeConsentService consent, CareerCatalog catalog) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.audit = audit;
     this.mapper = mapper;
     this.consent = consent;
+    this.catalog = catalog;
   }
 
   public Readiness readiness(long batchId) {
@@ -274,6 +276,7 @@ public class BatchAssessmentService {
         ORDER BY s.skill_id
         """, Long.class, assessmentId);
     if (skills.isEmpty() && state.view().skills() != null) {
+      var knownSkills = catalog.skills();
       var labels = java.util.Arrays.stream(state.view().skills().split("[,;\\r\\n]+"))
           .map(label -> java.text.Normalizer.normalize(label, java.text.Normalizer.Form.NFC).replaceAll("(?U)\\s+", " ").strip())
           .filter(label -> !label.isBlank() && label.codePointCount(0, label.length()) <= 150)
@@ -285,6 +288,11 @@ public class BatchAssessmentService {
             """);
       }
       for (String label : labels) {
+        var matched = CareerCatalog.resolve(label, knownSkills, false);
+        if (matched != null) {
+          skills.add(matched.id());
+          continue;
+        }
         jdbc.update("""
             INSERT INTO skills(skill_code,skill_name,skill_category_id,lifecycle_status_id)
             SELECT CONCAT('TRN-',LEFT(SHA2(LOWER(?),256),28)),?,skill_category_id,1
@@ -323,12 +331,12 @@ public class BatchAssessmentService {
         SELECT t.trainee_id,CONCAT_WS(' ',t.first_name,NULLIF(t.middle_name,''),NULLIF(t.last_name,'')) full_name,
           t.registration_number,ta.appeared_flag,ar.assessment_result_id,ao.outcome_code,ar.obtained_score,ar.remarks,
           (SELECT MIN(c.certification_id) FROM certifications c WHERE c.assessment_result_id=ar.assessment_result_id
-             AND c.deleted_at IS NULL) certificate_id
+             AND c.deleted_at IS NULL) certificate_id,%s AS documents_verified
         FROM trainee_assessments ta JOIN trainees t USING (trainee_id)
         LEFT JOIN assessment_results ar ON ar.trainee_assessment_id=ta.trainee_assessment_id AND ar.result_declared_at IS NOT NULL
         LEFT JOIN ref_assessment_outcome ao USING (assessment_outcome_id)
         WHERE ta.assessment_id=? ORDER BY full_name,t.registration_number
-        """, (rs, row) -> {
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")), (rs, row) -> {
       var scores = AssessmentDocuments.componentScores(mapper, rs.getString("remarks"));
       long traineeId = rs.getLong("trainee_id");
       var sessions = marks.getOrDefault(traineeId, List.of());
@@ -337,7 +345,7 @@ public class BatchAssessmentService {
           state.view().checkedIn() ? rs.getBoolean("appeared_flag") : null,
           present, sessions.size(), rs.getObject("assessment_result_id", Long.class),
           rs.getString("outcome_code"), scores.getTheory(), scores.getPractical(), scores.getViva(),
-          rs.getBigDecimal("obtained_score"), rs.getObject("certificate_id", Long.class), sessions);
+          rs.getBigDecimal("obtained_score"), rs.getObject("certificate_id", Long.class), sessions, rs.getBoolean("documents_verified"));
     }, state.view().assessmentId());
   }
 

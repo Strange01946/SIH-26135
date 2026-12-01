@@ -12,6 +12,7 @@
  */
 
 export interface TraineeProfile {
+  documentsVerified?: boolean;
   id: number;
   userId: number | null;
   registrationNumber: string;

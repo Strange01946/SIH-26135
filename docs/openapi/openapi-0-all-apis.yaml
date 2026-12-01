@@ -54,8 +54,6 @@ tags:
 - name: Analytics & MIS Exports
   description: High-throughput streaming CSV and JSON analytical exports with k=5
     cell suppression and multi-tenant security
-- name: Workflows - Verification
-  description: "Trainee identity, credential, and employment verification workflows"
 - name: Admin User Provisioning
   description: "Provision State Admins, District Officers, and Assessors within the\
     \ caller’s permissions"
@@ -2147,267 +2145,11 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
-  /api/v1/employment-verifications/{id}:
-    get:
-      tags:
-      - employment-verification-controller
-      operationId: getById_26
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationResponse"
-    put:
-      tags:
-      - employment-verification-controller
-      operationId: updateEmploymentVerification
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateEmploymentVerificationRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationResponse"
-    delete:
-      tags:
-      - employment-verification-controller
-      operationId: deleteEmploymentVerification
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
-  /api/v1/employment-verification-requests/{id}:
-    get:
-      tags:
-      - employment-verification-request-controller
-      operationId: getById_27
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-    put:
-      tags:
-      - employment-verification-request-controller
-      operationId: updateVerificationRequest
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateEmploymentVerificationRequestRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-    delete:
-      tags:
-      - employment-verification-request-controller
-      operationId: deleteVerificationRequest
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
-  /api/v1/employment-verification-evidence/{id}:
-    get:
-      tags:
-      - employment-verification-evidence-controller
-      operationId: getById_28
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationEvidenceResponse"
-    put:
-      tags:
-      - employment-verification-evidence-controller
-      operationId: updateVerificationEvidence
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateEmploymentVerificationEvidenceRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationEvidenceResponse"
-    delete:
-      tags:
-      - employment-verification-evidence-controller
-      operationId: deleteVerificationEvidence
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
-  /api/v1/employment-verification-attempts/{id}:
-    get:
-      tags:
-      - employment-verification-attempt-controller
-      operationId: getById_29
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationAttemptResponse"
-    put:
-      tags:
-      - employment-verification-attempt-controller
-      operationId: updateVerificationAttempt
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateEmploymentVerificationAttemptRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationAttemptResponse"
-    delete:
-      tags:
-      - employment-verification-attempt-controller
-      operationId: deleteVerificationAttempt
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVoid"
   /api/v1/employment-records/{id}:
     get:
       tags:
       - employment-record-controller
-      operationId: getById_30
+      operationId: getById_26
       parameters:
       - name: id
         in: path
@@ -2471,7 +2213,7 @@ paths:
     get:
       tags:
       - employment-exit-event-controller
-      operationId: getById_31
+      operationId: getById_27
       parameters:
       - name: id
         in: path
@@ -2535,7 +2277,7 @@ paths:
     get:
       tags:
       - employer-controller
-      operationId: getById_32
+      operationId: getById_28
       parameters:
       - name: id
         in: path
@@ -2665,7 +2407,7 @@ paths:
     get:
       tags:
       - Operations - Data Quality Rules
-      operationId: getById_33
+      operationId: getById_29
       parameters:
       - name: id
         in: path
@@ -2729,7 +2471,7 @@ paths:
     get:
       tags:
       - Operations - Data Quality Rules
-      operationId: getById_34
+      operationId: getById_30
       parameters:
       - name: id
         in: path
@@ -2793,7 +2535,7 @@ paths:
     get:
       tags:
       - data-quality-issue-controller
-      operationId: getById_35
+      operationId: getById_31
       parameters:
       - name: id
         in: path
@@ -2871,7 +2613,7 @@ paths:
     get:
       tags:
       - consent-controller
-      operationId: getById_36
+      operationId: getById_32
       parameters:
       - name: id
         in: path
@@ -2923,7 +2665,7 @@ paths:
     get:
       tags:
       - communication-log-controller
-      operationId: getById_37
+      operationId: getById_33
       parameters:
       - name: id
         in: path
@@ -2987,7 +2729,7 @@ paths:
     get:
       tags:
       - certification-controller
-      operationId: getById_38
+      operationId: getById_34
       parameters:
       - name: id
         in: path
@@ -3051,7 +2793,7 @@ paths:
     get:
       tags:
       - certification-controller
-      operationId: getById_39
+      operationId: getById_35
       parameters:
       - name: id
         in: path
@@ -3235,7 +2977,7 @@ paths:
     get:
       tags:
       - attendance-record-controller
-      operationId: getById_40
+      operationId: getById_36
       parameters:
       - name: id
         in: path
@@ -3299,7 +3041,7 @@ paths:
     get:
       tags:
       - assessment-controller
-      operationId: getById_41
+      operationId: getById_37
       parameters:
       - name: id
         in: path
@@ -3363,7 +3105,7 @@ paths:
     get:
       tags:
       - assessment-result-controller
-      operationId: getById_42
+      operationId: getById_38
       parameters:
       - name: id
         in: path
@@ -3427,7 +3169,7 @@ paths:
     get:
       tags:
       - assessment-result-controller
-      operationId: getById_43
+      operationId: getById_39
       parameters:
       - name: id
         in: path
@@ -3487,122 +3229,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseVoid"
-  /api/v1/workflows/verifications/record-verdict:
-    post:
-      tags:
-      - Workflows - Verification
-      summary: Record Verification Verdict
-      description: "Records a multi-attempt employment verification outcome, uploads\
-        \ evidence links, and updates employment status."
-      operationId: recordVerificationVerdict
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RecordVerificationVerdictRequest"
-        required: true
-      responses:
-        "201":
-          description: Verification verdict recorded successfully
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecordVerificationVerdictResponse"
-        "400":
-          description: Validation failed or unsupported parameters
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecordVerificationVerdictResponse"
-      security:
-      - bearerAuth: []
-  /api/v1/workflows/verification/record-verdict:
-    post:
-      tags:
-      - Workflows - Verification
-      summary: Record Verification Verdict
-      description: "Records a multi-attempt employment verification outcome, uploads\
-        \ evidence links, and updates employment status."
-      operationId: recordVerificationVerdict_1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RecordVerificationVerdictRequest"
-        required: true
-      responses:
-        "201":
-          description: Verification verdict recorded successfully
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecordVerificationVerdictResponse"
-        "400":
-          description: Validation failed or unsupported parameters
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseRecordVerificationVerdictResponse"
-      security:
-      - bearerAuth: []
-  /api/v1/workflows/verification/initiate-from-survey:
-    post:
-      tags:
-      - Workflows - Verification
-      summary: Initiate Verification from Survey
-      description: Triggers an employment verification request workflow derived from
-        candidate survey responses.
-      operationId: initiateVerificationFromSurvey
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/InitiateVerificationFromSurveyRequest"
-        required: true
-      responses:
-        "201":
-          description: Employment verification initiated successfully
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-        "400":
-          description: Validation failed or unsupported query parameters
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-      security:
-      - bearerAuth: []
-  /api/v1/workflows/verifications/initiate-from-survey:
-    post:
-      tags:
-      - Workflows - Verification
-      summary: Initiate Verification from Survey
-      description: Triggers an employment verification request workflow derived from
-        candidate survey responses.
-      operationId: initiateVerificationFromSurvey_1
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/InitiateVerificationFromSurveyRequest"
-        required: true
-      responses:
-        "201":
-          description: Employment verification initiated successfully
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-        "400":
-          description: Validation failed or unsupported query parameters
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-      security:
-      - bearerAuth: []
   /api/v1/workflows/training-outcome/record-assessment-and-issue-certificate:
     post:
       tags:
@@ -4921,6 +4547,79 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseLong"
+      security:
+      - bearerAuth: []
+  /api/v1/trainees/me/documents:
+    get:
+      tags:
+      - trainee-document-controller
+      operationId: ownTraineeDocuments
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseOwnDocuments"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - trainee-document-controller
+      operationId: uploadTraineeDocument
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                submission:
+                  $ref: "#/components/schemas/TraineeDocumentUpload"
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+              - submission
+      responses:
+        "201":
+          description: Created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseLong"
+      security:
+      - bearerAuth: []
+  /api/v1/trainees/me/documents/{id}/replacement:
+    post:
+      tags:
+      - trainee-document-controller
+      operationId: replaceTraineeDocument
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                submission:
+                  $ref: "#/components/schemas/TraineeDocumentReplacement"
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+              - submission
+      responses:
+        "204":
+          description: No Content
       security:
       - bearerAuth: []
   /api/v1/trainee-unemployment-events:
@@ -7476,296 +7175,6 @@ paths:
                 $ref: "#/components/schemas/ApiResponseEmploymentExitAndUnemploymentResponse"
       security:
       - bearerAuth: []
-  /api/v1/employment-verifications:
-    get:
-      tags:
-      - employment-verification-controller
-      operationId: getByVerificationNumber
-      parameters:
-      - name: verificationNumber
-        in: query
-        required: true
-        schema:
-          type: string
-          minLength: 1
-      - name: traineeId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: statusId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: employmentId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: isCurrent
-        in: query
-        required: true
-        schema:
-          type: boolean
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                oneOf:
-                - $ref: "#/components/schemas/ApiResponseListEmploymentVerificationResponse"
-                - $ref: "#/components/schemas/ApiResponseEmploymentVerificationResponse"
-    post:
-      tags:
-      - employment-verification-controller
-      operationId: createEmploymentVerification
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateEmploymentVerificationRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationResponse"
-  /api/v1/employment-verification-requests:
-    get:
-      tags:
-      - employment-verification-request-controller
-      operationId: getByTraineeId
-      parameters:
-      - name: traineeId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-          minimum: 0
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 20
-          maximum: 100
-          minimum: 1
-      - name: sort
-        in: query
-        required: false
-        schema:
-          type: string
-          default: createdAt
-      - name: direction
-        in: query
-        required: false
-        schema:
-          type: string
-          default: DESC
-      - name: statusId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: requestNumber
-        in: query
-        required: true
-        schema:
-          type: string
-          minLength: 1
-      - name: employmentId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: assignedVerifierUserId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                oneOf:
-                - $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-                - $ref: "#/components/schemas/ApiResponsePagedResponseEmploymentVerificationRequestResponse"
-    post:
-      tags:
-      - employment-verification-request-controller
-      operationId: createVerificationRequest
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateEmploymentVerificationRequestRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationRequestResponse"
-  /api/v1/employment-verification-evidence:
-    get:
-      tags:
-      - employment-verification-evidence-controller
-      operationId: getByVerificationId
-      parameters:
-      - name: verificationId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: typeId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: attemptId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseListEmploymentVerificationEvidenceResponse"
-    post:
-      tags:
-      - employment-verification-evidence-controller
-      operationId: createVerificationEvidence
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateEmploymentVerificationEvidenceRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationEvidenceResponse"
-  /api/v1/employment-verification-attempts:
-    get:
-      tags:
-      - employment-verification-attempt-controller
-      operationId: getByStatusId_3
-      parameters:
-      - name: statusId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-          minimum: 0
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 20
-          maximum: 100
-          minimum: 1
-      - name: sort
-        in: query
-        required: false
-        schema:
-          type: string
-          default: createdAt
-      - name: direction
-        in: query
-        required: false
-        schema:
-          type: string
-          default: DESC
-      - name: requestId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: methodId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponsePagedResponseEmploymentVerificationAttemptResponse"
-    post:
-      tags:
-      - employment-verification-attempt-controller
-      operationId: createVerificationAttempt
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateEmploymentVerificationAttemptRequest"
-        required: true
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationAttemptResponse"
   /api/v1/employment-records:
     get:
       tags:
@@ -7875,7 +7284,7 @@ paths:
     get:
       tags:
       - employment-exit-event-controller
-      operationId: getByTraineeId_1
+      operationId: getByTraineeId
       parameters:
       - name: traineeId
         in: query
@@ -8044,41 +7453,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseEmployerResponse"
-  /api/v1/employer/verifications/{requestId}/verdict:
-    post:
-      tags:
-      - employer-portal-controller
-      operationId: submitEmployerVerdict
-      parameters:
-      - name: requestId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                verdict:
-                  $ref: "#/components/schemas/VerdictRequest"
-                evidence:
-                  type: string
-                  format: binary
-              required:
-              - verdict
-      responses:
-        "201":
-          description: Created
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseVerification"
-      security:
-      - bearerAuth: []
   /api/v1/employer/skills-catalog/{kind}:
     post:
       tags:
@@ -8463,7 +7837,7 @@ paths:
     get:
       tags:
       - data-quality-issue-controller
-      operationId: getByStatusId_4
+      operationId: getByStatusId_3
       parameters:
       - name: statusId
         in: query
@@ -8706,7 +8080,7 @@ paths:
     get:
       tags:
       - data-quality-issue-event-controller
-      operationId: getByStatusId_5
+      operationId: getByStatusId_4
       parameters:
       - name: statusId
         in: query
@@ -9674,7 +9048,7 @@ paths:
     get:
       tags:
       - attendance-record-controller
-      operationId: getByTraineeId_2
+      operationId: getByTraineeId_1
       parameters:
       - name: traineeId
         in: query
@@ -10079,6 +9453,30 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseUserResponse"
+  /api/v1/admin/trainee-documents/{id}/verdict:
+    post:
+      tags:
+      - trainee-document-controller
+      operationId: reviewTraineeDocument
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TraineeDocumentVerdict"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+      - bearerAuth: []
   /api/v1/admin/onboarding/applications/{id}/reject:
     post:
       tags:
@@ -10132,80 +9530,6 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseOnboardingApplicationResponse"
-  /api/v1/workflows/verification/summary:
-    get:
-      tags:
-      - Workflows - Verification
-      summary: Get Employment Verification Summary
-      description: "Retrieves verification lifecycle history, attempts, evidence records,\
-        \ and current verification status for an employment record."
-      operationId: getEmploymentVerificationSummary
-      parameters:
-      - name: employmentId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: Verification summary retrieved successfully
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationSummaryResponse"
-        "400":
-          description: Invalid or unsupported query parameters
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationSummaryResponse"
-        "404":
-          description: Employment record not found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationSummaryResponse"
-      security:
-      - bearerAuth: []
-  /api/v1/workflows/verifications/summary:
-    get:
-      tags:
-      - Workflows - Verification
-      summary: Get Employment Verification Summary
-      description: "Retrieves verification lifecycle history, attempts, evidence records,\
-        \ and current verification status for an employment record."
-      operationId: getEmploymentVerificationSummary_1
-      parameters:
-      - name: employmentId
-        in: query
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: Verification summary retrieved successfully
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationSummaryResponse"
-        "400":
-          description: Invalid or unsupported query parameters
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationSummaryResponse"
-        "404":
-          description: Employment record not found
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponseEmploymentVerificationSummaryResponse"
-      security:
-      - bearerAuth: []
   /api/v1/workflows/training-outcomes/summary:
     get:
       tags:
@@ -10793,7 +10117,7 @@ paths:
       - Training Batches
       summary: Get Training Batch by ID
       description: Retrieves training batch details by primary key identifier.
-      operationId: getById_44
+      operationId: getById_40
       parameters:
       - name: id
         in: path
@@ -11093,6 +10417,29 @@ paths:
                 $ref: "#/components/schemas/ApiResponseOptions"
       security:
       - bearerAuth: []
+  /api/v1/trainees/me/documents/{id}/file:
+    get:
+      tags:
+      - trainee-document-controller
+      operationId: downloadOwnTraineeDocument
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+      security:
+      - bearerAuth: []
   /api/v1/trainees/me/career-status:
     get:
       tags:
@@ -11123,7 +10470,7 @@ paths:
     get:
       tags:
       - system-event-log-controller
-      operationId: getById_45
+      operationId: getById_41
       parameters:
       - name: id
         in: path
@@ -11454,7 +10801,7 @@ paths:
     get:
       tags:
       - permission-controller
-      operationId: getById_46
+      operationId: getById_42
       parameters:
       - name: id
         in: path
@@ -12026,100 +11373,6 @@ paths:
                 $ref: "#/components/schemas/ApiResponseEmploymentRetention"
       security:
       - bearerAuth: []
-  /api/v1/employer/verifications:
-    get:
-      tags:
-      - employer-portal-controller
-      operationId: employerVerificationHistory
-      parameters:
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-          minimum: 0
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 10
-          maximum: 50
-          minimum: 1
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponsePagedResponseVerification"
-      security:
-      - bearerAuth: []
-  /api/v1/employer/verifications/{requestId}/evidence/{evidenceId}:
-    get:
-      tags:
-      - employer-portal-controller
-      operationId: downloadEmployerEvidence
-      parameters:
-      - name: requestId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - name: evidenceId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                type: string
-                format: binary
-      security:
-      - bearerAuth: []
-  /api/v1/employer/verifications/pending:
-    get:
-      tags:
-      - employer-portal-controller
-      operationId: pendingEmployerVerifications
-      parameters:
-      - name: page
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 0
-          minimum: 0
-      - name: size
-        in: query
-        required: false
-        schema:
-          type: integer
-          format: int32
-          default: 10
-          maximum: 50
-          minimum: 1
-      responses:
-        "200":
-          description: OK
-          content:
-            '*/*':
-              schema:
-                $ref: "#/components/schemas/ApiResponsePagedResponseVerification"
-      security:
-      - bearerAuth: []
   /api/v1/employer/skills:
     get:
       tags:
@@ -12169,6 +11422,20 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseReferences"
+      security:
+      - bearerAuth: []
+  /api/v1/employer/profile:
+    get:
+      tags:
+      - employer-portal-controller
+      operationId: employerCompanyProfile
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponseCompanyProfile"
       security:
       - bearerAuth: []
   /api/v1/employer/placements:
@@ -12298,7 +11565,7 @@ paths:
     get:
       tags:
       - data-quality-issue-event-controller
-      operationId: getById_47
+      operationId: getById_43
       parameters:
       - name: id
         in: path
@@ -13811,7 +13078,7 @@ paths:
     get:
       tags:
       - course-controller
-      operationId: getById_48
+      operationId: getById_44
       parameters:
       - name: id
         in: path
@@ -14345,7 +13612,7 @@ paths:
     get:
       tags:
       - audit-log-controller
-      operationId: getById_49
+      operationId: getById_45
       parameters:
       - name: id
         in: path
@@ -17545,6 +16812,79 @@ paths:
             '*/*':
               schema:
                 $ref: "#/components/schemas/ApiResponseListUserResponse"
+  /api/v1/admin/trainee-documents:
+    get:
+      tags:
+      - trainee-document-controller
+      operationId: traineeDocumentReviewQueue
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          default: PENDING
+          enum:
+          - PENDING
+          - VERIFIED
+          - REJECTED
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+          default: ""
+          maxLength: 100
+          minLength: 0
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+          maximum: 50
+          minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ApiResponsePagedResponseReviewItem"
+      security:
+      - bearerAuth: []
+  /api/v1/admin/trainee-documents/{id}/file:
+    get:
+      tags:
+      - trainee-document-controller
+      operationId: downloadTraineeDocumentForReview
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+      security:
+      - bearerAuth: []
   /api/v1/admin/onboarding/applications:
     get:
       tags:
@@ -18452,6 +17792,8 @@ components:
           type: string
         version:
           type: string
+        documentsVerified:
+          type: boolean
     AttendanceSession:
       type: object
       properties:
@@ -18579,6 +17921,8 @@ components:
           format: int64
           description: Trainee primary key identifier
           example: 1005143
+        documentsVerified:
+          type: boolean
         userId:
           type: integer
           format: int64
@@ -21614,550 +20958,6 @@ components:
         deletedAt:
           type: string
           format: date-time
-    UpdateEmploymentVerificationRequest:
-      type: object
-      properties:
-        recordVerificationStatusId:
-          type: integer
-          format: int64
-        employmentVerificationMethodId:
-          type: integer
-          format: int64
-        employmentInfoSourceId:
-          type: integer
-          format: int64
-        employmentVerificationRejectionReasonId:
-          type: integer
-          format: int64
-        verifiedByUserId:
-          type: integer
-          format: int64
-        employerRespondentUserId:
-          type: integer
-          format: int64
-        traineeAttestedFlag:
-          type: boolean
-        employerConfirmedFlag:
-          type: boolean
-        verifiedAt:
-          type: string
-          format: date-time
-        notes:
-          type: string
-          maxLength: 500
-          minLength: 0
-        rejectionNotes:
-          type: string
-          maxLength: 500
-          minLength: 0
-        isCurrent:
-          type: boolean
-    ApiResponseEmploymentVerificationResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/EmploymentVerificationResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    EmploymentVerificationResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        verificationNumber:
-          type: string
-        employmentVerificationRequestId:
-          type: integer
-          format: int64
-        requestNumber:
-          type: string
-        employmentRecordId:
-          type: integer
-          format: int64
-        employmentRecordNumber:
-          type: string
-        traineeId:
-          type: integer
-          format: int64
-        traineeRegistrationNumber:
-          type: string
-        traineeFirstName:
-          type: string
-        traineeLastName:
-          type: string
-        placementRecordId:
-          type: integer
-          format: int64
-        placementRecordNumber:
-          type: string
-        employerId:
-          type: integer
-          format: int64
-        employerName:
-          type: string
-        cycleNumber:
-          type: integer
-          format: int32
-        isReverification:
-          type: boolean
-        isCurrent:
-          type: boolean
-        currentVerificationKey:
-          type: integer
-          format: int32
-        recordVerificationStatusId:
-          type: integer
-          format: int64
-        recordVerificationStatusCode:
-          type: string
-        recordVerificationStatusName:
-          type: string
-        methodId:
-          type: integer
-          format: int64
-        methodCode:
-          type: string
-        methodName:
-          type: string
-        employmentInfoSourceId:
-          type: integer
-          format: int64
-        employmentInfoSourceCode:
-          type: string
-        employmentInfoSourceName:
-          type: string
-        rejectionReasonId:
-          type: integer
-          format: int64
-        rejectionReasonCode:
-          type: string
-        rejectionReasonName:
-          type: string
-        verifiedByUserId:
-          type: integer
-          format: int64
-        employerRespondentUserId:
-          type: integer
-          format: int64
-        traineeAttestedFlag:
-          type: boolean
-        employerConfirmedFlag:
-          type: boolean
-        requestedAt:
-          type: string
-          format: date-time
-        verifiedAt:
-          type: string
-          format: date-time
-        outcomeRecordedAt:
-          type: string
-          format: date-time
-        notes:
-          type: string
-        rejectionNotes:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-    UpdateEmploymentVerificationRequestRequest:
-      type: object
-      properties:
-        statusId:
-          type: integer
-          format: int64
-        preferredMethodId:
-          type: integer
-          format: int64
-        employmentInfoSourceId:
-          type: integer
-          format: int64
-        assignedVerifierUserId:
-          type: integer
-          format: int64
-        followupTaskId:
-          type: integer
-          format: int64
-        surveyResponseId:
-          type: integer
-          format: int64
-        dueAt:
-          type: string
-          format: date-time
-        completedAt:
-          type: string
-          format: date-time
-        remarks:
-          type: string
-          maxLength: 500
-          minLength: 0
-    ApiResponseEmploymentVerificationRequestResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/EmploymentVerificationRequestResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    EmploymentVerificationRequestResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        requestNumber:
-          type: string
-        employmentRecordId:
-          type: integer
-          format: int64
-        employmentRecordNumber:
-          type: string
-        traineeId:
-          type: integer
-          format: int64
-        traineeRegistrationNumber:
-          type: string
-        traineeFirstName:
-          type: string
-        traineeLastName:
-          type: string
-        placementRecordId:
-          type: integer
-          format: int64
-        placementRecordNumber:
-          type: string
-        employerId:
-          type: integer
-          format: int64
-        employerName:
-          type: string
-        cycleNumber:
-          type: integer
-          format: int32
-        isReverification:
-          type: boolean
-        statusId:
-          type: integer
-          format: int64
-        statusCode:
-          type: string
-        statusName:
-          type: string
-        isOpenFlag:
-          type: boolean
-        isCompletedFlag:
-          type: boolean
-        preferredMethodId:
-          type: integer
-          format: int64
-        preferredMethodCode:
-          type: string
-        preferredMethodName:
-          type: string
-        employmentInfoSourceId:
-          type: integer
-          format: int64
-        employmentInfoSourceCode:
-          type: string
-        employmentInfoSourceName:
-          type: string
-        requestedByUserId:
-          type: integer
-          format: int64
-        assignedVerifierUserId:
-          type: integer
-          format: int64
-        followupTaskId:
-          type: integer
-          format: int64
-        surveyResponseId:
-          type: integer
-          format: int64
-        requestedAt:
-          type: string
-          format: date-time
-        dueAt:
-          type: string
-          format: date-time
-        firstAttemptAt:
-          type: string
-          format: date-time
-        completedAt:
-          type: string
-          format: date-time
-        openRequestKey:
-          type: integer
-          format: int32
-        remarks:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-    UpdateEmploymentVerificationEvidenceRequest:
-      type: object
-      properties:
-        employmentVerificationAttemptId:
-          type: integer
-          format: int64
-        employmentVerificationEvidenceTypeId:
-          type: integer
-          format: int64
-        documentReferenceCode:
-          type: string
-          maxLength: 64
-          minLength: 0
-        contentSha256:
-          type: string
-          maxLength: 64
-          minLength: 0
-        originalFilename:
-          type: string
-          maxLength: 200
-          minLength: 0
-        capturedAt:
-          type: string
-          format: date-time
-        uploadedByUserId:
-          type: integer
-          format: int64
-        notes:
-          type: string
-          maxLength: 500
-          minLength: 0
-    ApiResponseEmploymentVerificationEvidenceResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/EmploymentVerificationEvidenceResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    EmploymentVerificationEvidenceResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        employmentVerificationId:
-          type: integer
-          format: int64
-        verificationNumber:
-          type: string
-        employmentVerificationAttemptId:
-          type: integer
-          format: int64
-        evidenceTypeId:
-          type: integer
-          format: int64
-        evidenceTypeCode:
-          type: string
-        evidenceTypeName:
-          type: string
-        documentReferenceCode:
-          type: string
-        contentSha256:
-          type: string
-        originalFilename:
-          type: string
-        capturedAt:
-          type: string
-          format: date-time
-        uploadedByUserId:
-          type: integer
-          format: int64
-        notes:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
-    UpdateEmploymentVerificationAttemptRequest:
-      type: object
-      properties:
-        employmentVerificationAttemptStatusId:
-          type: integer
-          format: int64
-        employerRespondentUserId:
-          type: integer
-          format: int64
-        communicationLogId:
-          type: integer
-          format: int64
-        completedAt:
-          type: string
-          format: date-time
-        notes:
-          type: string
-          maxLength: 500
-          minLength: 0
-    ApiResponseEmploymentVerificationAttemptResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/EmploymentVerificationAttemptResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    EmploymentVerificationAttemptResponse:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        employmentVerificationRequestId:
-          type: integer
-          format: int64
-        requestNumber:
-          type: string
-        attemptNumber:
-          type: integer
-          format: int32
-        methodId:
-          type: integer
-          format: int64
-        methodCode:
-          type: string
-        methodName:
-          type: string
-        statusId:
-          type: integer
-          format: int64
-        statusCode:
-          type: string
-        statusName:
-          type: string
-        isTerminalFlag:
-          type: boolean
-        isSuccessFlag:
-          type: boolean
-        attemptedByUserId:
-          type: integer
-          format: int64
-        employerRespondentUserId:
-          type: integer
-          format: int64
-        communicationLogId:
-          type: integer
-          format: int64
-        attemptedAt:
-          type: string
-          format: date-time
-        completedAt:
-          type: string
-          format: date-time
-        notes:
-          type: string
-        createdAt:
-          type: string
-          format: date-time
-        updatedAt:
-          type: string
-          format: date-time
     UpdateEmploymentRecordRequest:
       type: object
       properties:
@@ -22752,6 +21552,10 @@ components:
           type: integer
           format: int64
         skills:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleProfileSkill"
+        catalogSkills:
           type: array
           items:
             $ref: "#/components/schemas/RoleProfileSkill"
@@ -23494,6 +22298,8 @@ components:
           type: string
         needsTraining:
           type: boolean
+        longTerm:
+          type: boolean
     CareerSkillsProfile:
       type: object
       properties:
@@ -23862,233 +22668,6 @@ components:
         updatedAt:
           type: string
           format: date-time
-    CreateEmploymentVerificationEvidenceRequest:
-      type: object
-      properties:
-        employmentVerificationId:
-          type: integer
-          format: int64
-        employmentVerificationAttemptId:
-          type: integer
-          format: int64
-        employmentVerificationEvidenceTypeId:
-          type: integer
-          format: int64
-        documentReferenceCode:
-          type: string
-          maxLength: 64
-          minLength: 0
-        contentSha256:
-          type: string
-          maxLength: 64
-          minLength: 0
-        originalFilename:
-          type: string
-          maxLength: 200
-          minLength: 0
-        capturedAt:
-          type: string
-          format: date-time
-        uploadedByUserId:
-          type: integer
-          format: int64
-        notes:
-          type: string
-          maxLength: 500
-          minLength: 0
-      required:
-      - documentReferenceCode
-    CreateEmploymentVerificationRequest:
-      type: object
-      properties:
-        verificationNumber:
-          type: string
-          maxLength: 32
-          minLength: 0
-        employmentVerificationRequestId:
-          type: integer
-          format: int64
-        employmentRecordId:
-          type: integer
-          format: int64
-        traineeId:
-          type: integer
-          format: int64
-        placementRecordId:
-          type: integer
-          format: int64
-        employerId:
-          type: integer
-          format: int64
-        cycleNumber:
-          type: integer
-          format: int32
-        isReverification:
-          type: boolean
-        isCurrent:
-          type: boolean
-        recordVerificationStatusId:
-          type: integer
-          format: int64
-        employmentVerificationMethodId:
-          type: integer
-          format: int64
-        employmentInfoSourceId:
-          type: integer
-          format: int64
-        employmentVerificationRejectionReasonId:
-          type: integer
-          format: int64
-        verifiedByUserId:
-          type: integer
-          format: int64
-        employerRespondentUserId:
-          type: integer
-          format: int64
-        traineeAttestedFlag:
-          type: boolean
-        employerConfirmedFlag:
-          type: boolean
-        requestedAt:
-          type: string
-          format: date-time
-        verifiedAt:
-          type: string
-          format: date-time
-        outcomeRecordedAt:
-          type: string
-          format: date-time
-        notes:
-          type: string
-          maxLength: 500
-          minLength: 0
-        rejectionNotes:
-          type: string
-          maxLength: 500
-          minLength: 0
-    RecordVerificationVerdictRequest:
-      type: object
-      properties:
-        verificationRequest:
-          $ref: "#/components/schemas/CreateEmploymentVerificationRequest"
-        evidenceRequests:
-          type: array
-          items:
-            $ref: "#/components/schemas/CreateEmploymentVerificationEvidenceRequest"
-        requestStatusId:
-          type: integer
-          format: int64
-        employmentRecordStatusId:
-          type: integer
-          format: int64
-    ApiResponseRecordVerificationVerdictResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/RecordVerificationVerdictResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    RecordVerificationVerdictResponse:
-      type: object
-      properties:
-        verification:
-          $ref: "#/components/schemas/EmploymentVerificationResponse"
-        evidenceList:
-          type: array
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationEvidenceResponse"
-        updatedRequest:
-          $ref: "#/components/schemas/EmploymentVerificationRequestResponse"
-        updatedEmployment:
-          $ref: "#/components/schemas/EmploymentRecordResponse"
-    CreateEmploymentVerificationRequestRequest:
-      type: object
-      properties:
-        requestNumber:
-          type: string
-          maxLength: 32
-          minLength: 0
-        employmentRecordId:
-          type: integer
-          format: int64
-        traineeId:
-          type: integer
-          format: int64
-        placementRecordId:
-          type: integer
-          format: int64
-        employerId:
-          type: integer
-          format: int64
-        cycleNumber:
-          type: integer
-          format: int32
-        isReverification:
-          type: boolean
-        statusId:
-          type: integer
-          format: int64
-        preferredMethodId:
-          type: integer
-          format: int64
-        employmentInfoSourceId:
-          type: integer
-          format: int64
-        requestedByUserId:
-          type: integer
-          format: int64
-        assignedVerifierUserId:
-          type: integer
-          format: int64
-        followupTaskId:
-          type: integer
-          format: int64
-        surveyResponseId:
-          type: integer
-          format: int64
-        requestedAt:
-          type: string
-          format: date-time
-        dueAt:
-          type: string
-          format: date-time
-        remarks:
-          type: string
-          maxLength: 500
-          minLength: 0
-    InitiateVerificationFromSurveyRequest:
-      type: object
-      properties:
-        surveyResponseId:
-          type: integer
-          format: int64
-        verificationRequestDetails:
-          $ref: "#/components/schemas/CreateEmploymentVerificationRequestRequest"
     CreateAssessmentResultRequest:
       type: object
       properties:
@@ -26167,6 +24746,95 @@ components:
       - effectiveFrom
       - pay
       - payFrequencyId
+    TraineeDocumentUpload:
+      type: object
+      properties:
+        slot:
+          type: string
+          enum:
+          - IDENTITY
+          - PAN
+          - TRAINING_PROOF
+          - PAYSLIP
+          - BANK_CREDIT
+          - BUSINESS_PROOF
+          - APPRENTICESHIP_PROOF
+          - STUDENT_PROOF
+          - PF
+          - CLASS_10
+          - CLASS_12
+          - ITI_MARKSHEET
+          - DIPLOMA_MARKSHEET
+          - GRADUATE_MARKSHEET
+          - POSTGRADUATE_MARKSHEET
+          - DOCTORATE_MARKSHEET
+          - OTHER_MARKSHEET
+        identityProof:
+          type: string
+          enum:
+          - AADHAAR
+          - PASSPORT
+          - VOTER_ID
+          - DRIVING_LICENSE
+        proofType:
+          type: string
+          enum:
+          - AADHAAR
+          - PASSPORT
+          - VOTER_ID
+          - DRIVING_LICENSE
+          - PAN
+          - BANK_CREDIT
+          - PF
+          - PAYSLIP
+          - TRAINING_ENROLLMENT_LETTER
+          - TRAINING_ID_CARD
+          - BUSINESS_REGISTRATION_CERTIFICATE
+          - BUSINESS_INCOME_PROOF
+          - APPRENTICESHIP_AGREEMENT
+          - APPRENTICESHIP_CONTRACT
+          - ADMISSION_LETTER
+          - STUDENT_ID_CARD
+          - MARKSHEET
+        masked:
+          type: boolean
+      required:
+      - slot
+    TraineeDocumentReplacement:
+      type: object
+      properties:
+        version:
+          type: integer
+          format: int32
+        identityProof:
+          type: string
+          enum:
+          - AADHAAR
+          - PASSPORT
+          - VOTER_ID
+          - DRIVING_LICENSE
+        proofType:
+          type: string
+          enum:
+          - AADHAAR
+          - PASSPORT
+          - VOTER_ID
+          - DRIVING_LICENSE
+          - PAN
+          - BANK_CREDIT
+          - PF
+          - PAYSLIP
+          - TRAINING_ENROLLMENT_LETTER
+          - TRAINING_ID_CARD
+          - BUSINESS_REGISTRATION_CERTIFICATE
+          - BUSINESS_INCOME_PROOF
+          - APPRENTICESHIP_AGREEMENT
+          - APPRENTICESHIP_CONTRACT
+          - ADMISSION_LETTER
+          - STUDENT_ID_CARD
+          - MARKSHEET
+        masked:
+          type: boolean
     CreateTraineeAssessmentRequest:
       type: object
       properties:
@@ -26617,6 +25285,8 @@ components:
             $ref: "#/components/schemas/SharedProfileSkill"
         certificate:
           $ref: "#/components/schemas/SharedProfileCertificate"
+        documentsVerified:
+          type: boolean
     SharedProfileCertificate:
       type: object
       properties:
@@ -26689,6 +25359,8 @@ components:
           format: date
         status:
           type: string
+        documentsVerified:
+          type: boolean
     ApiResponseListDataQualityRuleExecutionSummary:
       type: object
       description: Standard generic envelope for REST API responses
@@ -27467,40 +26139,6 @@ components:
       required:
       - exitType
       - separationDate
-    CreateEmploymentVerificationAttemptRequest:
-      type: object
-      properties:
-        employmentVerificationRequestId:
-          type: integer
-          format: int64
-        attemptNumber:
-          type: integer
-          format: int32
-        employmentVerificationMethodId:
-          type: integer
-          format: int64
-        employmentVerificationAttemptStatusId:
-          type: integer
-          format: int64
-        attemptedByUserId:
-          type: integer
-          format: int64
-        employerRespondentUserId:
-          type: integer
-          format: int64
-        communicationLogId:
-          type: integer
-          format: int64
-        attemptedAt:
-          type: string
-          format: date-time
-        completedAt:
-          type: string
-          format: date-time
-        notes:
-          type: string
-          maxLength: 500
-          minLength: 0
     CreateEmployerRequest:
       type: object
       properties:
@@ -27582,128 +26220,6 @@ components:
       required:
       - employerCode
       - employerName
-    VerdictRequest:
-      type: object
-      properties:
-        decision:
-          type: string
-          enum:
-          - ATTEST
-          - DISPUTE
-          - REPORT_EXIT
-        notes:
-          type: string
-          maxLength: 500
-          minLength: 0
-        rejectionReasonId:
-          type: integer
-          format: int64
-        exitDate:
-          type: string
-          format: date
-        exitReasonId:
-          type: integer
-          format: int64
-        separationNatureId:
-          type: integer
-          format: int64
-      required:
-      - decision
-    ApiResponseVerification:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/Verification"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    Verification:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        number:
-          type: string
-        candidateName:
-          type: string
-        employmentNumber:
-          type: string
-        jobRole:
-          type:
-          - string
-          - "null"
-        startedOn:
-          type: string
-          format: date
-        endedOn:
-          type:
-          - string
-          - "null"
-          format: date
-        startingPay:
-          type:
-          - number
-          - "null"
-        payFrequency:
-          type:
-          - string
-          - "null"
-        currency:
-          type: string
-        requestedAt:
-          type: string
-          format: date-time
-        dueAt:
-          type:
-          - string
-          - "null"
-          format: date-time
-        requestStatus:
-          type: string
-        employmentVerificationStatus:
-          type: string
-        verdict:
-          type:
-          - string
-          - "null"
-        canRespond:
-          type: boolean
-        canReportExit:
-          type: boolean
-        evidenceId:
-          type:
-          - integer
-          - "null"
-          format: int64
-        evidenceName:
-          type:
-          - string
-          - "null"
     CareerCatalogEntry:
       type: object
       properties:
@@ -27756,6 +26272,10 @@ components:
           format: int64
         name:
           type: string
+        aliases:
+          type: array
+          items:
+            type: string
     ConfirmPlacementRequest:
       type: object
       properties:
@@ -27775,6 +26295,19 @@ components:
       - joiningDate
       - offeredPay
       - payFrequencyId
+    CustomSkill:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 150
+          minLength: 0
+        levelId:
+          type: integer
+          format: int64
+      required:
+      - levelId
+      - name
     RoundInput:
       type: object
       properties:
@@ -27845,6 +26378,12 @@ components:
             $ref: "#/components/schemas/RoundInput"
           maxItems: 12
           minItems: 1
+        customSkills:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomSkill"
+          maxItems: 20
+          minItems: 0
       required:
       - districtId
       - engagementTypeId
@@ -27935,6 +26474,8 @@ components:
           type: string
         level:
           type: string
+        custom:
+          type: boolean
     PostedJobHire:
       type: object
       properties:
@@ -28935,8 +27476,10 @@ components:
         dataProcessingConsent:
           type: boolean
       required:
+      - currentEmploymentStatusId
       - dataProcessingConsent
       - districtId
+      - educationLevelId
       - email
       - firstName
       - genderId
@@ -29088,6 +27631,7 @@ components:
       - email
       - employerName
       - password
+      - registrationNumber
       - stateId
       - username
     RefreshTokenRequest:
@@ -29417,6 +27961,8 @@ components:
           - string
           - "null"
           format: date-time
+        documentsVerified:
+          type: boolean
     SaveAssessmentScoresResponse:
       type: object
       properties:
@@ -29590,55 +28136,26 @@ components:
       - email
       - password
       - username
-    ApiResponseEmploymentVerificationSummaryResponse:
+    TraineeDocumentVerdict:
       type: object
-      description: Standard generic envelope for REST API responses
       properties:
-        success:
+        version:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - PENDING
+          - VERIFIED
+          - REJECTED
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 0
+        masked:
           type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/EmploymentVerificationSummaryResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    EmploymentVerificationSummaryResponse:
-      type: object
-      properties:
-        employmentRecord:
-          $ref: "#/components/schemas/EmploymentRecordResponse"
-        requests:
-          type: array
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationRequestResponse"
-        attempts:
-          type: array
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationAttemptResponse"
-        verifications:
-          type: array
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationResponse"
+      required:
+      - status
     ApiResponseTraineeTrainingOutcomeSummaryResponse:
       type: object
       description: Standard generic envelope for REST API responses
@@ -30403,6 +28920,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TrainingSessionMark"
+        documentsVerified:
+          type: boolean
     TrainingSessionMark:
       type: object
       properties:
@@ -30466,6 +28985,8 @@ components:
           type: string
         phone:
           type: string
+        documentsVerified:
+          type: boolean
     TrainingRosterPage:
       type: object
       properties:
@@ -31249,6 +29770,200 @@ components:
           type: boolean
           description: True if there is a previous page
           example: false
+    ApiResponseOwnDocuments:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/OwnDocuments"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    OwnDocuments:
+      type: object
+      properties:
+        identityOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TraineeDocumentTypeOption"
+        checklist:
+          type: array
+          items:
+            $ref: "#/components/schemas/TraineeDocumentRequirement"
+        educationLevel:
+          type: string
+        employmentStatusCode:
+          type: string
+        employmentStatus:
+          type: string
+        documentsVerified:
+          type: boolean
+    TraineeDocument:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        slot:
+          type: string
+          enum:
+          - IDENTITY
+          - PAN
+          - TRAINING_PROOF
+          - PAYSLIP
+          - BANK_CREDIT
+          - BUSINESS_PROOF
+          - APPRENTICESHIP_PROOF
+          - STUDENT_PROOF
+          - PF
+          - CLASS_10
+          - CLASS_12
+          - ITI_MARKSHEET
+          - DIPLOMA_MARKSHEET
+          - GRADUATE_MARKSHEET
+          - POSTGRADUATE_MARKSHEET
+          - DOCTORATE_MARKSHEET
+          - OTHER_MARKSHEET
+        requirementLabel:
+          type: string
+        type:
+          type: string
+          enum:
+          - AADHAAR
+          - PASSPORT
+          - VOTER_ID
+          - DRIVING_LICENSE
+          - PAN
+          - BANK_CREDIT
+          - PF
+          - PAYSLIP
+          - TRAINING_ENROLLMENT_LETTER
+          - TRAINING_ID_CARD
+          - BUSINESS_REGISTRATION_CERTIFICATE
+          - BUSINESS_INCOME_PROOF
+          - APPRENTICESHIP_AGREEMENT
+          - APPRENTICESHIP_CONTRACT
+          - ADMISSION_LETTER
+          - STUDENT_ID_CARD
+          - MARKSHEET
+        typeLabel:
+          type: string
+        mediaType:
+          type: string
+        version:
+          type: integer
+          format: int32
+        status:
+          type: string
+          enum:
+          - PENDING
+          - VERIFIED
+          - REJECTED
+        submittedAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: string
+          format: date-time
+        rejectionReason:
+          type: string
+    TraineeDocumentProofOption:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - AADHAAR
+          - PASSPORT
+          - VOTER_ID
+          - DRIVING_LICENSE
+          - PAN
+          - BANK_CREDIT
+          - PF
+          - PAYSLIP
+          - TRAINING_ENROLLMENT_LETTER
+          - TRAINING_ID_CARD
+          - BUSINESS_REGISTRATION_CERTIFICATE
+          - BUSINESS_INCOME_PROOF
+          - APPRENTICESHIP_AGREEMENT
+          - APPRENTICESHIP_CONTRACT
+          - ADMISSION_LETTER
+          - STUDENT_ID_CARD
+          - MARKSHEET
+        label:
+          type: string
+    TraineeDocumentRequirement:
+      type: object
+      properties:
+        slot:
+          type: string
+          enum:
+          - IDENTITY
+          - PAN
+          - TRAINING_PROOF
+          - PAYSLIP
+          - BANK_CREDIT
+          - BUSINESS_PROOF
+          - APPRENTICESHIP_PROOF
+          - STUDENT_PROOF
+          - PF
+          - CLASS_10
+          - CLASS_12
+          - ITI_MARKSHEET
+          - DIPLOMA_MARKSHEET
+          - GRADUATE_MARKSHEET
+          - POSTGRADUATE_MARKSHEET
+          - DOCTORATE_MARKSHEET
+          - OTHER_MARKSHEET
+        label:
+          type: string
+        education:
+          type: boolean
+        applicability:
+          type: string
+          enum:
+          - REQUIRED
+        proofOptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TraineeDocumentProofOption"
+        document:
+          $ref: "#/components/schemas/TraineeDocument"
+    TraineeDocumentTypeOption:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - AADHAAR
+          - PASSPORT
+          - VOTER_ID
+          - DRIVING_LICENSE
+        label:
+          type: string
     ApiResponseCareerStatus:
       type: object
       description: Standard generic envelope for REST API responses
@@ -33187,228 +31902,6 @@ components:
           format: int32
         startingWage:
           type: boolean
-    ApiResponseListEmploymentVerificationResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          type: array
-          description: Payload data of type T
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationResponse"
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    ApiResponsePagedResponseEmploymentVerificationRequestResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/PagedResponseEmploymentVerificationRequestResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    PagedResponseEmploymentVerificationRequestResponse:
-      type: object
-      description: Standard pagination wrapper enveloped inside ApiResponse
-      properties:
-        content:
-          type: array
-          description: List of records in the current page
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationRequestResponse"
-        page:
-          type: integer
-          format: int32
-          description: Current page index (0-based)
-          example: 0
-        size:
-          type: integer
-          format: int32
-          description: Number of records per page
-          example: 20
-        totalElements:
-          type: integer
-          format: int64
-          description: Total number of records matching criteria
-          example: 100
-        totalPages:
-          type: integer
-          format: int32
-          description: Total number of available pages
-          example: 5
-        first:
-          type: boolean
-          description: True if this is the first page
-          example: true
-        last:
-          type: boolean
-          description: True if this is the last page
-          example: false
-        hasNext:
-          type: boolean
-          description: True if there is a next page
-          example: true
-        hasPrevious:
-          type: boolean
-          description: True if there is a previous page
-          example: false
-    ApiResponseListEmploymentVerificationEvidenceResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          type: array
-          description: Payload data of type T
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationEvidenceResponse"
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    ApiResponsePagedResponseEmploymentVerificationAttemptResponse:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/PagedResponseEmploymentVerificationAttemptResponse"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    PagedResponseEmploymentVerificationAttemptResponse:
-      type: object
-      description: Standard pagination wrapper enveloped inside ApiResponse
-      properties:
-        content:
-          type: array
-          description: List of records in the current page
-          items:
-            $ref: "#/components/schemas/EmploymentVerificationAttemptResponse"
-        page:
-          type: integer
-          format: int32
-          description: Current page index (0-based)
-          example: 0
-        size:
-          type: integer
-          format: int32
-          description: Number of records per page
-          example: 20
-        totalElements:
-          type: integer
-          format: int64
-          description: Total number of records matching criteria
-          example: 100
-        totalPages:
-          type: integer
-          format: int32
-          description: Total number of available pages
-          example: 5
-        first:
-          type: boolean
-          description: True if this is the first page
-          example: true
-        last:
-          type: boolean
-          description: True if this is the last page
-          example: false
-        hasNext:
-          type: boolean
-          description: True if there is a next page
-          example: true
-        hasPrevious:
-          type: boolean
-          description: True if there is a previous page
-          example: false
     ApiResponsePagedResponseEmploymentRecordResponse:
       type: object
       description: Standard generic envelope for REST API responses
@@ -33597,83 +32090,6 @@ components:
           type: boolean
           description: True if there is a previous page
           example: false
-    ApiResponsePagedResponseVerification:
-      type: object
-      description: Standard generic envelope for REST API responses
-      properties:
-        success:
-          type: boolean
-          description: Whether the request completed successfully
-          example: true
-        code:
-          type: string
-          description: Machine-readable status or error code
-          example: SUCCESS
-        message:
-          type: string
-          description: Human-readable result or status message
-          example: Operation completed successfully
-        data:
-          $ref: "#/components/schemas/PagedResponseVerification"
-          description: Payload data of type T
-        timestamp:
-          type: string
-          format: date-time
-          description: UTC ISO-8601 timestamp of response generation
-          example: 2026-11-19T18:00:00Z
-        path:
-          type: string
-          description: Request URI path
-          example: /api/v1/trainees
-        correlationId:
-          type: string
-          description: Unique correlation identifier for request tracing across services
-          example: c8f9b2a1-0000-4000-a000-000000000001
-    PagedResponseVerification:
-      type: object
-      description: Standard pagination wrapper enveloped inside ApiResponse
-      properties:
-        content:
-          type: array
-          description: List of records in the current page
-          items:
-            $ref: "#/components/schemas/Verification"
-        page:
-          type: integer
-          format: int32
-          description: Current page index (0-based)
-          example: 0
-        size:
-          type: integer
-          format: int32
-          description: Number of records per page
-          example: 20
-        totalElements:
-          type: integer
-          format: int64
-          description: Total number of records matching criteria
-          example: 100
-        totalPages:
-          type: integer
-          format: int32
-          description: Total number of available pages
-          example: 5
-        first:
-          type: boolean
-          description: True if this is the first page
-          example: true
-        last:
-          type: boolean
-          description: True if this is the last page
-          example: false
-        hasNext:
-          type: boolean
-          description: True if there is a next page
-          example: true
-        hasPrevious:
-          type: boolean
-          description: True if there is a previous page
-          example: false
     ApiResponseListReference:
       type: object
       description: Standard generic envelope for REST API responses
@@ -33716,6 +32132,10 @@ components:
           format: int64
         label:
           type: string
+        aliases:
+          type: array
+          items:
+            type: string
     ApiResponseCareerCatalogOptions:
       type: object
       description: Standard generic envelope for REST API responses
@@ -33824,10 +32244,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Reference"
-        rejectionReasons:
-          type: array
-          items:
-            $ref: "#/components/schemas/Reference"
         exitReasons:
           type: array
           items:
@@ -33836,6 +32252,61 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Reference"
+    ApiResponseCompanyProfile:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/CompanyProfile"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    CompanyProfile:
+      type: object
+      properties:
+        companyName:
+          type: string
+        registrationNumber:
+          type: string
+        gstin:
+          type: string
+        contactPerson:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        state:
+          type: string
+        district:
+          type: string
+        username:
+          type: string
+        accountEmail:
+          type: string
     ApiResponsePagedResponsePlacement:
       type: object
       description: Standard generic envelope for REST API responses
@@ -33953,6 +32424,8 @@ components:
           type: integer
           format: int64
         canConfirm:
+          type: boolean
+        documentsVerified:
           type: boolean
     ApiResponsePagedResponseEmployment:
       type: object
@@ -34078,6 +32551,8 @@ components:
           type: string
         phone:
           type: string
+        documentsVerified:
+          type: boolean
     ApiResponseListDataQualityRuleResponse:
       type: object
       description: Standard generic envelope for REST API responses
@@ -34702,28 +33177,6 @@ components:
           type: string
           description: Unique correlation identifier for request tracing across services
           example: c8f9b2a1-0000-4000-a000-000000000001
-    CurrentVerificationMethodCounts:
-      type: object
-      properties:
-        methodCode:
-          type: string
-        method:
-          type: string
-        recorded:
-          type: integer
-          format: int64
-        verified:
-          type: integer
-          format: int64
-        rejected:
-          type: integer
-          format: int64
-        other:
-          type: integer
-          format: int64
-        withEvidence:
-          type: integer
-          format: int64
     DirectJobRecordCounts:
       type: object
       properties:
@@ -34786,35 +33239,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OutreachSurveyCounts"
-        requests:
-          $ref: "#/components/schemas/VerificationRequestCounts"
         directJobs:
           $ref: "#/components/schemas/DirectJobRecordCounts"
-        methods:
-          type: array
-          items:
-            $ref: "#/components/schemas/CurrentVerificationMethodCounts"
-    VerificationRequestCounts:
-      type: object
-      properties:
-        open:
-          type: integer
-          format: int64
-        overdue:
-          type: integer
-          format: int64
-        verified:
-          type: integer
-          format: int64
-        rejected:
-          type: integer
-          format: int64
-        otherOutcomes:
-          type: integer
-          format: int64
-        closedWithoutOutcome:
-          type: integer
-          format: int64
     ApiResponseSpecializedOutcomes:
       type: object
       description: Standard generic envelope for REST API responses
@@ -34949,6 +33375,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VacancySkillDemand"
+        trainingPriorities:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrainingPriority"
         trainingChoices:
           $ref: "#/components/schemas/TrainingSuggestionChoices"
         unemployment:
@@ -34963,6 +33393,33 @@ components:
             $ref: "#/components/schemas/ScopedEmploymentExit"
         separations:
           $ref: "#/components/schemas/EmploymentSeparations"
+    TrainingPriority:
+      type: object
+      properties:
+        skillId:
+          type: integer
+          format: int64
+        skill:
+          type: string
+        districtId:
+          type: integer
+          format: int64
+        district:
+          type: string
+        state:
+          type: string
+        traineesWithGap:
+          type: integer
+          format: int64
+        postings:
+          type: integer
+          format: int64
+        openings:
+          type: integer
+          format: int64
+        upcomingBatches:
+          type: integer
+          format: int64
     TrainingSuggestionChoices:
       type: object
       properties:
@@ -38044,6 +36501,10 @@ components:
           items:
             $ref: "#/components/schemas/ReferenceItem"
         employmentStatuses:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceItem"
+        educationLevels:
           type: array
           items:
             $ref: "#/components/schemas/ReferenceItem"
@@ -41602,6 +40063,98 @@ components:
           type: string
           description: Unique correlation identifier for request tracing across services
           example: c8f9b2a1-0000-4000-a000-000000000001
+    ApiResponsePagedResponseReviewItem:
+      type: object
+      description: Standard generic envelope for REST API responses
+      properties:
+        success:
+          type: boolean
+          description: Whether the request completed successfully
+          example: true
+        code:
+          type: string
+          description: Machine-readable status or error code
+          example: SUCCESS
+        message:
+          type: string
+          description: Human-readable result or status message
+          example: Operation completed successfully
+        data:
+          $ref: "#/components/schemas/PagedResponseReviewItem"
+          description: Payload data of type T
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC ISO-8601 timestamp of response generation
+          example: 2026-11-19T18:00:00Z
+        path:
+          type: string
+          description: Request URI path
+          example: /api/v1/trainees
+        correlationId:
+          type: string
+          description: Unique correlation identifier for request tracing across services
+          example: c8f9b2a1-0000-4000-a000-000000000001
+    PagedResponseReviewItem:
+      type: object
+      description: Standard pagination wrapper enveloped inside ApiResponse
+      properties:
+        content:
+          type: array
+          description: List of records in the current page
+          items:
+            $ref: "#/components/schemas/ReviewItem"
+        page:
+          type: integer
+          format: int32
+          description: Current page index (0-based)
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Number of records per page
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Total number of records matching criteria
+          example: 100
+        totalPages:
+          type: integer
+          format: int32
+          description: Total number of available pages
+          example: 5
+        first:
+          type: boolean
+          description: True if this is the first page
+          example: true
+        last:
+          type: boolean
+          description: True if this is the last page
+          example: false
+        hasNext:
+          type: boolean
+          description: True if there is a next page
+          example: true
+        hasPrevious:
+          type: boolean
+          description: True if there is a previous page
+          example: false
+    ReviewItem:
+      type: object
+      properties:
+        document:
+          $ref: "#/components/schemas/TraineeDocument"
+        candidate:
+          type: string
+        registrationNumber:
+          type: string
+        district:
+          type: string
+        state:
+          type: string
+        documentsVerified:
+          type: boolean
     ApiResponseListOnboardingApplicationResponse:
       type: object
       description: Standard generic envelope for REST API responses

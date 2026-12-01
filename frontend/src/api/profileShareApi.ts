@@ -6,6 +6,7 @@ export type ProfileShareSkill = { name: string; level?: string | null; assessed:
 export type ProfileShareCertificate = { title: string; issuer?: string | null; issuedOn: string };
 export type ProfileShareCard = {
   name: string;
+  documentsVerified?: boolean;
   role?: string | null;
   roleKind?: 'CURRENT' | 'SEEKING' | null;
   location?: string | null;

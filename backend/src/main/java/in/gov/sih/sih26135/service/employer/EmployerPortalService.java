@@ -8,15 +8,12 @@ import in.gov.sih.sih26135.config.cache.AnalyticsCacheEvictionService;
 import in.gov.sih.sih26135.dto.employer.EmployerPortal;
 import in.gov.sih.sih26135.dto.request.CreateEmploymentExitEventRequest;
 import in.gov.sih.sih26135.dto.request.CreateEmploymentRecordRequest;
-import in.gov.sih.sih26135.dto.request.CreateEmploymentVerificationEvidenceRequest;
-import in.gov.sih.sih26135.dto.request.CreateEmploymentVerificationRequest;
 import in.gov.sih.sih26135.dto.request.CreateJobPostingRequest;
 import in.gov.sih.sih26135.dto.request.CreatePlacementRecordRequest;
 import in.gov.sih.sih26135.dto.request.CreateSalaryHistoryRequest;
 import in.gov.sih.sih26135.dto.request.CreateTraineeUnemploymentEventRequest;
 import in.gov.sih.sih26135.dto.request.EmploymentExitAndUnemploymentRequest;
 import in.gov.sih.sih26135.dto.request.PlacementToEmploymentTransitionRequest;
-import in.gov.sih.sih26135.dto.request.RecordVerificationVerdictRequest;
 import in.gov.sih.sih26135.dto.request.UpdateEmploymentRecordRequest;
 import in.gov.sih.sih26135.dto.request.UpdatePlacementRecordRequest;
 import in.gov.sih.sih26135.dto.response.PlacementToEmploymentTransitionResponse;
@@ -27,19 +24,22 @@ import in.gov.sih.sih26135.exception.ResourceNotFoundException;
 import in.gov.sih.sih26135.response.PagedResponse;
 import in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator;
 import in.gov.sih.sih26135.service.CandidateLifecycleOrchestratorService;
+import in.gov.sih.sih26135.service.CareerCatalog;
 import in.gov.sih.sih26135.service.EmploymentRecordService;
 import in.gov.sih.sih26135.service.EmploymentUpdatesService;
 import in.gov.sih.sih26135.service.JobPostingService;
 import in.gov.sih.sih26135.service.PlacementRecordService;
 import in.gov.sih.sih26135.service.SalaryHistoryService;
 import in.gov.sih.sih26135.service.TraineeConsentService;
-import jakarta.persistence.EntityManager;
+import in.gov.sih.sih26135.service.TraineeDocumentService;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.PageImpl;
@@ -50,7 +50,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
 @Service
 @Transactional(readOnly = true)
@@ -69,74 +68,55 @@ public class EmployerPortalService {
       LEFT JOIN ref_education_level el ON el.education_level_id = r.education_level_id
       WHERE p.employer_id = ? AND p.deleted_at IS NULL
       """;
-  private static final String CASE_JOINS = """
-      FROM employment_verification_requests r
-      JOIN employment_records e ON e.employment_id = r.employment_id AND e.employer_id = r.employer_id
-        AND e.trainee_id = r.trainee_id AND e.deleted_at IS NULL
-      JOIN trainees t ON t.trainee_id = e.trainee_id AND t.deleted_at IS NULL
-      JOIN ref_employment_verification_request_status rs
-        ON rs.employment_verification_request_status_id = r.employment_verification_request_status_id
-      """;
-  private static final String CASE_SCOPE = CASE_JOINS + " WHERE r.employer_id = ? ";
-  private static final String CASE_SELECT = """
-      SELECT r.employment_verification_request_id, r.request_number, CONCAT_WS(' ', t.first_name, t.last_name),
-        e.employment_number, COALESCE(NULLIF(TRIM(e.reported_job_title),''),j.job_role_name), e.start_date, e.end_date,
-        e.starting_salary, f.frequency_name, e.currency_code,
-        r.requested_at, r.due_at, rs.status_code, current_status.status_code, verdict_status.status_code,
-        rs.is_open_flag AND v.employment_verification_id IS NULL, e.is_current,
-        proof.employment_verification_evidence_id, proof.original_filename
-      """ + CASE_JOINS + """
-      JOIN ref_record_verification_status current_status ON current_status.record_verification_status_id = e.record_verification_status_id
-      LEFT JOIN job_roles j ON j.job_role_id = e.job_role_id
-      LEFT JOIN ref_salary_frequency f ON f.salary_frequency_id = e.salary_frequency_id
-      LEFT JOIN employment_verifications v ON v.employment_verification_request_id = r.employment_verification_request_id
-      LEFT JOIN ref_record_verification_status verdict_status ON verdict_status.record_verification_status_id = v.record_verification_status_id
-      LEFT JOIN employment_verification_evidence proof ON proof.employment_verification_evidence_id = (
-        SELECT MAX(x.employment_verification_evidence_id) FROM employment_verification_evidence x
-        WHERE x.employment_verification_id = v.employment_verification_id AND x.document_reference_code LIKE 'EMP-%')
-      WHERE r.employer_id = ?
-      """;
-
   private final JdbcTemplate jdbc;
   private final WorkflowSecurityScopeValidator scope;
   private final JobPostingService jobs;
   private final PlacementRecordService placements;
   private final EmploymentRecordService employment;
   private final CandidateLifecycleOrchestratorService lifecycle;
-  private final VerificationEvidenceFiles files;
-  private final EntityManager entityManager;
   private final TraineeConsentService consent;
   private final SalaryHistoryService wages;
   private final AnalyticsCacheEvictionService analytics;
   private final EmploymentUpdatesService employmentUpdates;
+  private final CareerCatalog catalog;
+  private final JobPostingSkills postingSkills;
 
   public EmployerPortalService(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, JobPostingService jobs,
       PlacementRecordService placements, EmploymentRecordService employment,
-      CandidateLifecycleOrchestratorService lifecycle, VerificationEvidenceFiles files, EntityManager entityManager,
+      CandidateLifecycleOrchestratorService lifecycle,
       TraineeConsentService consent, SalaryHistoryService wages, AnalyticsCacheEvictionService analytics,
-      EmploymentUpdatesService employmentUpdates) {
+      EmploymentUpdatesService employmentUpdates, CareerCatalog catalog, JobPostingSkills postingSkills) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.jobs = jobs;
     this.placements = placements;
     this.employment = employment;
     this.lifecycle = lifecycle;
-    this.files = files;
-    this.entityManager = entityManager;
     this.consent = consent;
     this.wages = wages;
     this.analytics = analytics;
     this.employmentUpdates = employmentUpdates;
+    this.catalog = catalog;
+    this.postingSkills = postingSkills;
+  }
+
+  public EmployerPortal.CompanyProfile profile() {
+    var owner = employer();
+    return jdbc.queryForObject("""
+        SELECT e.employer_name,e.registration_number,e.gstin,e.contact_person_name,e.contact_email,e.contact_phone,
+          s.state_name,d.district_name,u.username,u.email
+        FROM employers e JOIN users u ON u.employer_id=e.employer_id AND u.user_id=?
+        LEFT JOIN states s ON s.state_id=e.state_id LEFT JOIN districts d ON d.district_id=e.district_id
+        WHERE e.employer_id=?
+        """, (rs, row) -> new EmployerPortal.CompanyProfile(rs.getString(1), rs.getString(2), rs.getString(3),
+            rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9), rs.getString(10)),
+        owner.userId(), owner.id());
   }
 
   public EmployerPortal.References references() {
     Employer employer = employer();
     return new EmployerPortal.References(employer.name(),
-        references("""
-            SELECT j.job_role_id, j.job_role_name FROM job_roles j
-            JOIN ref_lifecycle_status s ON s.lifecycle_status_id = j.lifecycle_status_id
-            WHERE j.deleted_at IS NULL AND s.status_code = 'ACTIVE' ORDER BY j.job_role_name, j.job_role_id
-            """),
+        catalog.roles().stream().map(role -> new EmployerPortal.Reference(role.id(), role.name(), role.aliases())).toList(),
         references("SELECT qualification_level_id, level_name FROM ref_qualification_level ORDER BY sort_order, level_name"),
         references("SELECT education_level_id, education_name FROM ref_education_level ORDER BY sort_order, education_level_id"),
         references("SELECT d.district_id, CONCAT(d.district_name, ' · ', s.state_name) " + ActiveGeography.DISTRICTS
@@ -144,10 +124,6 @@ public class EmployerPortalService {
         references("SELECT engagement_type_id, type_name FROM ref_engagement_type WHERE requires_employer = 1 ORDER BY sort_order"),
         references("SELECT salary_frequency_id, frequency_name FROM ref_salary_frequency ORDER BY sort_order"),
         references("SELECT skill_level_id, level_name FROM skill_levels ORDER BY sort_order"),
-        references("""
-            SELECT employment_verification_rejection_reason_id, reason_name
-            FROM ref_employment_verification_rejection_reason ORDER BY sort_order
-            """),
         references("SELECT employment_exit_reason_id, reason_name FROM ref_employment_exit_reason ORDER BY sort_order"),
         references("SELECT separation_nature_id, nature_name FROM ref_separation_nature ORDER BY sort_order"));
   }
@@ -156,14 +132,17 @@ public class EmployerPortalService {
     employer();
     var keywords = new KeywordSearch(search);
     String select = """
-        SELECT sk.skill_id, sk.skill_name, sk.skill_code FROM skills sk
+        SELECT sk.skill_id, sk.skill_name, sk.skill_code,
+          (SELECT GROUP_CONCAT(a.alias SEPARATOR ' ') FROM career_skill_aliases a WHERE a.skill_id=sk.skill_id)
+        FROM skills sk
         JOIN ref_lifecycle_status s ON s.lifecycle_status_id = sk.lifecycle_status_id
         WHERE sk.deleted_at IS NULL AND s.status_code = 'ACTIVE'
         ORDER BY sk.skill_name, sk.skill_id
         """;
     if (keywords.isEmpty()) return references(select + " LIMIT 30");
     var skills = jdbc.query(select, (rs, row) -> new SkillSearchRow(
-        new EmployerPortal.Reference(rs.getLong(1), rs.getString(2)), rs.getString(2) + " " + rs.getString(3)));
+        new EmployerPortal.Reference(rs.getLong(1), rs.getString(2)), rs.getString(2) + " " + rs.getString(3)
+            + " " + java.util.Objects.toString(rs.getString(4), "")));
     return keywords.rank(skills, SkillSearchRow::terms).stream().limit(30).map(SkillSearchRow::reference).toList();
   }
 
@@ -176,8 +155,8 @@ public class EmployerPortalService {
     }
     var candidates = jdbc.query("""
         SELECT p.job_posting_id, CONCAT_WS(' ',p.posting_title,j.job_role_name,p.posting_code,
-          (SELECT GROUP_CONCAT(sk.skill_name SEPARATOR ' ') FROM job_posting_skills x
-            JOIN skills sk USING (skill_id) WHERE x.job_posting_id=p.job_posting_id))
+        """ + JobPostingSkills.SEARCH_TERMS + """
+        )
         FROM job_postings p JOIN job_roles j USING (job_role_id)
         WHERE p.employer_id=? AND p.deleted_at IS NULL ORDER BY p.job_posting_id DESC
         """, (rs, row) -> new VacancySearchRow(rs.getLong(1), rs.getString(2)), employerId);
@@ -222,7 +201,13 @@ public class EmployerPortalService {
         input.districtId(), "Work district");
     requiredReference("SELECT engagement_type_id FROM ref_engagement_type WHERE requires_employer = 1 AND engagement_type_id = ?",
         input.engagementTypeId(), "Engagement type");
+    var customSkills = input.customSkills() == null ? List.<EmployerPortal.CustomSkill>of() : input.customSkills();
+    int skillsCount = input.skills().size() + customSkills.size();
+    if (skillsCount == 0 || skillsCount > 20) {
+      throw new BadRequestException("Add between 1 and 20 required skills for this vacancy.", "INVALID_VACANCY_SKILL_COUNT");
+    }
     validateSkills(input.skills());
+    var normalizedSkills = validateCustomSkills(input.skills(), customSkills);
 
     var request = new CreateJobPostingRequest(number("JOB"), input.title().strip(), input.jobRoleId(),
         input.engagementTypeId(), stateId, input.districtId(), LocalDate.now(),
@@ -243,6 +228,11 @@ public class EmployerPortalService {
         INSERT INTO job_posting_skills (job_posting_id, skill_id, required_skill_level_id, skill_importance_id)
         VALUES (?, ?, ?, ?)
         """, input.skills().stream().map(skill -> new Object[] {job.id(), skill.skillId(), skill.levelId(), mandatory}).toList());
+    if (!normalizedSkills.isEmpty()) {
+      jdbc.batchUpdate("""
+          INSERT INTO job_posting_custom_skills (job_posting_id, skill_name, required_skill_level_id) VALUES (?, ?, ?)
+          """, normalizedSkills.stream().map(skill -> new Object[] {job.id(), skill.name(), skill.levelId()}).toList());
+    }
     if (input.rounds() != null) {
       jdbc.update("INSERT INTO job_recruitments (job_posting_id, degree_name, education_level_id) VALUES (?,?,?)",
           job.id(), degree, input.educationLevelId());
@@ -291,12 +281,22 @@ public class EmployerPortalService {
   }
 
   private EmployerPortal.RoleProfile roleProfile(long employerId, long roleId) {
-    return new EmployerPortal.RoleProfile(roleId, jdbc.query("""
+    RowMapper<EmployerPortal.RoleProfileSkill> mapper = (rs, row) ->
+        new EmployerPortal.RoleProfileSkill(rs.getLong(1), rs.getString(2), rs.getLong(3));
+    var employerSkills = jdbc.query("""
         SELECT s.skill_id,s.skill_name,x.required_skill_level_id
         FROM employer_role_profile_skills x JOIN skills s USING (skill_id)
         WHERE x.employer_id=? AND x.job_role_id=? AND s.deleted_at IS NULL AND s.lifecycle_status_id=1
         ORDER BY s.skill_name,s.skill_id
-        """, (rs, row) -> new EmployerPortal.RoleProfileSkill(rs.getLong(1), rs.getString(2), rs.getLong(3)), employerId, roleId));
+        """, mapper, employerId, roleId);
+    var defaults = jdbc.query("""
+        SELECT s.skill_id,s.skill_name,r.required_skill_level_id
+        FROM job_role_skills r JOIN skills s USING (skill_id)
+        JOIN ref_skill_importance i USING (skill_importance_id)
+        WHERE r.job_role_id=? AND i.importance_code<>'OPTIONAL' AND s.deleted_at IS NULL AND s.lifecycle_status_id=1
+        ORDER BY s.skill_name,s.skill_id
+        """, mapper, roleId);
+    return new EmployerPortal.RoleProfile(roleId, employerSkills, defaults);
   }
 
   private void validateSkills(List<EmployerPortal.SkillTag> skills) {
@@ -312,6 +312,36 @@ public class EmployerPortalService {
     }
   }
 
+  private List<EmployerPortal.CustomSkill> validateCustomSkills(List<EmployerPortal.SkillTag> selected,
+                                                               List<EmployerPortal.CustomSkill> customSkills) {
+    if (customSkills.isEmpty()) return List.of();
+    var names = new HashSet<String>();
+    if (!selected.isEmpty()) {
+      var selectedIds = selected.stream().map(EmployerPortal.SkillTag::skillId).collect(java.util.stream.Collectors.toSet());
+      catalog.skills().stream().filter(skill -> selectedIds.contains(skill.id())).forEach(skill -> {
+        names.add(normalizeSkillName(skill.name()).toLowerCase(Locale.ROOT));
+        skill.aliases().forEach(alias -> names.add(normalizeSkillName(alias).toLowerCase(Locale.ROOT)));
+      });
+    }
+    var normalized = new java.util.ArrayList<EmployerPortal.CustomSkill>();
+    for (var skill : customSkills) {
+      String name = normalizeSkillName(skill.name());
+      if (name.isEmpty() || name.length() > 150 || name.codePoints().anyMatch(Character::isISOControl)) {
+        throw new BadRequestException("Enter a custom skill name between 1 and 150 characters.", "INVALID_CUSTOM_SKILL_NAME");
+      }
+      if (!names.add(name.toLowerCase(Locale.ROOT))) {
+        throw new BadRequestException("Each skill may be added once.", "DUPLICATE_JOB_SKILL");
+      }
+      requiredReference("SELECT skill_level_id FROM skill_levels WHERE skill_level_id = ?", skill.levelId(), "Skill level");
+      normalized.add(new EmployerPortal.CustomSkill(name, skill.levelId()));
+    }
+    return normalized;
+  }
+
+  private static String normalizeSkillName(String name) {
+    return Normalizer.normalize(name, Normalizer.Form.NFKC).replaceAll("(?U)\\s+", " ").strip();
+  }
+
   public PagedResponse<EmployerPortal.Placement> placements(int page, int size) {
     long employerId = employer().id();
     String joins = """
@@ -321,8 +351,8 @@ public class EmployerPortalService {
     String sql = """
         SELECT p.placement_id, p.placement_number, CONCAT_WS(' ', t.first_name, t.last_name),
           c.course_name, p.job_role_id, j.job_role_name, ps.status_code, js.status_code, p.offer_date, p.actual_joining_date,
-          p.offered_salary, p.salary_frequency_id, f.frequency_name, p.currency_code, e.employment_id
-        """ + joins + """
+          p.offered_salary, p.salary_frequency_id, f.frequency_name, p.currency_code, e.employment_id,%s
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")) + joins + """
         LEFT JOIN courses c ON c.course_id = p.course_id
         LEFT JOIN job_roles j ON j.job_role_id = p.job_role_id
         JOIN ref_placement_status ps ON ps.placement_status_id = p.placement_status_id
@@ -337,7 +367,7 @@ public class EmployerPortalService {
       return new EmployerPortal.Placement(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
           rs.getObject(5, Long.class), rs.getString(6), status, joining, rs.getObject(9, LocalDate.class),
           rs.getObject(10, LocalDate.class), rs.getBigDecimal(11), rs.getObject(12, Long.class), rs.getString(13),
-          rs.getString(14), employmentId, employmentId == null && confirmable(status, joining));
+          rs.getString(14), employmentId, employmentId == null && confirmable(status, joining), rs.getBoolean(16));
     }, employerId);
   }
 
@@ -574,7 +604,7 @@ public class EmployerPortalService {
           CASE WHEN v.status_code='REJECTED' THEN 'DISPUTED' ELSE s.status_code END,
           COALESCE(pay.salary_amount,e.starting_salary),f.frequency_name,COALESCE(pay.currency_code,e.currency_code),
           e.is_current AND v.status_code<>'REJECTED',e.work_state_id,e.work_district_id,
-          NULLIF(CONCAT_WS(', ',d.district_name,ws.state_name),'')
+          NULLIF(CONCAT_WS(', ',d.district_name,ws.state_name),''),%s
         FROM employment_records e JOIN trainees t USING(trainee_id)
         JOIN ref_employment_spell_status s USING(employment_spell_status_id)
         JOIN ref_record_verification_status v ON v.record_verification_status_id=e.record_verification_status_id
@@ -587,31 +617,32 @@ public class EmployerPortalService {
           ORDER BY x.effective_from DESC,x.salary_history_id DESC LIMIT 1)
         LEFT JOIN ref_salary_frequency f ON f.salary_frequency_id=COALESCE(pay.salary_frequency_id,e.salary_frequency_id)
         WHERE e.employer_id=? AND e.deleted_at IS NULL AND t.deleted_at IS NULL
-        """, """
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")), """
         SELECT COUNT(*) FROM employment_records e JOIN trainees t USING(trainee_id)
         WHERE e.employer_id=? AND e.deleted_at IS NULL AND t.deleted_at IS NULL
         """, "e.is_current DESC,e.start_date DESC,e.employment_id DESC", page, size, (rs, row) ->
         new EmployerPortal.Employment(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getObject(4, LocalDate.class),
             rs.getObject(5, LocalDate.class), rs.getString(6), rs.getBigDecimal(7), rs.getString(8), rs.getString(9),
-            rs.getBoolean(10), rs.getObject(11, Long.class), rs.getObject(12, Long.class), rs.getString(13)), employer().id());
+            rs.getBoolean(10), rs.getObject(11, Long.class), rs.getObject(12, Long.class), rs.getString(13), rs.getBoolean(14)), employer().id());
   }
 
   public EmployerPortal.EmploymentTrainee employmentTrainee(long id) {
     long employerId = employer().id();
     return jdbc.query("""
         SELECT t.trainee_id,CONCAT_WS(' ',t.first_name,t.middle_name,t.last_name),t.registration_number,
-          ed.education_name,COALESCE(NULLIF(t.email,''),u.email),t.phone
+          ed.education_name,COALESCE(NULLIF(t.email,''),u.email),t.phone,%s
         FROM employment_records e JOIN trainees t USING(trainee_id)
         LEFT JOIN users u ON u.user_id=t.user_id AND u.deleted_at IS NULL
         LEFT JOIN ref_education_level ed ON ed.education_level_id=t.education_level_id
         WHERE e.employment_id=? AND e.employer_id=? AND e.deleted_at IS NULL AND t.deleted_at IS NULL
-        """, (rs, row) -> {
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")), (rs, row) -> {
       long traineeId = rs.getLong(1);
       String name = rs.getString(2);
       if (!consent.hasActiveConsent(traineeId, "EMPLOYER_SHARING") || !consent.hasActiveConsent(traineeId, "DATA_PROCESSING")) {
-        return new EmployerPortal.EmploymentTrainee(name, false, null, null, null, null);
+        return new EmployerPortal.EmploymentTrainee(name, false, null, null, null, null, rs.getBoolean(7));
       }
-      return new EmployerPortal.EmploymentTrainee(name, true, rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6));
+      return new EmployerPortal.EmploymentTrainee(name, true, rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6),
+          rs.getBoolean(7));
     }, id, employerId).stream().findFirst()
         .orElseThrow(() -> new ResourceNotFoundException("Employment record for this employer was not found."));
   }
@@ -671,8 +702,7 @@ public class EmployerPortalService {
     }
     long source = lookup("SELECT employment_info_source_id FROM ref_employment_info_source WHERE source_code='EMPLOYER_CONFIRMATION'");
     long verified = lookup("SELECT record_verification_status_id FROM ref_record_verification_status WHERE status_code='VERIFIED'");
-    recordExit(id, new EmployerPortal.VerdictRequest(EmployerPortal.Decision.REPORT_EXIT, input.notes(), null,
-        input.date(), input.reasonId(), input.separationNatureId()), owner.userId(), source, verified);
+    recordExit(id, input, owner.userId(), source, verified);
   }
 
   private in.gov.sih.sih26135.dto.response.EmploymentRecordResponse lockEmployment(long id, long employerId) {
@@ -736,85 +766,8 @@ public class EmployerPortalService {
         lookup("SELECT placement_status_id FROM ref_placement_status WHERE status_code = 'JOINED'")));
   }
 
-  public PagedResponse<EmployerPortal.Verification> verifications(boolean pending, int page, int size) {
-    long employerId = employer().id();
-    String filter = pending ? " AND rs.is_open_flag = 1" : "";
-    return paged(CASE_SELECT + filter, "SELECT COUNT(*) " + CASE_SCOPE + filter,
-        pending ? "r.due_at IS NULL, r.due_at, r.employment_verification_request_id" : "r.employment_verification_request_id DESC",
-        page, size, EmployerPortalService::verification, employerId);
-  }
-
-  @Transactional(isolation = Isolation.READ_COMMITTED)
-  public EmployerPortal.Verification submitVerdict(long requestId, EmployerPortal.VerdictRequest input, MultipartFile evidence) {
-    Employer employer = employer();
-    var target = jdbc.query("""
-        SELECT e.employment_id, rs.is_open_flag, e.start_date, e.is_current
-        """ + CASE_SCOPE + " AND r.employment_verification_request_id = ? FOR UPDATE OF r, e",
-        (rs, row) -> new VerificationTarget(rs.getLong(1), rs.getBoolean(2), rs.getObject(3, LocalDate.class), rs.getBoolean(4)),
-        employer.id(), requestId).stream().findFirst()
-        .orElseThrow(() -> new ResourceNotFoundException("Verification request for this employer was not found"));
-    if (!target.open()) {
-      throw new ConflictException("This verification request has already been closed.", "VERIFICATION_REQUEST_CLOSED");
-    }
-    validateDecision(input, target);
-    boolean dispute = input.decision() == EmployerPortal.Decision.DISPUTE;
-    long resultStatus = requiredReference("SELECT record_verification_status_id FROM ref_record_verification_status WHERE status_code = ?",
-        dispute ? "REJECTED" : "VERIFIED", "Verification result");
-    long source = lookup("SELECT employment_info_source_id FROM ref_employment_info_source WHERE source_code = 'EMPLOYER_CONFIRMATION'");
-    var verdict = new CreateEmploymentVerificationRequest(number("VER"), target.employmentId(), resultStatus,
-        lookup("SELECT employment_verification_method_id FROM ref_employment_verification_method WHERE method_code = 'EMPLOYER_PORTAL'"), null);
-    verdict.setEmploymentVerificationRequestId(requestId);
-    verdict.setEmploymentInfoSourceId(source);
-    verdict.setEmployerRespondentUserId(employer.userId());
-    verdict.setEmployerConfirmedFlag(!dispute);
-    verdict.setVerifiedAt(LocalDateTime.now());
-    if (dispute) {
-      verdict.setEmploymentVerificationRejectionReasonId(input.rejectionReasonId());
-      verdict.setRejectionNotes(input.notes());
-    } else {
-      verdict.setNotes(input.notes());
-    }
-
-    var proof = evidence == null ? List.<CreateEmploymentVerificationEvidenceRequest>of()
-        : List.of(evidenceRequest(evidence, employer.userId()));
-    lifecycle.orchestrateEmploymentVerificationVerdict(new RecordVerificationVerdictRequest(verdict, proof,
-        lookup("SELECT employment_verification_request_status_id FROM ref_employment_verification_request_status WHERE status_code = 'COMPLETED'"),
-        resultStatus));
-    if (input.decision() == EmployerPortal.Decision.REPORT_EXIT) {
-      recordExit(target.employmentId(), input, employer.userId(), source, resultStatus);
-    }
-    entityManager.flush();
-    return jdbc.queryForObject(CASE_SELECT + " AND r.employment_verification_request_id = ?",
-        EmployerPortalService::verification, employer.id(), requestId);
-  }
-
-  public String evidenceReference(long requestId, long evidenceId) {
-    long employerId = employer().id();
-    return jdbc.query("""
-        SELECT x.document_reference_code
-        FROM employment_verification_evidence x
-        JOIN employment_verifications v ON v.employment_verification_id = x.employment_verification_id
-        JOIN employment_verification_requests r ON r.employment_verification_request_id = v.employment_verification_request_id
-        JOIN employment_records e ON e.employment_id = r.employment_id AND e.employer_id = r.employer_id AND e.deleted_at IS NULL
-        WHERE r.employer_id = ? AND r.employment_verification_request_id = ?
-          AND x.employment_verification_evidence_id = ?
-        """, (rs, row) -> rs.getString(1), employerId, requestId, evidenceId).stream().findFirst()
-        .orElseThrow(() -> new ResourceNotFoundException("Verification evidence was not found"));
-  }
-
-  private void validateDecision(EmployerPortal.VerdictRequest input, VerificationTarget target) {
-    if (input.decision() == EmployerPortal.Decision.DISPUTE && input.rejectionReasonId() == null) {
-      throw new BadRequestException("Select a reason for disputing this employment claim.", "REJECTION_REASON_REQUIRED");
-    }
-    if (input.decision() == EmployerPortal.Decision.REPORT_EXIT
-        && (!target.current() || input.exitDate() == null || input.exitDate().isBefore(target.startDate())
-            || input.exitReasonId() == null || input.separationNatureId() == null)) {
-      throw new BadRequestException("An active employment and a valid separation date, reason and type are required.", "INVALID_EMPLOYMENT_EXIT");
-    }
-  }
-
-  private void recordExit(long employmentId, EmployerPortal.VerdictRequest input, long actor, long source, long verified) {
-    var exit = new CreateEmploymentExitEventRequest(employmentId, input.exitDate(), input.exitReasonId(), input.separationNatureId(), source, verified);
+  private void recordExit(long employmentId, EmployerPortal.EmploymentExit input, long actor, long source, long verified) {
+    var exit = new CreateEmploymentExitEventRequest(employmentId, input.date(), input.reasonId(), input.separationNatureId(), source, verified);
     exit.setRemarks(input.notes());
     exit.setVerifiedAt(LocalDateTime.now());
     exit.setVerifiedByUserId(actor);
@@ -826,10 +779,10 @@ public class EmployerPortalService {
             AND (e.is_current=1 OR e.end_date>?) )
           OR EXISTS(SELECT 1 FROM trainee_unemployment_events u WHERE u.trainee_id=?
             AND (u.is_current=1 OR u.start_date>=?))
-        """, Boolean.class, job.traineeId(), employmentId, input.exitDate(), job.traineeId(), input.exitDate()));
+        """, Boolean.class, job.traineeId(), employmentId, input.date(), job.traineeId(), input.date()));
     CreateTraineeUnemploymentEventRequest unemployment = null;
     if (!hasWorkOrPeriod) {
-      unemployment = new CreateTraineeUnemploymentEventRequest(job.traineeId(), input.exitDate(),
+      unemployment = new CreateTraineeUnemploymentEventRequest(job.traineeId(), input.date(),
           lookup("SELECT employment_status_id FROM ref_employment_status WHERE status_code='UNEMPLOYED'"),
           lookup("SELECT unemployment_reason_id FROM ref_unemployment_reason WHERE reason_code='OTHER'"), source, verified);
       unemployment.setVerifiedAt(LocalDateTime.now());
@@ -845,17 +798,6 @@ public class EmployerPortalService {
     update.setEmploymentSpellStatusId(requiredReference(
         "SELECT employment_spell_status_id FROM ref_employment_spell_status WHERE status_code = ?", status, "Employment status"));
     employment.updateEmploymentRecord(employmentId, update);
-  }
-
-  private CreateEmploymentVerificationEvidenceRequest evidenceRequest(MultipartFile evidence, long userId) {
-    var stored = files.save(evidence);
-    var request = new CreateEmploymentVerificationEvidenceRequest(null,
-        lookup("SELECT employment_verification_evidence_type_id FROM ref_employment_verification_evidence_type WHERE type_code = 'PAYSLIP'"),
-        stored.reference(), LocalDateTime.now());
-    request.setContentSha256(stored.sha256());
-    request.setOriginalFilename(stored.filename());
-    request.setUploadedByUserId(userId);
-    return request;
   }
 
   private Employer employer() {
@@ -874,23 +816,12 @@ public class EmployerPortalService {
 
   private EmployerPortal.Vacancy vacancy(ResultSet rs, int row) throws SQLException {
     long id = rs.getLong(1);
-    var skills = jdbc.query("""
-        SELECT sk.skill_id, sk.skill_name, l.level_name FROM job_posting_skills x
-        JOIN skills sk ON sk.skill_id = x.skill_id JOIN skill_levels l ON l.skill_level_id = x.required_skill_level_id
-        WHERE x.job_posting_id = ? ORDER BY sk.skill_name
-        """, (result, index) -> new EmployerPortal.VacancySkill(result.getLong(1), result.getString(2), result.getString(3)), id);
+    var skills = postingSkills.forPosting(id);
     String stage = rs.getString(15);
     String degree = rs.getString(14);
     return new EmployerPortal.Vacancy(id, rs.getString(2), rs.getString(3), rs.getString(4), degree == null ? rs.getString(5) : degree,
         rs.getString(6), rs.getInt(7), rs.getBigDecimal(8), rs.getBigDecimal(9), rs.getString(10),
         rs.getString(11), stage == null ? rs.getString(12) : stage, rs.getObject(13, LocalDate.class), skills, stage != null);
-  }
-
-  private static EmployerPortal.Verification verification(ResultSet rs, int row) throws SQLException {
-    return new EmployerPortal.Verification(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
-        rs.getObject(6, LocalDate.class), rs.getObject(7, LocalDate.class), rs.getBigDecimal(8), rs.getString(9), rs.getString(10),
-        rs.getObject(11, LocalDateTime.class), rs.getObject(12, LocalDateTime.class), rs.getString(13), rs.getString(14),
-        rs.getString(15), rs.getBoolean(16), rs.getBoolean(17), rs.getObject(18, Long.class), rs.getString(19));
   }
 
   private void activeJobRole(long id) {
@@ -928,5 +859,4 @@ public class EmployerPortalService {
   }
 
   private record Employer(long id, long userId, String name) {}
-  private record VerificationTarget(long employmentId, boolean open, LocalDate startDate, boolean current) {}
 }

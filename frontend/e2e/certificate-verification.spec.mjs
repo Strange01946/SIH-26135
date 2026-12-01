@@ -85,7 +85,7 @@ test('issued certificate QR opens public status and PDF, and preserves the link 
   expect(checked.headers()['x-robots-tag']).toContain('noindex');
   expect((await checked.json()).data).toEqual({
     certificateNumber: number, traineeName: 'Asha Smoke', training: 'Fixture training course ' + run.id,
-    issuer: 'Fixture Skill Council', issueDate: expect.any(String), status: 'ISSUED',
+    issuer: 'Fixture Skill Council', issueDate: expect.any(String), status: 'ISSUED', documentsVerified: false,
   });
   expect((await request.post(lookup, { data: { token: number } })).status()).toBe(404);
   expect((await request.post(lookup, { data: { token: '0'.repeat(48) } })).status()).toBe(404);

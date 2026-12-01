@@ -14,7 +14,7 @@ public class TraineeMapper {
       return null;
     }
 
-    return new TraineeResponse(
+    var response = new TraineeResponse(
         entity.getId(),
         entity.getUser() != null ? entity.getUser().getId() : null,
         entity.getRegistrationNumber(),
@@ -39,6 +39,8 @@ public class TraineeMapper {
         entity.getUpdatedAt(),
         entity.getDeletedAt()
     );
+    response.setDocumentsVerified(Boolean.TRUE.equals(entity.getDocumentsVerified()));
+    return response;
   }
 
   public Trainee toEntity(CreateTraineeRequest request, User user) {

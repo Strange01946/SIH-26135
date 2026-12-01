@@ -25,7 +25,8 @@ public class RegisterEmployerRequest {
   @Size(max = 200, message = "Employer name cannot exceed 200 characters")
   private String employerName;
 
-  @Size(max = 64)
+  @NotBlank(message = "CIN / Registration No. is required")
+  @Size(max = 64, message = "CIN / Registration No. cannot exceed 64 characters")
   private String registrationNumber;
 
   @Pattern(regexp = "^$|^[A-Za-z0-9]{10,15}$", message = "GSTIN must contain 10 to 15 letters or digits")

@@ -15,7 +15,7 @@ import java.util.List;
 public final class CareerProgress {
   private CareerProgress() {}
 
-  public record Candidate(long id, String registrationNumber, String name, String statusCode, String status) {}
+  public record Candidate(long id, String registrationNumber, String name, String statusCode, String status, boolean documentsVerified) {}
 
   public record Employment(long id, String number, String employer, String role, LocalDate startDate,
                            LocalDate endDate, String status, String verificationStatus, boolean canRecordExit) {}

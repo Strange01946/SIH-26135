@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import type { FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -84,7 +85,7 @@ function AssessmentRoster({ review }: { review: BatchAssessmentReview }) {
           {['Candidate', 'Training sessions attended', 'Theory / Practical / Viva', 'Total', 'Outcome', 'Document'].map((heading) => <th key={heading} scope="col" className="p-2">{heading}</th>)}
         </tr></thead>
         <tbody className="divide-y divide-gray-200">{candidates.map((candidate) => <tr key={candidate.traineeId}>
-          <th scope="row" className="p-2 font-medium">{candidate.name}<br /><span className="text-xs text-gray-600">{candidate.registrationNumber}</span></th>
+          <th scope="row" className="p-2 font-medium">{candidate.name}<DocumentVerifiedTick verified={candidate.documentsVerified} /><br /><span className="text-xs text-gray-600">{candidate.registrationNumber}</span></th>
           <td className="p-2">{candidate.present} / {candidate.trainingSessions}</td>
           <td className="p-2">{candidate.theory == null ? '—' : `${candidate.theory} / ${candidate.practical} / ${candidate.viva}`}</td>
           <td className="p-2">{candidate.total ?? '—'}</td>

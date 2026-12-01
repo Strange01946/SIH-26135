@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import qrcode from 'qrcode-generator';
 import type { ProfileShareCard } from '@/api/profileShareApi';
+import { DocumentVerifiedTick } from './DocumentVerifiedTick';
 
 const skillColours = ['bg-[#e4f4eb] text-[#15483b]', 'bg-[#efe6ff] text-[#49306c]', 'bg-[#ffeadc] text-[#633d29]'];
 const numberFormat = new Intl.NumberFormat('en-IN');
@@ -54,7 +55,7 @@ export function SharedProfileCard({ card, shareUrl }: { card: ProfileShareCard; 
               {initials.toLocaleUpperCase('en-IN')}
             </span>
             <div>
-              <h2 className="wrap-anywhere text-2xl font-semibold leading-tight sm:text-3xl">{card.name}</h2>
+              <h2 className="wrap-anywhere text-2xl font-semibold leading-tight sm:text-3xl">{card.name}<DocumentVerifiedTick verified={card.documentsVerified} /></h2>
               {card.role && <p className="mt-1 wrap-anywhere text-sm text-[#f1e8fc]">
                 <span className="font-semibold">{card.roleKind === 'CURRENT' ? 'Current role' : 'Seeking'}</span>
                 {' · '}{card.role}

@@ -36,5 +36,6 @@ public record AssessorCandidateRosterItemResponse(
     Long certificateId,
     String certificateNumber,
     String certificateStatusCode,
-    LocalDateTime resultDeclaredAt
+    LocalDateTime resultDeclaredAt,
+    boolean documentsVerified
 ) {}

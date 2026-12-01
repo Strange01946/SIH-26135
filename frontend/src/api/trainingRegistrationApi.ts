@@ -34,6 +34,7 @@ export type TrainingBatchDetails = {
 
 export type TrainingSearch = { search?: string; stateId?: number; districtId?: number; from?: string; through?: string; page: number };
 export type BatchRosterEntry = {
+  documentsVerified?: boolean;
   enrollmentId: number;
   enrollmentNumber: string;
   name: string;

@@ -124,6 +124,17 @@ public class RegistrationServiceImpl implements RegistrationService {
         "SELECT EXISTS(SELECT 1 FROM ref_gender WHERE gender_id = ?)", Boolean.class, request.getGenderId()))) {
       throw new BadRequestException("Select a valid gender option", "INVALID_GENDER");
     }
+    Long educationLevelId = request.getEducationLevelId();
+    if (educationLevelId == null || !Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+        "SELECT EXISTS(SELECT 1 FROM ref_education_level WHERE education_level_id = ?)", Boolean.class, educationLevelId))) {
+      throw new BadRequestException("Select a valid education level.", "INVALID_EDUCATION_LEVEL");
+    }
+    Long employmentStatusId = request.getCurrentEmploymentStatusId();
+    if (employmentStatusId == null || !Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+        SELECT EXISTS(SELECT 1 FROM ref_employment_status WHERE employment_status_id = ? AND status_code <> 'UNKNOWN')
+        """, Boolean.class, employmentStatusId))) {
+      throw new BadRequestException("Select a valid current employment status.", "INVALID_EMPLOYMENT_STATUS");
+    }
 
     String username = request.getUsername().trim();
     String email = request.getEmail().trim().toLowerCase();
@@ -174,9 +185,8 @@ public class RegistrationServiceImpl implements RegistrationService {
     trainee.setAddressLine1(optionalText(request.getAddressLine1()));
     trainee.setAddressLine2(optionalText(request.getAddressLine2()));
     trainee.setPincode(optionalText(request.getPincode()));
-    trainee.setEducationLevelId(request.getEducationLevelId());
-    trainee.setCurrentEmploymentStatusId(request.getCurrentEmploymentStatusId() != null ? request.getCurrentEmploymentStatusId()
-        : jdbcTemplate.queryForObject("SELECT employment_status_id FROM ref_employment_status WHERE status_code = 'UNKNOWN'", Long.class));
+    trainee.setEducationLevelId(educationLevelId);
+    trainee.setCurrentEmploymentStatusId(employmentStatusId);
     trainee.setProfileStatusId(3L); // Active
     trainee.setCreatedAt(now);
     trainee.setUpdatedAt(now);
@@ -293,6 +303,10 @@ public class RegistrationServiceImpl implements RegistrationService {
     if (request == null) {
       throw new BadRequestException("Employer registration request cannot be null");
     }
+    String registrationNumber = optionalText(request.getRegistrationNumber());
+    if (registrationNumber == null) {
+      throw new BadRequestException("CIN / Registration No. is required", "EMPLOYER_REGISTRATION_NUMBER_REQUIRED");
+    }
     ActiveGeography.validate(jdbcTemplate, request.getStateId(), request.getDistrictId());
 
     String username = request.getUsername().trim();
@@ -304,13 +318,10 @@ public class RegistrationServiceImpl implements RegistrationService {
     if (userRepository.existsByEmail(email)) {
       throw new ConflictException("Email is already registered", "EMAIL_ALREADY_EXISTS");
     }
-    String registrationNumber = optionalText(request.getRegistrationNumber());
     String gstin = optionalText(request.getGstin());
     if (gstin != null) gstin = gstin.toUpperCase(Locale.ROOT);
-    if (registrationNumber != null) {
-      if (employerRepository.findByRegistrationNumber(registrationNumber).isPresent()) {
-        throw new ConflictException("Registration number already registered", "REGISTRATION_NUMBER_EXISTS");
-      }
+    if (employerRepository.findByRegistrationNumber(registrationNumber).isPresent()) {
+      throw new ConflictException("Registration number already registered", "REGISTRATION_NUMBER_EXISTS");
     }
     if (gstin != null) {
       if (employerRepository.findByGstin(gstin).isPresent()) {
@@ -462,6 +473,10 @@ public class RegistrationServiceImpl implements RegistrationService {
         + " ORDER BY s.state_name", (rs, row) -> new ReferenceItem(rs.getLong(1), rs.getString(2), rs.getString(3))));
     response.setDistricts(jdbcTemplate.query("SELECT d.district_id, d.district_name, d.state_id " + ActiveGeography.DISTRICTS
         + " ORDER BY d.district_name", (rs, row) -> new ReferenceItem(rs.getLong(1), rs.getString(1), rs.getString(2), rs.getLong(3))));
+    response.setEducationLevels(jdbcTemplate.query("""
+        SELECT education_level_id, education_code, education_name FROM ref_education_level
+        ORDER BY sort_order, education_level_id
+        """, (rs, row) -> new ReferenceItem(rs.getLong(1), rs.getString(2), rs.getString(3))));
 
     // Organization Types
     List<ReferenceItem> orgTypes = new ArrayList<>();

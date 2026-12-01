@@ -65,12 +65,12 @@ public class TraineeProfileSharingService {
   public record ProfileShareCertificateOption(long id, SharedProfileCertificate certificate) {}
   public record SharedProfileCard(String name, String role, RoleKind roleKind, String location, boolean openToWork,
                      long completedTraining, List<String> recentTraining, long certificatesEarned,
-                     List<SharedProfileSkill> skills, SharedProfileCertificate certificate) {}
+                     List<SharedProfileSkill> skills, SharedProfileCertificate certificate, boolean documentsVerified) {}
   public record ProfileSharePublication(String token, ProfileSharePreferences preferences) {}
   public record ProfileShareEditor(SharedProfileCard card, String district, String state, List<ProfileShareSkillOption> skillOptions,
                        List<ProfileShareCertificateOption> certificateOptions, boolean canPublish, ProfileSharePublication publication) {}
   private record Saved(long traineeId, String consentVersion, ProfileSharePublication publication) {}
-  private record Identity(String name, String district, String state) {}
+  private record Identity(String name, String district, String state, boolean documentsVerified) {}
   private record TrainingTitle(String title, long completed) {}
   private record Facts(SharedProfileCard card, Identity identity, List<ProfileShareSkillOption> skills, List<ProfileShareCertificateOption> certificates) {}
 
@@ -149,16 +149,17 @@ public class TraineeProfileSharingService {
           : identity.state() == null ? identity.district() : identity.district() + ", " + identity.state();
     };
     return new SharedProfileCard(card.name(), card.role(), card.roleKind(), place, preferences.openToWork(), card.completedTraining(),
-        card.recentTraining(), card.certificatesEarned(), skills, certificate);
+        card.recentTraining(), card.certificatesEarned(), skills, certificate, card.documentsVerified());
   }
 
   private Facts facts(long id) {
     var identity = jdbc.queryForObject("""
-        SELECT CONCAT_WS(' ',t.first_name,NULLIF(t.last_name,'')),d.district_name,s.state_name
+        SELECT CONCAT_WS(' ',t.first_name,NULLIF(t.last_name,'')),d.district_name,s.state_name,%s
         FROM trainees t LEFT JOIN states s ON s.state_id=t.state_id AND s.deleted_at IS NULL
         LEFT JOIN districts d ON d.district_id=t.district_id AND d.state_id=t.state_id AND d.deleted_at IS NULL
         WHERE t.trainee_id=?
-        """, (rs, row) -> new Identity(rs.getString(1), rs.getString(2), rs.getString(3)), id);
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")),
+        (rs, row) -> new Identity(rs.getString(1), rs.getString(2), rs.getString(3), rs.getBoolean(4)), id);
     var profile = careerSkills.profiles(List.of(id)).get(id);
     String currentRole = currentRole(id);
     String role = currentRole == null ? profile.desiredJobTitle() : currentRole;
@@ -191,7 +192,7 @@ public class TraineeProfileSharingService {
         });
     long completed = training.isEmpty() ? 0 : training.get(0).completed();
     return new Facts(new SharedProfileCard(identity.name(), role, kind, null, false, completed, training.stream().map(TrainingTitle::title).toList(),
-        certificates.size(), List.of(), null), identity, List.copyOf(skillOptions.values()), certificates);
+        certificates.size(), List.of(), null, identity.documentsVerified()), identity, List.copyOf(skillOptions.values()), certificates);
   }
 
   private String currentRole(long id) {

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import type { UserPersona, UserRole } from '@/api/types';
 import { onboardingViewAuthorities } from '@/api/adminApi';
+import { documentReviewerAuthorities } from '@/api/traineeDocumentApi';
 
 export interface NavItem {
   label: string;
@@ -54,6 +55,13 @@ export const NAV_ITEMS: NavItem[] = [
       'DISTRICT_OFFICER',
     ],
     authorities: ['role_super_admin', 'role_state_admin', 'role_district_officer'],
+  },
+  {
+    label: 'Trainee document review',
+    to: '/admin/trainee-documents',
+    icon: '📄',
+    personas: ['SUPER_ADMIN', 'STATE_ADMIN', 'DISTRICT_OFFICER'],
+    authorities: documentReviewerAuthorities,
   },
 
   {
@@ -179,12 +187,6 @@ export const NAV_ITEMS: NavItem[] = [
     persona: 'EMPLOYER',
   },
   {
-    label: 'Employment verification',
-    to: '/employer/verifications',
-    icon: '✓',
-    persona: 'EMPLOYER',
-  },
-  {
     label: 'Employment records',
     to: '/employer/employments',
     icon: '📂',
@@ -203,6 +205,12 @@ export const NAV_ITEMS: NavItem[] = [
     label: 'My Profile',
     to: '/trainee/profile',
     icon: '👤',
+    persona: 'TRAINEE',
+  },
+  {
+    label: 'My Documents',
+    to: '/trainee/documents',
+    icon: '📄',
     persona: 'TRAINEE',
   },
   {

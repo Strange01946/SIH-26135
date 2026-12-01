@@ -1,4 +1,5 @@
 import { apiClient, apiDownload, apiGet, apiGetPaged, apiUpload, apiUploadEnvelope } from './client';
+import type { EmployerVacancy } from './employerApi';
 import type { MisFilters } from './misApi';
 
 const base = '/api/v1/recruitment';
@@ -33,10 +34,11 @@ export interface Vacancy {
   currentRound: number;
   canApply: boolean;
   rounds: Round[];
-  skills: { id: number; name: string; level: string }[];
+  skills: EmployerVacancy['skills'];
 }
 
 export interface Application {
+  documentsVerified?: boolean;
   id: number;
   postingId: number;
   vacancy: string;

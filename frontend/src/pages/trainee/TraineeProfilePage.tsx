@@ -17,6 +17,7 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 import { TraineeProfileShare } from './TraineeProfileShare';
+import { ownDocumentsKey } from '@/api/traineeDocumentApi';
 
 const todayInIndia = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(new Date());
 
@@ -184,6 +185,8 @@ export function TraineeProfilePage() {
     onSuccess: data => {
       queryClient.setQueryData(key, data);
       queryClient.setQueryData(['trainee', 'identity', user?.id], data.profile);
+      void queryClient.invalidateQueries({ queryKey: ownDocumentsKey });
+      void queryClient.invalidateQueries({ queryKey: ['trainee', 'profile-share'] });
       setSaved(true);
       setFormVersion(version => version + 1);
     },

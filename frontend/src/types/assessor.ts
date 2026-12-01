@@ -50,6 +50,7 @@ export interface AssessorAssessmentSummary {
 }
 
 export interface AssessorCandidateRosterItem {
+  documentsVerified?: boolean;
   traineeId: number;
   registrationNumber?: string;
   traineeCode?: string;

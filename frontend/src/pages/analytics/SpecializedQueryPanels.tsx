@@ -90,6 +90,34 @@ function EmployerSkillDemand({ rows }: { rows: Demand[] }) {
   );
 }
 
+type Priority = Schema['TrainingPriority'];
+const priorityColumns: TableColumn<Priority>[] = [
+  { key: 'skill', title: 'Skill', sortable: true, value: row => row.skill },
+  { key: 'state', title: 'State', sortable: true, value: row => row.state },
+  { key: 'district', title: 'District', sortable: true, value: row => row.district },
+  { key: 'traineesWithGap', title: 'Trainees with a gap', sortable: true, format: 'count', value: row => row.traineesWithGap },
+  { key: 'postings', title: 'Open job postings', sortable: true, format: 'count', value: row => row.postings },
+  { key: 'openings', title: 'Advertised openings', sortable: true, format: 'count', value: row => row.openings },
+  { key: 'upcomingBatches', title: 'Upcoming batches with seats', sortable: true, format: 'count', value: row => row.upcomingBatches },
+  { key: 'action', title: 'Suggested action', value: row => row.upcomingBatches ? 'Review upcoming batches' : 'Consider planning a batch' },
+];
+
+function TrainingPriorities({ rows }: { rows: Priority[] }) {
+  const [search, setSearch] = useState('');
+  const matches = matchKeywords(rows, search, row => [row.skill, row.state, row.district].join(' '));
+  return (
+    <section className="card min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby="mis-training-priorities">
+      <h2 className="section-title" id="mis-training-priorities">District training priorities</h2>
+      <p className="text-sm text-slate-600">Compare trainees’ skill gaps with open vacancies and upcoming local batches that have seats.</p>
+      <label className="form-label max-w-sm">Search priorities by skill or location
+        <input type="search" className="form-input" value={search} onChange={event => setSearch(event.target.value)} />
+      </label>
+      <MisTable key={search} title="District training priorities" rows={matches} columns={priorityColumns}
+        rowKey={row => `${row.skillId}-${row.districtId}`} />
+    </section>
+  );
+}
+
 type Unemployment = Schema['ScopedUnemploymentReason'];
 const unemploymentColumns = tableColumns<Unemployment>({ key: 'reason', title: 'Reason', value: (row) => row.reason, sortable: true }, [
   ['periods', 'Recorded periods'], ['trainees', 'Trainees'], ['averageDays', 'Average duration', 'days'],
@@ -101,7 +129,7 @@ const exitColumns = tableColumns<Exit>({ key: 'reason', title: 'Exit reason', va
 ]);
 exitColumns.splice(1, 0, { key: 'nature', title: 'Separation type', value: (row) => row.nature, sortable: true });
 
-export function OutcomePanels({ retention, followups, skillGaps, vacancySkillDemand, trainingChoices, unemployment, unemploymentReasons,
+export function OutcomePanels({ retention, followups, skillGaps, vacancySkillDemand, trainingPriorities, trainingChoices, unemployment, unemploymentReasons,
   exitReasons, separations }: Outcomes) {
   return (
     <>
@@ -128,6 +156,7 @@ export function OutcomePanels({ retention, followups, skillGaps, vacancySkillDem
       <QueryTable code="Q13" title="Current skill gaps for desired jobs" rows={skillGaps ?? []}
         columns={gapColumns} rowKey={(row) => row.skillId} sort="trainees" searchLabel="Search skills" keywordSearch />
       <EmployerSkillDemand rows={vacancySkillDemand ?? []} />
+      <TrainingPriorities rows={trainingPriorities ?? []} />
       <Panel code="Q14" title="Trainee choices on suggested training">
         <MetricTiles metrics={[
           { label: 'Marked interested', value: <Value value={trainingChoices?.interested} /> },
@@ -176,13 +205,7 @@ const surveyColumns = tableColumns<Survey>({
   ['directSubmitted', 'Direct submissions'],
 ]);
 
-type Method = Schema['CurrentVerificationMethodCounts'];
-const methodColumns = tableColumns<Method>({ key: 'method', title: 'Method', value: (row) => row.method, sortable: true }, [
-  ['recorded', 'Latest outcomes'], ['verified', 'Verified'], ['rejected', 'Rejected'],
-  ['other', 'Other outcomes'], ['withEvidence', 'With evidence'],
-]);
-
-export function OutreachPanels({ followups, surveys, requests, directJobs, methods }: Outreach) {
+export function OutreachPanels({ followups, surveys, directJobs }: Outreach) {
   return (
     <>
       <Panel code="Q19" title="Employment follow-up assignments">
@@ -192,26 +215,12 @@ export function OutreachPanels({ followups, surveys, requests, directJobs, metho
       </Panel>
       <QueryTable code="Q20" title="Survey submissions by purpose" rows={surveys ?? []}
         columns={surveyColumns} rowKey={(row) => row.purposeCode} sort="assigned" searchLabel="Search survey purposes" />
-      <Panel code="Q21" title="Employment verification requests">
-        <p className="text-sm text-slate-600">Counts include all recorded request cycles. Overdue requests are part of the open total.</p>
+      <Panel code="Q21" title="Employment records by source">
         <MetricTiles metrics={[
-          { label: 'Open requests', value: <Value value={requests?.open} /> },
-          { label: 'Overdue', value: <Value value={requests?.overdue} /> },
-          { label: 'Verified', value: <Value value={requests?.verified} /> },
-          { label: 'Rejected or disputed', value: <Value value={requests?.rejected} /> },
-          { label: 'Other outcomes', value: <Value value={requests?.otherOutcomes} /> },
-          { label: 'Closed without outcome', value: <Value value={requests?.closedWithoutOutcome} /> },
+          { label: 'Trainee-reported jobs', value: <Value value={directJobs?.traineeReported} /> },
+          { label: 'Employer-confirmed jobs', value: <Value value={directJobs?.employerConfirmed} /> },
         ]} />
-        <section className="space-y-2" aria-labelledby="mis-direct-job-records">
-          <h3 id="mis-direct-job-records" className="font-semibold text-navy">Employment records without a verification request</h3>
-          <MetricTiles metrics={[
-            { label: 'Trainee-reported jobs', value: <Value value={directJobs?.traineeReported} /> },
-            { label: 'Employer-confirmed jobs', value: <Value value={directJobs?.employerConfirmed} /> },
-          ]} />
-        </section>
       </Panel>
-      <QueryTable code="Q22" title="Latest verification outcomes by method" rows={methods ?? []}
-        columns={methodColumns} rowKey={(row) => row.methodCode} sort="recorded" searchLabel="Search verification methods" />
     </>
   );
 }

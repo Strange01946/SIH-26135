@@ -15,6 +15,7 @@ export interface RegistrationReferenceData {
   districts: ReferenceItem[];
   organizationTypes: ReferenceItem[];
   employmentStatuses: ReferenceItem[];
+  educationLevels: ReferenceItem[];
 }
 
 export type RegisterTraineePayload = components['schemas']['RegisterTraineeRequest'];

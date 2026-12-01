@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
@@ -9,6 +10,7 @@ const dateFormat = new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeZon
 type CertificateDetails = {
   certificateNumber: string;
   traineeName: string;
+  documentsVerified?: boolean;
   training: string;
   issuer?: string | null;
   issueDate: string;
@@ -62,7 +64,7 @@ export default function PublicCertificatePage() {
             : <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
               <header className="space-y-3 bg-navy p-5 text-white sm:p-7">
                 <p className="text-sm text-slate-200">National Skill &amp; Placement Tracking Platform</p>
-                <h2 className="wrap-anywhere text-2xl font-semibold">{details.traineeName}</h2>
+                <h2 className="wrap-anywhere text-2xl font-semibold">{details.traineeName}<DocumentVerifiedTick verified={details.documentsVerified} /></h2>
                 <p className="wrap-anywhere text-sm text-slate-100">{details.training}</p>
               </header>
               <div className="space-y-5 p-5 sm:p-7">

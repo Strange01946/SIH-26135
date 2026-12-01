@@ -1,5 +1,6 @@
 package in.gov.sih.sih26135.controller.workflow;
 
+import io.swagger.v3.oas.annotations.Hidden;
 import org.springframework.validation.annotation.Validated;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.Valid;
@@ -35,6 +36,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
  */
 @Tag(name = "Workflows - Verification", description = "Trainee identity, credential, and employment verification workflows")
 @Validated
+@Hidden
 @RestController
 @RequestMapping({"/api/v1/workflows/verification", "/api/v1/workflows/verifications"})
 @PreAuthorize("hasAuthority('verification.manage')")

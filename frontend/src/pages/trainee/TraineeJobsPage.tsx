@@ -10,11 +10,13 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingSpinner } from '@/components/feedback/LoadingSpinner';
 import { DownloadRecruitmentPdf, RoundHistory, VacancyDetails } from '@/components/recruitment/RecruitmentDetails';
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { refreshTraineeEmployment, traineeApplicationsKey, useTraineeApplications } from '@/hooks/useTraineeApplications';
+import type { UseTraineeIdentityResult } from '@/hooks/useTraineeIdentity';
 import { EmployerFormError, EmployerPager, formatPay, showStatus } from '@/pages/employer/EmployerUi';
 
 export default function TraineeJobsPage() {
-  const { traineeId, isLoading: isIdentityLoading } = useOutletContext<{ traineeId?: number; isLoading: boolean }>();
+  const { trainee, traineeId, isLoading: isIdentityLoading } = useOutletContext<UseTraineeIdentityResult>();
   const [params, setParams] = useSearchParams();
   const tracking = params.get('view') === 'applications';
   const [search, setSearch] = useState('');
@@ -110,7 +112,9 @@ export default function TraineeJobsPage() {
             : profile.isError ? <ErrorState error={profile.error} title="Unable to check your profile" onRetry={() => void profile.refetch()} />
               : <form className="space-y-3 border-t border-slate-200 pt-4" onSubmit={submit}>
                 <h3 className="font-semibold text-navy">Details shared with {vacancy.employer}</h3>
-                <p className="text-sm">{[profile.data.name, profile.data.email, profile.data.phone, profile.data.education].filter(Boolean).join(' · ')}</p>
+                <p className="text-sm">{profile.data.name}<DocumentVerifiedTick verified={trainee?.documentsVerified} />
+                  {[profile.data.email, profile.data.phone, profile.data.education].filter(Boolean).map(value => ` · ${value}`).join('')}
+                </p>
                 {profile.data.missing.length > 0 && <p className="text-sm text-amber-900">
                   Add {profile.data.missing.join(', ')} in <Link className="underline" to="/trainee/profile">My Profile</Link>.
                 </p>}

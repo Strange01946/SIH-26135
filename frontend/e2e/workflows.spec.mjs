@@ -1,13 +1,26 @@
 import { readFile } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
-import { expect, test } from './support/browser.mjs';
+import { expect, test as liveTest } from './support/browser.mjs';
 import { expectJson } from './support/contract.mjs';
 import { sql } from './support/database.mjs';
+import { cleanFixtures, seedFixtures } from './support/fixtures.mjs';
 
 const kpis = '/api/v1/dashboards/kpis';
 const batches = '/api/v1/training-batches';
 const enrollments = '/api/v1/training-enrollments';
 const auth = (token) => ({ Authorization: 'Bearer ' + token });
+
+const test = liveTest.extend({
+  outcomeFixture: async ({}, use) => {
+    const id = 'p314_' + randomBytes(5).toString('hex');
+    try {
+      await use(seedFixtures(id));
+    } finally {
+      cleanFixtures(id);
+    }
+  },
+});
 
 test('sign-in uses backend accounts with the retired demo controls removed', async ({ page, smoke }) => {
   await page.addInitScript(() => sessionStorage.setItem('sih_evaluator_simulation', 'enabled'));
@@ -25,8 +38,7 @@ test('sign-in uses backend accounts with the retired demo controls removed', asy
   await expect(page.getByRole('button', { name: 'Evaluator tools' })).toHaveCount(0);
 });
 
-test('admin sees the exact enrollment count for a small district cohort', async ({ page, smoke }) => {
-  const { run } = smoke;
+test('admin sees the exact enrollment count for a small district cohort', async ({ page, smoke, outcomeFixture: run }) => {
   const exact = Number(sql(`SELECT COUNT(*) FROM vw_enrollment_outcome_fact WHERE trainee_district_id=${run.district};`));
   expect(exact).toBeGreaterThan(0);
   const reports = new Set();
@@ -35,7 +47,7 @@ test('admin sees the exact enrollment count for a small district cohort', async 
     if (path.startsWith('/api/v1/dashboards/')) reports.add(path);
   });
   const [response] = await Promise.all([smoke.waitApi('GET', kpis),
-    smoke.signIn('admin', `/analytics?stateId=${run.state}&districtId=${run.district}`)]);
+    smoke.signIn('admin', `/analytics?stateId=${run.state}&districtId=${run.district}`, run)]);
   const data = await expectJson(response, 'GET', kpis, 200, ['executiveKpis']);
   expect(new URL(response.url()).searchParams.get('districtId')).toBe(String(run.district));
   await expect(page.getByRole('heading', { name: 'Government MIS & executive analytics' })).toBeVisible();
@@ -67,8 +79,7 @@ test('admin sees the exact enrollment count for a small district cohort', async 
   await expect(card.getByText('Comparison unavailable')).toBeVisible();
 });
 
-test('executive retention excludes pre-training employment and shows the rate for one eligible trainee', async ({ page, smoke }) => {
-  const { run } = smoke;
+test('executive retention excludes pre-training employment and shows the rate for one eligible trainee', async ({ page, smoke, outcomeFixture: run }) => {
   const [id, enrollmentDate, startDate, completionDate, status] = sql(`
     SELECT enrollment_id,enrollment_date,start_date,actual_completion_date,enrollment_status_id
     FROM training_enrollments WHERE enrollment_number='${run.id}-assess-enroll';
@@ -79,7 +90,7 @@ test('executive retention excludes pre-training employment and shows the rate fo
   try {
     sql(`UPDATE training_enrollments SET actual_completion_date=CURDATE()-INTERVAL 1 DAY,
       enrollment_status_id=3 WHERE enrollment_id=${id} AND trainee_id=${run.trainee};`);
-    await smoke.signIn('admin', destination);
+    await smoke.signIn('admin', destination, run);
     await expect(retentionCard.getByText('No data', { exact: true })).toBeVisible();
     sql(`UPDATE training_enrollments SET enrollment_date=CURDATE()-INTERVAL 10 MONTH,
       start_date=CURDATE()-INTERVAL 10 MONTH,actual_completion_date=CURDATE()-INTERVAL 9 MONTH,
@@ -229,28 +240,26 @@ test('communication center is restricted to authorized administrators', async ({
   expect((await request.get(templates, { headers: auth(admin.accessToken) })).status()).toBe(200);
 });
 
-test('employer attests a pending verification with multipart salary proof', async ({ page, smoke }) => {
+test('employer console replaces the retired verification route and legacy actions are unavailable', async ({ page, request, smoke }) => {
   const { run } = smoke;
-  const base = `/api/v1/employer/verifications/${run.request}`;
-  const evidence = Buffer.from('%PDF-1.4\n% Synthetic Phase 30.14 payslip\n%%EOF\n');
-  const [pending] = await Promise.all([smoke.waitApi('GET', '/api/v1/employer/verifications/pending'),
-    smoke.signIn('employer', '/employer/verifications')]);
-  const queue = await expectJson(pending, 'GET', '/api/v1/employer/verifications/pending', 200, ['content']);
-  expect(queue.content.some(({ id }) => id === run.request)).toBe(true);
-  const record = page.getByRole('listitem').filter({ hasText: run.id + '-request' });
-  await record.getByRole('button', { name: 'Respond to request' }).click();
-  await page.getByRole('radio', { name: 'Attest employment' }).check();
-  await page.getByLabel(/Payslip or salary proof/).setInputFiles({ name: 'smoke-payslip.pdf', mimeType: 'application/pdf', buffer: evidence });
-  const [verdict] = await Promise.all([smoke.waitApi('POST', base + '/verdict'),
-    page.getByRole('button', { name: 'Submit response' }).click()]);
-  expect(verdict.request().headers()['content-type']).toContain('multipart/form-data; boundary=');
-  const completed = await expectJson(verdict, 'POST', '/api/v1/employer/verifications/{requestId}/verdict', 201,
-    ['requestStatus', 'verdict', 'evidenceId']);
-  expect(completed).toMatchObject({ id: run.request, requestStatus: 'COMPLETED', verdict: 'VERIFIED' });
-  const [download, proof] = await Promise.all([page.waitForEvent('download'), smoke.waitApi('GET', `${base}/evidence/${completed.evidenceId}`),
-    record.getByRole('button', { name: 'Download evidence' }).click()]);
-  expect(proof.status()).toBe(200);
-  expect(await readFile(await download.path())).toEqual(evidence);
+  const { accessToken } = await smoke.signIn('employer', '/employer/verifications');
+  await expect(page).toHaveURL(/\/employer\/dashboard$/);
+  await expect(page.getByRole('region', { name: 'Company registration details' }).getByText('Smoke Solar Services', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Employment verification' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Employment records' })).toBeVisible();
+  const headers = auth(accessToken);
+  const self = await request.get('/api/v1/employer/profile?employerId=1', { headers });
+  expect((await self.json()).data).toMatchObject({ companyName: 'Smoke Solar Services', registrationNumber: run.id + '-employer' });
+  expect((await request.get('/api/v1/employer/verifications/pending', { headers })).status()).toBe(403);
+  expect((await request.post('/api/v1/employer/verifications/' + run.request + '/verdict', { headers, data: {} })).status()).toBe(403);
+  const admin = await request.post('/api/v1/auth/login', { data: { usernameOrEmail: run.users.admin, password: run.password } });
+  const adminHeaders = auth((await admin.json()).data.accessToken);
+  expect((await request.get('/api/v1/employer/profile', { headers: adminHeaders })).status()).toBe(403);
+  expect((await request.post('/api/v1/workflows/verification/record-verdict', { headers: adminHeaders, data: {} })).status()).toBe(403);
+  expect((await request.post('/api/v1/employment-verification-requests', { headers: adminHeaders, data: {} })).status()).toBe(403);
+  const activeTemplates = await request.get('/api/v1/communication/templates', { headers: adminHeaders });
+  expect((await activeTemplates.json()).data.map(template => template.templateCode)).not.toContain('TPL-VERIF-003');
+  expect(sql('SELECT COUNT(*) FROM employment_verification_requests WHERE employment_verification_request_id=' + run.request + ';')).toBe('1');
 });
 
 test('trainee reports employment and authorized staff can assign and review follow-ups', async ({ page, request, smoke }) => {
@@ -269,7 +278,7 @@ test('trainee reports employment and authorized staff can assign and review foll
   await expect(careerReport.getByRole('button', { name: 'Report employment update' })).toHaveCount(0);
   await careerReport.getByRole('link', { name: 'Review employment follow-up consent' }).click();
   await expect(page).toHaveURL(/\/trainee\/consent#employment-follow-up$/);
-  const consentTitle = page.getByRole('heading', { name: 'Employment Outcome Follow-Up & Verification' });
+  const consentTitle = page.getByRole('heading', { name: 'Employment Outcome Follow-Up' });
   await expect(consentTitle).toBeFocused();
   const consentButton = consentTitle.locator('xpath=ancestor::*[.//button[normalize-space()="Grant Consent"]][1]')
     .getByRole('button', { name: 'Grant Consent' });
@@ -414,7 +423,7 @@ test('trainee reports employment and authorized staff can assign and review foll
   await expect(current).toContainText('Electrical troubleshooting');
   await page.getByRole('link', { name: 'My Profile', exact: true }).last().click();
   await page.getByRole('link', { name: 'Manage consent' }).click();
-  const followup = page.getByRole('group', { name: 'Employment Outcome Follow-Up & Verification' });
+  const followup = page.getByRole('group', { name: 'Employment Outcome Follow-Up' });
   const consentStatusPath = `${consentPath}/${consent.id}/status`;
   const [withdrawn] = await Promise.all([smoke.waitApi('PUT', consentStatusPath),
     followup.getByRole('button', { name: 'Revoke Consent' }).click()]);

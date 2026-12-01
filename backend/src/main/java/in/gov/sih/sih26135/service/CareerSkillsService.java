@@ -74,19 +74,20 @@ public class CareerSkillsService {
   private final TraineeRepository trainees;
   private final TraineeConsentService consent;
   private final AssessorWorkbenchService assessor;
+  private final CareerCatalog catalog;
 
   public CareerSkillsService(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, TraineeRepository trainees,
-                             TraineeConsentService consent, AssessorWorkbenchService assessor) {
+                             TraineeConsentService consent, AssessorWorkbenchService assessor, CareerCatalog catalog) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.trainees = trainees;
     this.consent = consent;
     this.assessor = assessor;
+    this.catalog = catalog;
   }
 
   public Reference reference() {
-    return new Reference(options(ACTIVE_ROLES + " ORDER BY job_role_name,job_role_id"),
-        options(ACTIVE_SKILLS + " ORDER BY skill_name,skill_id"),
+    return new Reference(catalog.roles(), catalog.skills(),
         options("SELECT skill_level_id,level_name FROM skill_levels ORDER BY level_rank"));
   }
 
@@ -108,28 +109,24 @@ public class CareerSkillsService {
     if (roleId != null) {
       roleTitle = requireOption(ACTIVE_ROLES + " AND job_role_id=?", roleId, "Choose an active job role.").name();
     } else if (roleTitle != null) {
-      var matching = jdbc.query(ACTIVE_ROLES + " AND job_role_name=? ORDER BY job_role_id LIMIT 2",
-          (rs, row) -> new Option(rs.getLong(1), rs.getString(2)), roleTitle);
-      if (matching.size() == 1) {
-        roleId = matching.get(0).id();
-        roleTitle = matching.get(0).name();
-      }
+      var matching = CareerCatalog.resolve(roleTitle, catalog.roles(), true);
+      if (matching != null) roleId = matching.id();
     }
     Set<String> names = new HashSet<>();
     Set<Long> skillIds = new HashSet<>();
     List<Object[]> replacements = new ArrayList<>();
+    var activeSkills = request.skills().isEmpty() ? List.<Option>of() : catalog.skills();
     for (SkillInput input : request.skills()) {
       String name = cleanText(input.name());
       if (name == null || !names.add(key(name))) {
         throw new BadRequestException("Enter each skill once.", "DUPLICATE_CAREER_SKILL");
       }
-      var match = jdbc.query(ACTIVE_SKILLS + " AND skill_name=?", (rs, row) -> new Option(rs.getLong(1), rs.getString(2)), name)
-          .stream().findFirst().orElse(null);
+      var match = CareerCatalog.resolve(name, activeSkills, false);
       if (match != null && !skillIds.add(match.id())) {
         throw new BadRequestException("Enter each skill once.", "DUPLICATE_CAREER_SKILL");
       }
       if (input.levelId() != null) requireLevel(input.levelId());
-      replacements.add(new Object[]{traineeId, match == null ? name : match.name(), match == null ? null : match.id(), input.levelId()});
+      replacements.add(new Object[]{traineeId, name, match == null ? null : match.id(), input.levelId()});
     }
     jdbc.update("""
         INSERT INTO trainee_career_goals(trainee_id,desired_job_role_id,desired_job_title,revision) VALUES (?,?,?,?)
@@ -177,21 +174,20 @@ public class CareerSkillsService {
     long traineeId = trainee.getId();
     var profile = profile(traineeId);
     Map<Long, String> gaps = new LinkedHashMap<>();
+    Set<Long> roleSkillIds = profile.requirements().stream().map(Requirement::skillId).collect(Collectors.toSet());
     profile.requirements().stream().filter(Requirement::needsTraining).forEach(g -> gaps.put(g.skillId(), g.skill()));
     jdbc.query("""
         SELECT s.skill_id,s.skill_name FROM skill_gaps g JOIN skills s USING (skill_id)
         JOIN ref_skill_gap_status gs USING (skill_gap_status_id)
         WHERE g.trainee_id=? AND g.is_current=1 AND gs.status_code IN ('OPEN','IN_REMEDIATION') AND s.deleted_at IS NULL
         """, (rs, row) -> new Option(rs.getLong(1), rs.getString(2)), traineeId)
-        .forEach(g -> gaps.putIfAbsent(g.id(), g.name()));
-    String skillIds = gaps.keySet().stream().map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
+        .stream().filter(g -> !roleSkillIds.contains(g.id())).forEach(g -> gaps.putIfAbsent(g.id(), g.name()));
+    var skillIndex = catalog.skillIndex(catalog.skills());
+    var listedSkills = courseSkills(gaps.keySet(), skillIndex);
     var courseMatches = gaps.isEmpty() ? Map.<Long, List<String>>of() : jdbc.query("""
-        SELECT cs.course_id,cs.skill_id FROM course_skills cs
-        JOIN JSON_TABLE(?, '$[*]' COLUMNS(skill_id BIGINT PATH '$')) selected USING (skill_id)
-        UNION
         SELECT r.recommended_course_id,g.skill_id FROM skill_gap_recommendations r JOIN skill_gaps g USING (skill_gap_id)
         WHERE g.trainee_id=? AND g.is_current=1 AND r.recommended_course_id IS NOT NULL AND r.rejected_on IS NULL
-        """, (rs, row) -> new CourseMatch(rs.getLong(1), rs.getLong(2)), skillIds, traineeId).stream()
+        """, (rs, row) -> new CourseMatch(rs.getLong(1), rs.getLong(2)), traineeId).stream()
         .filter(match -> gaps.containsKey(match.skillId()))
         .collect(Collectors.groupingBy(CourseMatch::courseId, Collectors.mapping(match -> gaps.get(match.skillId()), Collectors.toList())));
     var keywords = new KeywordSearch(search);
@@ -204,9 +200,13 @@ public class CareerSkillsService {
       Training item = candidate.training();
       String subject = item.topic() + " " + item.skillsToTeach();
       Set<String> matchesSkills = new java.util.LinkedHashSet<>(courseMatches.getOrDefault(candidate.courseId(), List.of()));
-      gaps.values().stream().filter(gap -> new KeywordSearch(gap).matchesSkill(subject)).forEach(matchesSkills::add);
+      var structuredSkills = listedSkills.getOrDefault(candidate.courseId(), Set.of());
+      gaps.forEach((id, name) -> {
+        if (skillIndex.covers(id, structuredSkills, subject)) matchesSkills.add(name);
+      });
       boolean chosen = item.choice() != Choice.UNDECIDED;
       boolean relatedToJobGoal = jobGoal.matchesSkill(subject);
+      if (keywords.isEmpty() && !chosen && (item.enrolled() || item.seatsAvailable() == 0)) continue;
       if (keywords.isEmpty() && matchesSkills.isEmpty() && !chosen && !relatedToJobGoal) continue;
       matches.add(new Training(item.batchId(), item.code(), item.topic(), item.skillsToTeach(), item.provider(), item.venue(),
           item.district(), item.state(), item.startsOn(), item.endsOn(), item.firstSession(), item.status(), item.seatsAvailable(),
@@ -262,12 +262,12 @@ public class CareerSkillsService {
       return result;
     }, ids);
     if (goals.values().stream().anyMatch(goal -> goal.roleId() == null && goal.title() != null)) {
-      var roles = options(ACTIVE_ROLES);
+      var roles = catalog.roles();
       Map<String, java.util.Optional<Option>> matches = new HashMap<>();
       goals.replaceAll((id, goal) -> {
         if (goal.roleId() != null || goal.title() == null) return goal;
         var matched = matches.computeIfAbsent(goal.title(), title ->
-            java.util.Optional.ofNullable(new KeywordSearch(title).resolve(roles, Option::name, true)));
+            java.util.Optional.ofNullable(CareerCatalog.resolve(title, roles, true)));
         return matched.map(role -> new Goal(goal.revision(), role.id(), goal.title())).orElse(goal);
       });
     }
@@ -284,10 +284,10 @@ public class CareerSkillsService {
           rs.getString(2), rs.getObject(3, Long.class), rs.getObject(4, Long.class), rs.getString(5), rs.getObject(6, Integer.class)));
       return result;
     }, ids);
-    if (skills.values().stream().flatMap(List::stream).anyMatch(skill -> skill.skillId() == null)) {
-      var catalog = options(ACTIVE_SKILLS);
-      skills.replaceAll((id, rows) -> rows.stream().map(skill -> resolveReportedSkill(skill, catalog)).toList());
-    }
+    var knownSkills = catalog.skills();
+    var skillIndex = catalog.skillIndex(knownSkills);
+    var resolvedNames = new HashMap<String, java.util.Optional<Option>>();
+    skills.replaceAll((id, rows) -> rows.stream().map(skill -> resolveReportedSkill(skill, knownSkills, resolvedNames)).toList());
     var evidence = jdbc.query("""
         WITH selected AS (SELECT trainee_id FROM JSON_TABLE(?, '$[*]' COLUMNS(trainee_id BIGINT PATH '$')) ids),
         observations AS (
@@ -317,18 +317,31 @@ public class CareerSkillsService {
     for (long id : traineeIds) {
       var goal = goals.getOrDefault(id, new Goal(0, null, null));
       var reported = skills.getOrDefault(id, List.of());
-      var assessed = evidence.getOrDefault(id, List.of());
+      var assessed = normalizedEvidence(evidence.getOrDefault(id, List.of()), skillIndex);
       var demand = roleDemand.computeIfAbsent(new DemandKey(goal.roleId(), goal.roleId() == null ? goal.title() : null),
           this::demand);
       result.put(id, new Profile(goal.revision(), goal.roleId(), goal.title(), reported, assessed,
-          requirements(demand, reported, assessed)));
+          requirements(demand, reported, assessed, skillIndex)));
     }
     return result;
   }
 
-  private static Skill resolveReportedSkill(Skill skill, List<Option> catalog) {
+  private List<Evidence> normalizedEvidence(List<Evidence> evidence, CareerCatalog.SkillIndex skillIndex) {
+    var mostRecent = Comparator.comparing(Evidence::observedAt).thenComparing(item -> item.source().equals("ASSESSMENT"));
+    var unique = new LinkedHashMap<Long, Evidence>();
+    for (var report : evidence) {
+      var skill = skillIndex.canonical(report.skillId());
+      var mapped = skill == null || skill.id() == report.skillId() ? report : new Evidence(skill.id(), skill.name(),
+          report.level(), report.rank(), report.observedAt(), report.source());
+      unique.merge(mapped.skillId(), mapped, (left, right) -> mostRecent.compare(left, right) >= 0 ? left : right);
+    }
+    return List.copyOf(unique.values());
+  }
+
+  private static Skill resolveReportedSkill(Skill skill, List<Option> catalog, Map<String, java.util.Optional<Option>> matched) {
     if (skill.skillId() != null) return skill;
-    var option = new KeywordSearch(skill.name()).resolve(catalog, Option::name, false);
+    var option = matched.computeIfAbsent(key(skill.name()), ignored ->
+        java.util.Optional.ofNullable(CareerCatalog.resolve(skill.name(), catalog, false))).orElse(null);
     return option == null ? skill : new Skill(skill.name(), option.id(), skill.levelId(), skill.level(), skill.rank());
   }
 
@@ -336,42 +349,52 @@ public class CareerSkillsService {
     if (goal.roleId() == null && goal.title() == null) return List.of();
     return jdbc.query("""
         WITH posting_demand AS (
-          SELECT ps.skill_id,MAX(l.level_rank) level_rank
+          SELECT COALESCE(skill_alias.skill_id,ps.skill_id) skill_id,MAX(l.level_rank) level_rank
           """ + PublishedSkillDemand.POSTINGS + """
           JOIN skill_levels l ON l.skill_level_id=ps.required_skill_level_id
           JOIN skills sk USING (skill_id)
+          LEFT JOIN career_skill_aliases skill_alias ON skill_alias.alias=sk.skill_name
           WHERE
           """ + PublishedSkillDemand.OPEN + """
             AND sk.deleted_at IS NULL AND sk.lifecycle_status_id=1
             AND (p.job_role_id=? OR (? IS NULL AND (j.job_role_name=? OR p.posting_title=?)))
-          GROUP BY ps.skill_id
+          GROUP BY COALESCE(skill_alias.skill_id,ps.skill_id)
         ), demand AS (
-          SELECT skill_id,level_rank FROM posting_demand
+          SELECT skill_id,level_rank,FALSE long_term FROM posting_demand
           UNION ALL
-          SELECT r.skill_id,l.level_rank FROM job_role_skills r JOIN skill_levels l ON l.skill_level_id=r.required_skill_level_id
+          SELECT r.skill_id,l.level_rank,i.importance_code='OPTIONAL' FROM job_role_skills r
+          JOIN skill_levels l ON l.skill_level_id=r.required_skill_level_id JOIN ref_skill_importance i USING (skill_importance_id)
           JOIN job_roles j USING (job_role_id) WHERE r.job_role_id=? AND j.deleted_at IS NULL AND j.lifecycle_status_id=1
-            AND NOT EXISTS(SELECT 1 FROM posting_demand)
+            AND (NOT EXISTS(SELECT 1 FROM posting_demand) OR (i.importance_code='OPTIONAL'
+              AND NOT EXISTS(SELECT 1 FROM posting_demand p WHERE p.skill_id=r.skill_id)))
         )
-        SELECT s.skill_id,s.skill_name,l.level_name,r.level_rank
+        SELECT s.skill_id,s.skill_name,l.level_name,r.level_rank,r.long_term
         FROM demand r JOIN skills s ON s.skill_id=r.skill_id JOIN skill_levels l ON l.level_rank=r.level_rank
-        WHERE s.deleted_at IS NULL AND s.lifecycle_status_id=1 ORDER BY s.skill_name
-        """, (rs, row) -> new Demand(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4)),
+        WHERE s.deleted_at IS NULL AND s.lifecycle_status_id=1 ORDER BY r.long_term,s.skill_name
+        """, (rs, row) -> new Demand(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getBoolean(5)),
         goal.roleId(), goal.roleId(), goal.title(), goal.title(), goal.roleId());
   }
 
-  private List<Requirement> requirements(List<Demand> demand, List<Skill> skills, List<Evidence> evidence) {
+  private List<Requirement> requirements(List<Demand> demand, List<Skill> skills, List<Evidence> evidence,
+                                         CareerCatalog.SkillIndex skillIndex) {
     if (demand.isEmpty()) return List.of();
     var assessed = evidence.stream().collect(Collectors.toMap(Evidence::skillId, value -> value));
-    var reported = skills.stream().filter(s -> s.skillId() != null).collect(Collectors.toMap(Skill::skillId, value -> value,
-        (first, next) -> Comparator.comparing(Skill::rank, Comparator.nullsLast(Integer::compareTo)).compare(first, next) <= 0 ? first : next));
+    var reported = skills.stream().filter(s -> s.skillId() != null).collect(Collectors.toMap(skill -> {
+      var normalized = skillIndex.canonical(skill.skillId());
+      return normalized == null ? skill.skillId() : normalized.id();
+    }, value -> value,
+        (first, next) -> Comparator.comparing(Skill::rank, Comparator.nullsFirst(Integer::compareTo)).compare(first, next) >= 0 ? first : next));
+    var preferHigher = Comparator.comparing(SkillLevel::rank, Comparator.nullsFirst(Integer::compareTo))
+        .thenComparing(level -> !level.source().equals("SELF_REPORTED"));
     return demand.stream().map(required -> {
-      var observation = assessed.get(required.skillId());
-      var skill = reported.get(required.skillId());
-      Integer rank = observation != null ? Integer.valueOf(observation.rank()) : skill == null ? null : skill.rank();
-      String level = observation != null ? observation.level() : skill == null ? null : skill.level();
-      String source = observation != null ? observation.source() : skill == null ? "UNRECORDED" : "SELF_REPORTED";
-      return new Requirement(required.skillId(), required.name(), required.level(), required.rank(), level, rank,
-          source, rank == null || rank < required.rank());
+      var current = skillIndex.members(required.skillId()).stream().map(id -> {
+        var observation = assessed.get(id);
+        if (observation != null) return new SkillLevel(observation.level(), observation.rank(), observation.source());
+        var skill = reported.get(id);
+        return skill == null ? null : new SkillLevel(skill.level(), skill.rank(), "SELF_REPORTED");
+      }).filter(java.util.Objects::nonNull).max(preferHigher).orElse(new SkillLevel(null, null, "UNRECORDED"));
+      return new Requirement(required.skillId(), required.name(), required.level(), required.rank(), current.name(), current.rank(),
+          current.source(), !required.longTerm() && (current.rank() == null || current.rank() < required.rank()), required.longTerm());
     }).toList();
   }
 
@@ -379,28 +402,38 @@ public class CareerSkillsService {
 
   Map<DistrictSkill, Long> upcomingCoverage(Map<Long, Map<Long, String>> skillsByDistrict) {
     if (skillsByDistrict.isEmpty()) return Map.of();
-    String skillIds = skillsByDistrict.values().stream().flatMap(skills -> skills.keySet().stream()).distinct()
-        .map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
-    var courseSkills = jdbc.query("""
-        SELECT cs.course_id,cs.skill_id FROM course_skills cs
-        JOIN JSON_TABLE(?, '$[*]' COLUMNS(skill_id BIGINT PATH '$')) wanted USING (skill_id)
-        """, (rs, row) -> new CourseMatch(rs.getLong(1), rs.getLong(2)), skillIds).stream()
-        .collect(Collectors.groupingBy(CourseMatch::courseId, Collectors.mapping(CourseMatch::skillId, Collectors.toSet())));
-    Map<Long, KeywordSearch> searches = new HashMap<>();
+    var skillIndex = catalog.skillIndex(catalog.skills());
+    var courseSkills = courseSkills(skillsByDistrict.values().stream().flatMap(skills -> skills.keySet().stream())
+        .collect(Collectors.toSet()), skillIndex);
     Map<DistrictSkill, Long> coverage = new HashMap<>();
     String districtIds = skillsByDistrict.keySet().stream().map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
     for (var scheduled : upcoming(null, null, districtIds)) {
       var districtSkills = skillsByDistrict.get(scheduled.districtId());
-      if (districtSkills == null) continue;
+      if (districtSkills == null || scheduled.training().seatsAvailable() == 0) continue;
       var listedSkills = courseSkills.getOrDefault(scheduled.courseId(), Set.of());
       var subject = scheduled.training().topic() + " " + scheduled.training().skillsToTeach();
       districtSkills.forEach((id, name) -> {
-        if (listedSkills.contains(id) || searches.computeIfAbsent(id, ignored -> new KeywordSearch(name)).matchesSkill(subject)) {
+        if (skillIndex.covers(id, listedSkills, subject)) {
           coverage.merge(new DistrictSkill(scheduled.districtId(), id), 1L, Long::sum);
         }
       });
     }
     return coverage;
+  }
+
+  private Map<Long, Set<Long>> courseSkills(Set<Long> relevantSkills, CareerCatalog.SkillIndex skillIndex) {
+    if (relevantSkills.isEmpty()) return Map.of();
+    String skillIds = relevantSkills.stream().flatMap(skillId -> skillIndex.members(skillId).stream()).distinct()
+        .map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
+    return jdbc.query("""
+        SELECT cs.course_id,cs.skill_id FROM course_skills cs
+        JOIN JSON_TABLE(?, '$[*]' COLUMNS(skill_id BIGINT PATH '$')) wanted USING (skill_id)
+        UNION DISTINCT
+        SELECT cs.course_id,cs.skill_id FROM course_skills cs JOIN skills s USING (skill_id)
+        JOIN career_skill_aliases a ON a.alias=s.skill_name
+        JOIN JSON_TABLE(?, '$[*]' COLUMNS(skill_id BIGINT PATH '$')) wanted ON wanted.skill_id=a.skill_id
+        """, (rs, row) -> new CourseMatch(rs.getLong(1), rs.getLong(2)), skillIds, skillIds).stream()
+        .collect(Collectors.groupingBy(CourseMatch::courseId, Collectors.mapping(CourseMatch::skillId, Collectors.toSet())));
   }
 
   private List<Scheduled> upcoming(Long traineeId, Long batchId) {
@@ -473,7 +506,8 @@ public class CareerSkillsService {
 
   private record Goal(long revision, Long roleId, String title) {}
   private record DemandKey(Long roleId, String title) {}
-  private record Demand(long skillId, String name, String level, int rank) {}
+  private record Demand(long skillId, String name, String level, int rank, boolean longTerm) {}
+  private record SkillLevel(String name, Integer rank, String source) {}
   private record CourseMatch(long courseId, long skillId) {}
   private record Scheduled(long courseId, long districtId, Training training) {}
 }

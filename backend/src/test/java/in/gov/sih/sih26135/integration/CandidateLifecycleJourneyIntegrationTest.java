@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>Daily Attendance Recording via {@code POST /api/v1/attendance-records}</li>
  *   <li>Assessment, Result, and Certificate Issuance via {@code POST /api/v1/workflows/training-outcomes/record-assessment-and-issue-certificate}</li>
  *   <li>Candidate Placement & Employment Transition via {@code POST /api/v1/placement-records} & {@code POST /api/v1/workflows/placement-employment/transition-placement-to-employment}</li>
- *   <li>Employer Verification Verdict via {@code POST /api/v1/employment-verifications}</li>
+ *   <li>Retired verification endpoint rejects requests via {@code POST /api/v1/employment-verifications}</li>
  *   <li>Six-Month Wage / Salary Follow-up via {@code POST /api/v1/salary-history} with observation month offset 6</li>
  *   <li>Longitudinal Survey Completion via {@code POST /api/v1/survey-responses}</li>
  *   <li>Independent SQL Cross-Table Consistency Assertions across all 9 operational tables</li>
@@ -539,7 +539,7 @@ class CandidateLifecycleJourneyIntegrationTest extends BaseJourneyIntegrationTes
     assertThat(empCount).isEqualTo(1);
 
     // -------------------------------------------------------------------------
-    // Step 8: Employer Verification Verdict via POST /api/v1/employment-verifications
+    // Step 8: Retired verification endpoint rejects requests via POST /api/v1/employment-verifications
     // -------------------------------------------------------------------------
     String verifNo = "VERIF-295-" + System.currentTimeMillis();
     CreateEmploymentVerificationRequest verifReq = new CreateEmploymentVerificationRequest(
@@ -564,16 +564,9 @@ class CandidateLifecycleJourneyIntegrationTest extends BaseJourneyIntegrationTes
         new HttpEntity<>(verifReq, adminHeaders),
         String.class
     );
-    assertThat(verifResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-
-    JsonNode verifJson = parseResponseJson(verifResponse.getBody());
-    Long verificationId = verifJson.get("data").get("id").asLong();
-    trackedVerificationIds.add(verificationId);
-
-    Integer verifDbCount = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM employment_verifications WHERE employment_verification_id = ? AND employer_confirmed_flag = 1",
-        Integer.class, verificationId);
-    assertThat(verifDbCount).isEqualTo(1);
+    assertThat(verifResponse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM employment_verifications WHERE employment_id = ?", Integer.class, employmentRecordId)).isZero();
 
     // -------------------------------------------------------------------------
     // Step 9: Six-Month Salary Follow-up via POST /api/v1/salary-history

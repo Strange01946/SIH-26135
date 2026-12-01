@@ -44,6 +44,7 @@ export function RegistrationPage(): React.JSX.Element {
     lastName: '',
     dateOfBirth: '',
     genderId: 0,
+    educationLevelId: 0,
     phone: '',
     stateId: 0,
     districtId: 0,
@@ -132,6 +133,14 @@ export function RegistrationPage(): React.JSX.Element {
       setErrorMsg('Choose a gender option and confirm core data processing consent.');
       return;
     }
+    if (!traineeForm.educationLevelId) {
+      setErrorMsg('Select your highest completed education level.');
+      return;
+    }
+    if (!traineeForm.currentEmploymentStatusId) {
+      setErrorMsg('Select your current employment status.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -144,12 +153,13 @@ export function RegistrationPage(): React.JSX.Element {
         lastName: optional(traineeForm.lastName),
         dateOfBirth: traineeForm.dateOfBirth || undefined,
         genderId: Number(traineeForm.genderId),
+        educationLevelId: traineeForm.educationLevelId,
         phone: optional(traineeForm.phone),
         stateId: Number(traineeForm.stateId),
         districtId: Number(traineeForm.districtId),
         addressLine1: optional(traineeForm.addressLine1),
         pincode: traineeForm.pincode,
-        currentEmploymentStatusId: traineeForm.currentEmploymentStatusId || undefined,
+        currentEmploymentStatusId: traineeForm.currentEmploymentStatusId,
         dataProcessingConsent: traineeForm.dataProcessingConsent,
       });
 
@@ -209,6 +219,12 @@ export function RegistrationPage(): React.JSX.Element {
     e.preventDefault();
     setErrorMsg(null);
 
+    const registrationNumber = employerForm.registrationNumber.trim();
+    if (!registrationNumber) {
+      setErrorMsg('CIN / Registration No. is required');
+      return;
+    }
+
     if (employerForm.password !== employerForm.confirmPassword) {
       setErrorMsg('Passwords do not match');
       return;
@@ -226,7 +242,7 @@ export function RegistrationPage(): React.JSX.Element {
         email: employerForm.email.trim(),
         password: employerForm.password,
         employerName: employerForm.employerName.trim(),
-        registrationNumber: optional(employerForm.registrationNumber),
+        registrationNumber,
         gstin: optional(employerForm.gstin),
         contactPersonName: employerForm.contactPersonName.trim(),
         contactEmail: optional(employerForm.contactEmail),
@@ -539,6 +555,17 @@ export function RegistrationPage(): React.JSX.Element {
                     />
                   </div>
                 </div>
+                <div className="mt-3 max-w-sm">
+                  <label htmlFor="trainee-education" className="form-label">Highest completed education level *</label>
+                  <select id="trainee-education" className="form-input" required value={traineeForm.educationLevelId || ''}
+                    disabled={refLoading || !!refError} onChange={(event) => setTraineeForm((form) => ({
+                      ...form, educationLevelId: Number(event.target.value),
+                    }))}>
+                    <option value="">Select an education level</option>
+                    {refData?.educationLevels?.map((level) => <option key={level.id} value={level.id}>{level.name}</option>)}
+                  </select>
+                  {refData && !refData.educationLevels?.length && <p className="form-error">Education levels are unavailable. Please reload the page.</p>}
+                </div>
               </div>
 
               <div className="border-t pt-4">
@@ -579,12 +606,12 @@ export function RegistrationPage(): React.JSX.Element {
                   </div>
                 </div>
                 <div className="mt-3 max-w-sm">
-                  <label htmlFor="trainee-employment" className="form-label">Current employment status (optional)</label>
-                  <select id="trainee-employment" className="form-input" value={traineeForm.currentEmploymentStatusId || ''}
+                  <label htmlFor="trainee-employment" className="form-label">Current employment status *</label>
+                  <select id="trainee-employment" className="form-input" required value={traineeForm.currentEmploymentStatusId || ''}
                     disabled={refLoading || !!refError} onChange={(event) => setTraineeForm((form) => ({
                       ...form, currentEmploymentStatusId: Number(event.target.value),
                     }))}>
-                    <option value="">Not provided</option>
+                    <option value="">Select your current employment status</option>
                     {refData?.employmentStatuses.filter((status) => status.code !== 'UNKNOWN').map((status) => (
                       <option key={status.id} value={status.id}>{status.name}</option>
                     ))}
@@ -811,7 +838,7 @@ export function RegistrationPage(): React.JSX.Element {
           <div className="bg-white rounded-b-lg shadow p-6 sm:p-8">
             <h2 className="text-lg font-bold text-navy mb-4">Employer / Industry Partner Registration</h2>
             <p className="text-xs text-gray-500 mb-6">
-              Enterprises and recruiting companies apply here to post vacancies, recruit certified trainees, and conduct employment verification.
+              Enterprises and recruiting companies apply here to post vacancies, recruit trainees, and manage employment records.
             </p>
             <p className="mb-4 text-xs text-slate-600">Fields marked * are required.</p>
 
@@ -830,11 +857,12 @@ export function RegistrationPage(): React.JSX.Element {
                   />
                 </div>
                 <div>
-                  <label htmlFor="emp-reg-number" className="block text-xs font-medium text-gray-700 mb-1">CIN / Registration No. (optional)</label>
+                  <label htmlFor="emp-reg-number" className="block text-xs font-medium text-gray-700 mb-1">CIN / Registration No. *</label>
                   <input
                     id="emp-reg-number"
                     maxLength={64}
                     type="text"
+                    required
                     value={employerForm.registrationNumber}
                     onChange={(e) => setEmployerForm({ ...employerForm, registrationNumber: e.target.value })}
                     className="w-full px-3 py-2 border rounded-md text-sm focus:ring-1 focus:ring-navy focus:outline-none"

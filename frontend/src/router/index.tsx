@@ -45,11 +45,13 @@ const EmployerVacanciesPage = React.lazy(() => import('@/pages/employer/Employer
 const EmployerRecruitmentPage = React.lazy(() => import('@/pages/employer/EmployerRecruitmentPage'));
 const EmployerEmploymentPage = React.lazy(() => import('@/pages/employer/EmployerEmploymentPage'));
 const TraineeJobsPage = React.lazy(() => import('@/pages/trainee/TraineeJobsPage'));
+const TraineeDocumentsPage = React.lazy(() => import('@/pages/trainee/TraineeDocumentsPage'));
+const AdminTraineeDocumentsPage = React.lazy(() => import('@/pages/admin/AdminTraineeDocumentsPage'));
 const EmployerSkillsCatalogPage = React.lazy(() => import('@/pages/employer/EmployerSkillsCatalogPage')
   .then((module) => ({ default: module.EmployerSkillsCatalogPage })));
 const EmployerPlacementsPage = React.lazy(() => import('@/pages/employer/EmployerPlacementsPage').then((module) => ({ default: module.EmployerPlacementsPage })));
-const EmployerVerificationsPage = React.lazy(() => import('@/pages/employer/EmployerVerificationsPage').then((module) => ({ default: module.EmployerVerificationsPage })));
 import { TraineePortalLayout } from '@/pages/trainee/TraineePortalLayout';
+import { documentReviewerAuthorities } from '@/api/traineeDocumentApi';
 import { useAuth } from '@/context/AuthContext';
 import { getDefaultLandingRouteForPersona, isAdministrativePersona } from '@/api/types';
 
@@ -219,6 +221,9 @@ export function AppRouter(): React.JSX.Element {
             <Route path="onboarding" element={
               <RoleGuard allowedAuthorities={onboardingViewAuthorities}><AdminOnboardingPage /></RoleGuard>
             } />
+            <Route path="trainee-documents" element={
+              <RoleGuard allowedAuthorities={documentReviewerAuthorities}><AdminTraineeDocumentsPage /></RoleGuard>
+            } />
             <Route path="users" element={
               <RoleGuard allowedAuthorities={['ROLE_super_admin', 'ROLE_state_admin', 'ROLE_district_officer']}>
                 <AdminUsersPage />
@@ -295,7 +300,7 @@ export function AppRouter(): React.JSX.Element {
             <Route path="employments" element={
               <RoleGuard allowedAuthorities={['employment.manage']}><EmployerEmploymentPage /></RoleGuard>
             } />
-            <Route path="verifications" element={<EmployerVerificationsPage />} />
+            <Route path="verifications/*" element={<Navigate to="/employer/dashboard" replace />} />
             <Route index element={<Navigate to="dashboard" replace />} />
           </Route>
 
@@ -306,6 +311,7 @@ export function AppRouter(): React.JSX.Element {
             <Route element={<TraineePortalLayout />}>
               <Route path="dashboard" element={<TraineeOverviewPage />} />
               <Route path="profile" element={<TraineeProfilePage />} />
+              <Route path="documents" element={<TraineeDocumentsPage />} />
               <Route path="training" element={<TraineeTrainingPage />} />
               <Route path="find-training" element={<TraineeFindTrainingPage />} />
               <Route path="find-training/:batchId" element={<TraineeTrainingBatchPage />} />
@@ -385,7 +391,7 @@ export function AppRouter(): React.JSX.Element {
             path="/employment/*"
             element={
               <RoleGuard allowedPersonas={['ADMIN', 'EMPLOYER']}>
-                <EmployerAlias to="/employer/verifications">
+                <EmployerAlias to="/employer/employments">
                   <Navigate to="/admin/careers" replace />
                 </EmployerAlias>
               </RoleGuard>

@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.Formula;
 import org.hibernate.type.SqlTypes;
 
 @Entity
@@ -22,6 +23,11 @@ public class Trainee {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   @Column(name = "trainee_id", nullable = false, updatable = false)
   private Long id;
+
+  @Formula("coalesce((select vd.documents_verified from vw_trainee_document_status vd where vd.trainee_id=trainee_id),0)")
+  private Boolean documentsVerified;
+
+  public Boolean getDocumentsVerified() { return documentsVerified; }
 
   @OneToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "user_id", unique = true)

@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
@@ -148,7 +149,7 @@ function BatchAttendance({ batchId }: { batchId: number }) {
                             const remarks = draft[row.enrollmentId]?.remarks ?? row.remarks ?? '';
                             const disabled = !canMark || !row.eligible || save.isPending;
                             return <tr key={row.enrollmentId}>
-                              <th scope="row" className="p-2 font-semibold">{row.name}
+                              <th scope="row" className="p-2 font-semibold">{row.name}<DocumentVerifiedTick verified={row.documentsVerified} />
                                 <span className="block font-normal text-slate-600">{row.registrationNumber}</span>
                               </th>
                               <td className="p-2">

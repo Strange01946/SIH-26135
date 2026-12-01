@@ -19,7 +19,7 @@ public final class BatchSessionAttendance {
                                     List<AttendanceSession> sessions) {}
 
   public record AttendanceRosterRow(long enrollmentId, String name, String registrationNumber, boolean eligible,
-                                    String status, String remarks, String version) {}
+                                    String status, String remarks, String version, boolean documentsVerified) {}
 
   public record AttendanceSessionRoster(AttendanceSession session, List<AttendanceRosterRow> rows) {}
 

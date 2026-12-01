@@ -1,5 +1,7 @@
 package in.gov.sih.sih26135.service.impl;
 
+import in.gov.sih.sih26135.service.TraineeDocumentService;
+
 import in.gov.sih.sih26135.config.cache.AnalyticsCacheEvictionService;
 
 import in.gov.sih.sih26135.service.AssessmentDocuments;
@@ -440,13 +442,13 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
         SELECT te.enrollment_id, te.enrollment_number, res.status_code as enrollment_status_code,
                t.trainee_id, t.registration_number,
                CONCAT(t.first_name, ' ', COALESCE(t.last_name, '')) as full_name,
-               rg.gender_name, t.email, t.phone
+               rg.gender_name, t.email, t.phone,CAST(%s AS UNSIGNED) AS documents_verified
         FROM training_enrollments te
         JOIN trainees t ON te.trainee_id = t.trainee_id
         LEFT JOIN ref_gender rg ON t.gender_id = rg.gender_id
         LEFT JOIN ref_enrollment_status res ON te.enrollment_status_id = res.enrollment_status_id
         WHERE te.batch_id = ?
-        """ + (managed ? """
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")) + (managed ? """
           AND EXISTS(SELECT 1 FROM trainee_assessments ta WHERE ta.assessment_id=? AND ta.enrollment_id=te.enrollment_id)
           """ : """
           AND te.deleted_at IS NULL AND t.deleted_at IS NULL
@@ -603,7 +605,8 @@ public class AssessorWorkbenchServiceImpl implements AssessorWorkbenchService {
           certId,
           certNumber,
           certStatus,
-          resultDeclaredAt
+          resultDeclaredAt,
+          ((Number) row.get("documents_verified")).intValue() != 0
       ));
     }
 

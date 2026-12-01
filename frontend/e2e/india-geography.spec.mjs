@@ -48,6 +48,8 @@ test('nationwide directory populates registration and persists the selected unio
   await page.locator('#trainee-confirmPassword').fill(run.password);
   await page.locator('#trainee-firstName').fill('Smoke');
   const gender = page.locator('#trainee-gender');
+  const education = page.getByLabel('Highest completed education level *');
+  const employment = page.getByLabel('Current employment status *');
   const pincode = page.locator('#trainee-pincode');
   const consent = page.locator('#trainee-processing-consent');
   const submit = page.getByRole('button', { name: 'Complete Candidate Registration' });
@@ -55,8 +57,19 @@ test('nationwide directory populates registration and persists the selected unio
   await expect(gender).toHaveJSProperty('required', true);
   await gender.selectOption(String(data.genders.find(({ code }) => code === 'PREFER_NOT_TO_SAY').id));
   await submit.click();
+  await expect(education).toBeFocused();
+  await expect(education).toHaveValue('');
+  await expect(education.getByRole('option', { name: 'Below secondary', exact: true })).toHaveCount(1);
+  const secondary = data.educationLevels.find(({ code }) => code === 'SECONDARY');
+  await education.selectOption(String(secondary.id));
+  await submit.click();
   await expect(pincode).toBeFocused();
   await pincode.fill('609602');
+  await submit.click();
+  await expect(employment).toBeFocused();
+  await expect(employment).toHaveValue('');
+  const unemployed = data.employmentStatuses.find(({ code }) => code === 'UNEMPLOYED');
+  await employment.selectOption(String(unemployed.id));
   await expect(consent).not.toBeChecked();
   await submit.click();
   await expect(consent).toBeFocused();
@@ -65,15 +78,17 @@ test('nationwide directory populates registration and persists the selected unio
   expect(created.status()).toBe(201);
   expect((await created.json()).data.username).toBe(run.users.registered);
   const payload = created.request().postDataJSON();
-  expect(payload).toMatchObject({ dataProcessingConsent: true, pincode: '609602' });
-  for (const optional of ['confirmPassword', 'middleName', 'lastName', 'dateOfBirth', 'phone', 'addressLine1',
-    'currentEmploymentStatusId']) expect(payload).not.toHaveProperty(optional);
+  expect(payload).toMatchObject({ dataProcessingConsent: true, pincode: '609602', educationLevelId: secondary.id,
+    currentEmploymentStatusId: unemployed.id });
+  for (const optional of ['confirmPassword', 'middleName', 'lastName', 'dateOfBirth', 'phone', 'addressLine1']) {
+    expect(payload).not.toHaveProperty(optional);
+  }
 
   expect(sql(`SELECT u.state_id,u.district_id,t.state_id,t.district_id,e.status_code,
-      t.date_of_birth IS NULL,t.phone IS NULL,t.address_line1 IS NULL,t.pincode
+      t.date_of_birth IS NULL,t.phone IS NULL,t.address_line1 IS NULL,t.pincode,t.education_level_id
     FROM users u JOIN trainees t USING (user_id) JOIN ref_employment_status e ON e.employment_status_id=t.current_employment_status_id
     WHERE u.username=${quote(run.users.registered)};`)).toBe(
-    [karaikal.state, karaikal.district, karaikal.state, karaikal.district, 'UNKNOWN', 1, 1, 1, '609602'].join('\t'));
+    [karaikal.state, karaikal.district, karaikal.state, karaikal.district, 'UNEMPLOYED', 1, 1, 1, '609602', secondary.id].join('\t'));
   expect(sql(`SELECT ct.consent_code,cs.status_code,c.policy_version,c.captured_channel,
       c.captured_by_user_id=u.user_id,c.granted_at IS NOT NULL
     FROM trainee_consents c JOIN trainees t USING (trainee_id) JOIN users u USING (user_id)
@@ -81,6 +96,20 @@ test('nationwide directory populates registration and persists the selected unio
     WHERE u.username=${quote(run.users.registered)};`)).toBe(['DATA_PROCESSING', 'GRANTED', 'v1.0', 'WEB_PORTAL', 1, 1].join('\t'));
 
   const invalid = { ...payload, username: run.users.invalid_registration, email: run.users.invalid_registration + '@example.invalid' };
+  const unknownStatus = data.employmentStatuses.find(({ code }) => code === 'UNKNOWN').id;
+  for (const [currentEmploymentStatusId, code] of [
+    [undefined, 'VALIDATION_ERROR'], [0, 'VALIDATION_ERROR'],
+    [unknownStatus, 'INVALID_EMPLOYMENT_STATUS'], [2147483647, 'INVALID_EMPLOYMENT_STATUS'],
+  ]) {
+    const refused = await request.post(registration, { data: { ...invalid, currentEmploymentStatusId } });
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toMatchObject({ code });
+  }
+  for (const [educationLevelId, code] of [[undefined, 'VALIDATION_ERROR'], [0, 'VALIDATION_ERROR'], [2147483647, 'INVALID_EDUCATION_LEVEL']]) {
+    const refused = await request.post(registration, { data: { ...invalid, educationLevelId } });
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toMatchObject({ code });
+  }
   for (const invalidPin of [undefined, '012345']) {
     const refused = await request.post(registration, { data: { ...invalid, pincode: invalidPin } });
     expect(refused.status()).toBe(400);

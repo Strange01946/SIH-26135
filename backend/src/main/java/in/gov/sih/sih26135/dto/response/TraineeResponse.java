@@ -10,6 +10,11 @@ public class TraineeResponse {
   @Schema(description = "Trainee primary key identifier", example = "1005143")
   private Long id;
 
+  private boolean documentsVerified;
+
+  public boolean isDocumentsVerified() { return documentsVerified; }
+  public void setDocumentsVerified(boolean value) { documentsVerified = value; }
+
   @Schema(description = "Associated user account ID", example = "1001")
   private Long userId;
 

@@ -13,7 +13,7 @@ import {
 
 const reports: Record<Report, string> = {
   'specialized-outcomes': 'Retention, skills and attrition',
-  'specialized-outreach': 'Outreach and verification',
+  'specialized-outreach': 'Outreach and employment',
   'specialized-cohorts': 'Wages and early warnings',
   'specialized-operations': 'Data quality and operations',
   candidates: 'De-identified candidate outcomes',

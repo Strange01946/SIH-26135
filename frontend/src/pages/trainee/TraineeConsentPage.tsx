@@ -54,7 +54,7 @@ export const CONSENT_TYPES_CATALOG: ConsentTypeConfig[] = [
   {
     code: 'EMPLOYMENT_FOLLOW_UP',
     id: 2,
-    name: 'Employment Outcome Follow-Up & Verification',
+    name: 'Employment Outcome Follow-Up',
     description:
       'Allow employment follow-up, including post-training surveys and self-reported employment updates. You can withdraw this permission at any time.',
     isRequired: false,

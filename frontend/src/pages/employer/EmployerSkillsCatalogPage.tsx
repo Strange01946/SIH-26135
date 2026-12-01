@@ -89,7 +89,7 @@ function RoleRequirementsForm() {
         <ErrorState error={reference.error} title="Could not load job roles" onRetry={() => void reference.refetch()} />
       ) : (
         <>
-          <CareerOptionField label="Job role" options={reference.data.jobRoles.map(({ id, label }) => ({ id, name: label }))}
+          <CareerOptionField label="Job role" options={reference.data.jobRoles.map(({ id, label, aliases }) => ({ id, name: label, aliases }))}
             value={roleId} onChange={setRoleId} searchable />
           {roleId && <RoleProfileEditor key={roleId} roleId={roleId} levels={reference.data.skillLevels} />}
         </>
@@ -119,7 +119,7 @@ function RoleProfileEditor({ roleId, levels }: {
   const remove = useMutation({
     mutationFn: () => deleteEmployerRoleProfile(roleId),
     onSuccess: () => {
-      queryClient.setQueryData(key, { jobRoleId: Number(roleId), skills: [] });
+      queryClient.setQueryData(key, { ...profile.data, jobRoleId: Number(roleId), skills: [] });
       setDraft(null);
       setNotice('Role profile removed.');
     },
@@ -127,6 +127,7 @@ function RoleProfileEditor({ roleId, levels }: {
   const busy = save.isPending || remove.isPending;
   if (profile.isPending) return <LoadingSpinner label="Loading role profile" />;
   if (profile.isError) return <ErrorState error={profile.error} title="Could not load role profile" onRetry={() => void profile.refetch()} />;
+  const catalogSkills = profile.data.catalogSkills ?? [];
   return (
     <form className="space-y-3" onSubmit={(event) => {
       event.preventDefault();
@@ -142,6 +143,12 @@ function RoleProfileEditor({ roleId, levels }: {
         remove.reset();
       }} />
       <div className="flex flex-wrap gap-2">
+        {catalogSkills.length > 0 && <button type="button" className="btn-secondary" disabled={busy} onClick={() => {
+          setDraft(catalogSkills);
+          setNotice('');
+          save.reset();
+          remove.reset();
+        }}>{selected.length ? 'Replace draft with catalog defaults' : 'Use catalog skill defaults'}</button>}
         <button type="submit" className="btn-primary" disabled={busy || !draft || !selected.length}>Save role profile</button>
         {!!profile.data.skills.length && <button type="button" className="btn-secondary" disabled={busy} onClick={() => {
           setNotice('');

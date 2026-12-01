@@ -7,6 +7,7 @@ const career = '/api/v1/career-progress';
 const employment = '/api/v1/employments';
 
 export interface CareerCandidate {
+  documentsVerified?: boolean;
   id: number;
   registrationNumber: string;
   name: string;

@@ -17,7 +17,7 @@ const applications = [
     type: 'EMPLOYER', username: 'employer_registration', prefix: 'emp', state: 'PY', district: 'Karaikal',
     tab: 'Employer / Industry', nameField: 'emp-company-name', contactField: 'emp-contact-person',
     submit: 'Submit Employer Application', path: 'employer', table: 'employers',
-    key: 'employer_id', userKey: 'employer_id', extraColumns: 'org.registration_number IS NULL,org.gstin IS NULL',
+    key: 'employer_id', userKey: 'employer_id', extraColumns: 'org.registration_number,org.gstin IS NULL',
     portal: () => '/api/v1/employer/reference-data',
   },
 ];
@@ -28,6 +28,9 @@ for (const application of applications) {
     const { prefix, table, key, userKey, type } = application;
     const username = run.users[application.username];
     const email = username + '@example.invalid';
+    const contactEmail = type === 'EMPLOYER' ? 'contact-' + email : email;
+    const contactPhone = '+919876543210';
+    const gstin = '22TEST' + run.id.slice(-9).toUpperCase();
     const organizationName = run.id + '-' + (prefix === 'emp' ? 'employer' : 'provider') + '-registration';
     const [stateId, districtId] = sql(`SELECT s.state_id,d.district_id FROM districts d JOIN states s USING (state_id)
       WHERE s.state_code=${quote(application.state)} AND d.district_name=${quote(application.district)} AND d.lgd_code IS NOT NULL;`).split('\t');
@@ -55,12 +58,26 @@ for (const application of applications) {
       await submit.click();
       await expect(pincode).toBeFocused();
       await pincode.fill('411001');
+    } else {
+      const number = page.getByLabel('CIN / Registration No. *');
+      await expect(number).toHaveJSProperty('required', true);
+      await submit.click();
+      await expect(number).toBeFocused();
+      await number.fill('   ');
+      await submit.click();
+      await expect(page.getByText('CIN / Registration No. is required', { exact: true })).toBeVisible();
+      await number.fill('  ' + run.id + '-cin  ');
+      await alternate.fill(contactEmail);
+      await page.locator('#emp-contact-phone').fill(contactPhone);
+      await page.locator('#emp-gstin').fill(gstin);
     }
 
     const [response] = await Promise.all([waitApi('POST', register + '/' + application.path), submit.click()]);
     expect(response.status()).toBe(202);
     const submitted = response.request().postDataJSON();
-    for (const optional of ['contactEmail', 'contactPhone', 'confirmPassword', 'organizationTypeId', 'gstin']) {
+    const absentFields = type === 'TRAINING_PROVIDER' ? ['contactEmail', 'contactPhone', 'confirmPassword', 'organizationTypeId', 'gstin']
+      : ['confirmPassword', 'organizationTypeId', 'pincode'];
+    for (const optional of absentFields) {
       expect(submitted).not.toHaveProperty(optional);
     }
     if (type === 'TRAINING_PROVIDER') {
@@ -70,9 +87,19 @@ for (const application of applications) {
       expect(await refused.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
     } else {
       expect(submitted).not.toHaveProperty('pincode');
+      expect(submitted.registrationNumber).toBe(run.id + '-cin');
+      const another = { ...submitted, username: username + '_another', email: 'another-' + email };
+      for (const registrationNumber of [undefined, '   ']) {
+        const refused = await request.post(register + '/employer', { data: { ...another, registrationNumber } });
+        expect(refused.status()).toBe(400);
+        expect(await refused.json()).toMatchObject({ code: 'VALIDATION_ERROR' });
+      }
+      const duplicate = await request.post(register + '/employer', { data: { ...another, registrationNumber: ' ' + submitted.registrationNumber } });
+      expect(duplicate.status()).toBe(409);
+      expect(sql(`SELECT COUNT(*) FROM users WHERE username=${quote(another.username)};`)).toBe('0');
     }
     const { data: receipt } = await response.json();
-    expect(receipt).toMatchObject({ organizationName, status: 'PENDING', applicantType: type, contactEmail: email });
+    expect(receipt).toMatchObject({ organizationName, status: 'PENDING', applicantType: type, contactEmail });
     await expect(page.getByRole('heading', { name: 'Application Submitted Successfully' })).toBeVisible();
     await expect(page.getByText(receipt.applicationNumber, { exact: true })).toBeVisible();
     const credentials = { usernameOrEmail: username, password: run.password };
@@ -83,7 +110,8 @@ for (const application of applications) {
       FROM onboarding_applications a JOIN users u ON u.user_id=a.user_id
       JOIN ${table} org ON org.${key}=a.entity_id JOIN ref_organization_type rt USING (organization_type_id)
       WHERE a.application_id=${receipt.applicationId} AND u.username=${quote(username)};`)).toBe(
-      ['PENDING', 1, 1, type, stateId, districtId, ...(type === 'TRAINING_PROVIDER' ? [run.id + '-nsdc', '411001'] : [1, 1])].join('\t'));
+      ['PENDING', ...(type === 'TRAINING_PROVIDER' ? [1, 1] : [0, 0]), type, stateId, districtId,
+        ...(type === 'TRAINING_PROVIDER' ? [run.id + '-nsdc', '411001'] : [run.id + '-cin', 0])].join('\t'));
 
     await smoke.signIn('admin', '/admin/onboarding');
     const row = page.getByRole('row').filter({ hasText: receipt.applicationNumber });
@@ -103,7 +131,7 @@ for (const application of applications) {
     expect(status.status()).toBe(200);
     const tracking = (await status.json()).data;
     expect(tracking.status).toBe('APPROVED');
-    expect(tracking.contactEmail).not.toBe(email);
+    expect(tracking.contactEmail).not.toBe(contactEmail);
     expect(tracking.contactEmail).toContain('*');
 
     const activated = await request.post(login, { data: credentials });
@@ -114,5 +142,19 @@ for (const application of applications) {
     });
     expect(portal.status()).toBe(200);
     expect((await portal.json()).success).toBe(true);
+
+    if (type === 'EMPLOYER') {
+      const profile = '/api/v1/employer/profile';
+      const details = await request.get(profile, { headers: { Authorization: 'Bearer ' + accessToken } });
+      expect(details.status()).toBe(200);
+      const expected = { companyName: organizationName, registrationNumber: submitted.registrationNumber, gstin,
+        contactPerson: 'Smoke contact', contactEmail, contactPhone, state: 'Puducherry', district: application.district,
+        username, accountEmail: email };
+      expect((await details.json()).data).toEqual(expected);
+      await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+      await smoke.signIn(application.username, '/employer/dashboard');
+      const company = page.getByRole('region', { name: 'Company registration details' });
+      for (const value of Object.values(expected)) await expect(company.getByText(value, { exact: true })).toBeVisible();
+    }
   });
 }

@@ -89,19 +89,28 @@ function CareerSkillsForm({ profile, reference, saving, save }: {
         </div>
         <div className="space-y-3">
           <h3 className="font-semibold text-navy">Skills I have</h3>
-          <datalist id="career-known-skills">{reference.skills.map(skill => <option key={skill.id} value={skill.name} />)}</datalist>
-          {skills.map((skill, index) => (
+          {skills.map((skill, index) => {
+            const suggestions = skill.name.trim().length < 2 || reference.skills.some(option =>
+              option.name.toLowerCase() === skill.name.trim().toLowerCase()) ? []
+              : matchKeywords(reference.skills, skill.name, option => [option.name, ...(option.aliases ?? [])]).slice(0, 4);
+            return (
             <div key={skill.id} className="grid items-end gap-2 rounded border border-slate-200 p-3 sm:grid-cols-[1fr_1fr_auto]">
               <label className="form-label mb-0">Skill name {index + 1}
-                <input className="form-input" list="career-known-skills" value={skill.name} maxLength={150} required
+                <input className="form-input" value={skill.name} maxLength={150} required
                   onChange={event => changeSkill(skill.id, { name: event.target.value })} />
               </label>
               <CareerOptionField label={`Skill level ${index + 1}`} options={reference.levels} value={String(skill.levelId ?? '')}
                 onChange={value => changeSkill(skill.id, { levelId: value ? Number(value) : undefined })} empty="Level not specified" />
               <button className="btn-secondary" type="button" aria-label={`Remove skill ${index + 1}`}
                 onClick={() => setSkills(items => items.filter(item => item.id !== skill.id))}>Remove</button>
+              {suggestions.length > 0 && <ul aria-label={`Suggested matches for skill ${index + 1}`} className="flex flex-wrap gap-2 sm:col-span-3">
+                {suggestions.map(option => <li key={option.id}>
+                  <button type="button" className="btn-outline" onClick={() => changeSkill(skill.id, { name: option.name })}>{option.name}</button>
+                </li>)}
+              </ul>}
             </div>
-          ))}
+            );
+          })}
           <button type="button" className="btn-secondary" disabled={skills.length >= 50} onClick={() => {
             setSkills(previous => [...previous, { id: nextId, name: '' }]); setNextId(value => value + 1);
           }}>Add a skill</button>
@@ -133,10 +142,10 @@ export function CareerSkillsDetails({ profile, staffView = false }: { profile: C
         <h3 className="font-semibold">Skills for the desired job</h3>
         {profile.requirements.length ? <ul className="mt-2 divide-y rounded border border-slate-200">
           {profile.requirements.map(item => <li key={item.skillId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-            <div><strong>{item.skill}</strong><p className="text-slate-600">Required {item.requiredLevel} · {item.currentLevel || 'Level not recorded'}
+            <div><strong>{item.skill}</strong><p className="text-slate-600">{item.longTerm ? 'Target' : 'Required'} {item.requiredLevel} · {item.currentLevel || 'Level not recorded'}
               {item.currentLevel && (item.source === 'SELF_REPORTED' ? ' (self-reported)' : ' (assessed)')}</p></div>
-            <span className={item.needsTraining ? 'badge-warning' : 'badge-success'}>
-              {item.needsTraining ? item.currentRank == null ? 'Level unknown' : 'Skill gap' : 'Meets level'}
+            <span className={item.longTerm ? 'badge-info' : item.needsTraining ? 'badge-warning' : 'badge-success'}>
+              {item.longTerm ? 'Long-term target' : item.needsTraining ? item.currentRank == null ? 'Level unknown' : 'Skill gap' : 'Meets level'}
             </span>
           </li>)}
         </ul> : <p className="text-slate-600">{profile.desiredJobTitle ? 'No skill requirements are recorded for this job.' : emptyRequirements}</p>}
@@ -203,7 +212,7 @@ export function CareerOptionField({ label, value, options, onChange, empty = 'Se
 }) {
   const id = useId();
   const [search, setSearch] = useState('');
-  const matches = matchKeywords(options, search, item => item.name);
+  const matches = matchKeywords(options, search, item => [item.name, ...(item.aliases ?? [])]);
   const selected = options.find(item => String(item.id) === value);
   return <div>
     {searchable && <input type="search" className="form-input mb-2" aria-label={`Search ${label.toLowerCase()}`}

@@ -65,8 +65,7 @@ const operations = [
   ['get', '/api/v1/training-requirements/{id}'], ['post', '/api/v1/training-requirements/{id}/applications'],
   ['get', '/api/v1/training-batches'], ['put', '/api/v1/training-batches/{id}/status'], ['post', '/api/v1/training-enrollments'],
   ['get', '/api/v1/assessor/assessments/{id}/roster'], ['post', '/api/v1/assessor/assessments/{id}/finalize'],
-  ['get', '/api/v1/certifications/{id}/download'], ['get', '/api/v1/employer/verifications/pending'],
-  ['post', '/api/v1/employer/verifications/{requestId}/verdict'], ['post', '/api/v1/consents'],
+  ['get', '/api/v1/certifications/{id}/download'], ['get', '/api/v1/employer/profile'], ['post', '/api/v1/consents'],
   ['post', '/api/v1/trainees/me/followup-surveys/{taskId}/responses'], ['post', '/api/v1/import-batches'],
   ['get', '/api/v1/trainees/me/career-status'],
   ['post', '/api/v1/trainees/me/employment-history/{id}/pay-changes'],
@@ -101,6 +100,8 @@ export async function checkContract({ liveUrl } = {}) {
       assert(verified.paths?.[path]?.[method], 'Missing verified operation ' + method + ' ' + path);
     }
     assert(!verified.paths?.['/api/v1/training-centers']?.post, 'Direct center creation must stay disabled');
+    assert(!Object.keys(verified.paths).some(path => /^\/api\/v1\/(employer\/verifications|employment-verification|workflows\/verification)/.test(path)),
+      'Retired employment verification actions must stay out of the application contract');
     assert(!verified.paths?.['/api/v1/admin/users/provision-super-admin']?.post, 'Super Admin is provisioned only during setup');
     assert(verified.components.schemas.Publication?.properties.assessmentId
       && verified.components.schemas.ProfileSharePublication?.properties.token, 'Assessment and profile sharing must use distinct publication schemas');
@@ -130,6 +131,12 @@ export async function checkContract({ liveUrl } = {}) {
     for (const name of ['RegisterTraineeRequest', 'RegisterTrainingProviderRequest', 'NewSharedVenue', 'Update']) {
       assert(verified.components?.schemas?.[name]?.required?.includes('pincode'), name + ' must require a PIN code');
     }
+    assert(verified.components.schemas.RegisterTraineeRequest.required.includes('educationLevelId'),
+      'Trainee registration must require an education level');
+    assert(verified.components.schemas.RegisterTraineeRequest.required.includes('currentEmploymentStatusId'),
+      'Trainee registration must require current employment status');
+    assert(verified.components.schemas.RegistrationReferenceDataResponse.properties.educationLevels,
+      'Registration reference data must include education levels');
     const generate = (input) => {
       execFileSync(process.execPath, [cli, input, '-o', generated], { cwd: frontend, stdio: 'pipe' });
       return text(generated);

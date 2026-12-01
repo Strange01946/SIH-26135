@@ -224,6 +224,13 @@ public class SpecializedMisExportController {
       write(csv, "Employer skill demand", row.skill(), location, "Advertised openings", row.openings());
       write(csv, "Employer skill demand", row.skill(), location, "Upcoming local training batches", row.upcomingBatches());
     }
+    for (var row : report.trainingPriorities()) {
+      String location = String.join(" · ", row.state(), row.district());
+      write(csv, "District training priorities", row.skill(), location, "Trainees with a gap", row.traineesWithGap());
+      write(csv, "District training priorities", row.skill(), location, "Open job postings", row.postings());
+      write(csv, "District training priorities", row.skill(), location, "Advertised openings", row.openings());
+      write(csv, "District training priorities", row.skill(), location, "Upcoming batches with seats", row.upcomingBatches());
+    }
     var choices = report.trainingChoices();
     write(csv, "Q14", "Training suggestions", "", "Marked interested", choices.interested());
     write(csv, "Q14", "Training suggestions", "", "Dismissed", choices.dismissed());
@@ -264,22 +271,8 @@ public class SpecializedMisExportController {
       write(csv, "Q20", row.purpose(), "", "Assigned surveys submitted", row.assignedSubmitted());
       write(csv, "Q20", row.purpose(), "", "Direct submissions", row.directSubmitted());
     }
-    var requests = report.requests();
-    write(csv, "Q21", "Verification requests", "", "Open", requests.open());
-    write(csv, "Q21", "Verification requests", "", "Overdue", requests.overdue());
-    write(csv, "Q21", "Verification requests", "", "Verified", requests.verified());
-    write(csv, "Q21", "Verification requests", "", "Rejected or disputed", requests.rejected());
-    write(csv, "Q21", "Verification requests", "", "Other outcomes", requests.otherOutcomes());
-    write(csv, "Q21", "Verification requests", "", "Closed without outcome", requests.closedWithoutOutcome());
-    write(csv, "Q21", "Jobs without a verification request", "", "Trainee-reported", report.directJobs().traineeReported());
-    write(csv, "Q21", "Jobs without a verification request", "", "Employer-confirmed", report.directJobs().employerConfirmed());
-    for (var row : report.methods()) {
-      write(csv, "Q22", row.method(), "", "Recorded", row.recorded());
-      write(csv, "Q22", row.method(), "", "Verified", row.verified());
-      write(csv, "Q22", row.method(), "", "Rejected", row.rejected());
-      write(csv, "Q22", row.method(), "", "Other outcomes", row.other());
-      write(csv, "Q22", row.method(), "", "With evidence", row.withEvidence());
-    }
+    write(csv, "Q21", "Employment records by source", "", "Trainee-reported", report.directJobs().traineeReported());
+    write(csv, "Q21", "Employment records by source", "", "Employer-confirmed", report.directJobs().employerConfirmed());
   }
 
   private static void write(SafeCsvStreamWriter csv, String query, String group, String detail, String metric, Object value)

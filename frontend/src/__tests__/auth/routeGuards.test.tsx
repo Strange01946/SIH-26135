@@ -230,7 +230,7 @@ describe('Route Guards & Persona Access Control (ProtectedRoute, RoleGuard, Pers
     const dashboards = [
       { comp: <AdminDashboard />, heading: /Government Administrator Portal/i },
       { comp: <ProviderDashboard />, heading: /Training Provider Portal/i },
-      { comp: <AssessorDashboard />, heading: /Assessor & Verifier Portal/i },
+      { comp: <AssessorDashboard />, heading: /Assessor Portal/i },
       { comp: <TraineeDashboard />, heading: /Trainee Self-Service Portal/i },
     ];
 
@@ -241,20 +241,20 @@ describe('Route Guards & Persona Access Control (ProtectedRoute, RoleGuard, Pers
     });
   });
 
-  it('renders the employer workspace with links to all three workflows', () => {
+  it('renders the scoped company registration details and employer workspace links', () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
-    client.setQueryData(['employer', 'references'], { employerName: 'Example Engineering' });
+    client.setQueryData(['employer', 'company-profile'], { companyName: 'Example Engineering', registrationNumber: 'REG-42' });
     client.setQueryData(['employer', 'vacancies', 0], { totalElements: 1 });
     client.setQueryData(['employer', 'placements', 0], { totalElements: 2 });
-    client.setQueryData(['employer', 'verifications', 'pending', 0], { totalElements: 3 });
     render(
       <QueryClientProvider client={client}>
         <MemoryRouter><EmployerDashboardPage /></MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getByRole('heading', { name: 'Example Engineering' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Company registration details' })).toHaveTextContent('Example Engineering');
+    expect(screen.getByText('REG-42')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Job vacancies/ })).toHaveAttribute('href', '/employer/vacancies');
     expect(screen.getByRole('link', { name: /Candidate placements/ })).toHaveAttribute('href', '/employer/placements');
-    expect(screen.getByRole('link', { name: /Open verification requests/ })).toHaveAttribute('href', '/employer/verifications');
+    expect(screen.queryByRole('link', { name: /Verification/ })).not.toBeInTheDocument();
   });
 });

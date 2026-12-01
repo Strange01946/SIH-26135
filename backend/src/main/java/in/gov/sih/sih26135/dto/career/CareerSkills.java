@@ -16,7 +16,9 @@ public final class CareerSkills {
   private CareerSkills() {}
 
   @Schema(name = "CareerSkillsOption")
-  public record Option(long id, String name) {}
+  public record Option(long id, String name, List<String> aliases) {
+    public Option(long id, String name) { this(id, name, List.of()); }
+  }
   @Schema(name = "CareerSkillsReference")
   public record Reference(List<Option> roles, List<Option> skills, List<Option> levels) {}
   public record SkillInput(@NotBlank @Size(max = 150) String name, @Positive Long levelId) {}
@@ -32,7 +34,7 @@ public final class CareerSkills {
   @JsonInclude(JsonInclude.Include.NON_NULL)
   @Schema(name = "CareerSkillRequirement")
   public record Requirement(long skillId, String skill, String requiredLevel, int requiredRank,
-                            String currentLevel, Integer currentRank, String source, boolean needsTraining) {}
+                            String currentLevel, Integer currentRank, String source, boolean needsTraining, boolean longTerm) {}
   @JsonInclude(JsonInclude.Include.NON_NULL)
   @Schema(name = "CareerSkillsProfile")
   public record Profile(long revision, Long desiredRoleId, String desiredJobTitle, List<Skill> skills,

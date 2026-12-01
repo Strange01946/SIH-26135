@@ -35,19 +35,31 @@ test('a newly registered trainee completes their own profile, edits residence an
   await page.locator('#trainee-confirmPassword').fill(run.password);
   await page.locator('#trainee-firstName').fill('Aarav');
   await page.locator('#trainee-gender').selectOption({ index: 1 });
+  const registrationEducation = 'Higher secondary (12th)';
+  await page.getByLabel('Highest completed education level *').selectOption({ label: registrationEducation });
   await page.locator('#trainee-state').selectOption(pune.stateId);
   await page.locator('#trainee-district').selectOption(pune.districtId);
   await page.locator('#trainee-pincode').fill('411001');
+  const registrationEmployment = 'Wage employed';
+  await page.getByLabel('Current employment status *').selectOption({ label: registrationEmployment });
   await page.locator('#trainee-processing-consent').check();
   const [created] = await Promise.all([smoke.waitApi('POST', registration),
     page.getByRole('button', { name: 'Complete Candidate Registration' }).click()]);
   const account = await data(created, 201);
+  const documents = await data(await request.get('/api/v1/trainees/me/documents', { headers: auth(account.accessToken) }), 200);
+  expect(documents.educationLevel).toBe(registrationEducation);
+  expect(documents.employed).toBe(true);
+  expect(documents.checklist.find(item => item.slot === 'BANK_CREDIT').applicability).toBe('REQUIRED');
+  expect(documents.checklist.filter(item => item.education).map(item => item.slot)).toEqual(['CLASS_10', 'CLASS_12']);
   const [opened] = await Promise.all([smoke.waitApi('GET', own), page.getByRole('link', { name: 'Edit profile', exact: true }).click()]);
   const original = await data(opened, 200);
+  expect(original.employmentStatus).toBe(registrationEmployment);
   await expect(page.getByRole('heading', { name: 'My Profile', exact: true })).toBeVisible();
   await expect(page.getByText('No training enrollments recorded.')).toBeVisible();
   await expect(page.getByLabel('Last name', { exact: true })).toHaveValue('');
-  await expect(page.getByLabel('Education level', { exact: true })).toHaveValue('');
+  const registeredLevel = original.educationLevels.find(({ name }) => name === registrationEducation);
+  expect(original.profile.educationLevelId).toBe(registeredLevel.id);
+  await expect(page.getByLabel('Education level', { exact: true })).toHaveValue(String(registeredLevel.id));
   await expect(page.getByText(original.profile.registrationNumber, { exact: true })).toBeVisible();
 
   const education = original.educationLevels.at(-1);

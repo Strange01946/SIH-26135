@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -57,7 +58,7 @@ function AttendanceReview({ id, onClose }: { id: number; onClose: () => void }) 
       ) : (
         <ul className="divide-y divide-slate-200">
           {review.data.candidates.map(candidate => <li key={candidate.traineeId} className="space-y-1 py-3 text-sm">
-            <p><strong>{candidate.name}</strong> · {candidate.registrationNumber}</p>
+            <p><strong>{candidate.name}<DocumentVerifiedTick verified={candidate.documentsVerified} /></strong> · {candidate.registrationNumber}</p>
             <TrainingAttendance candidate={candidate} />
           </li>)}
         </ul>

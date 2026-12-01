@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SpecializedOutcomesService {
   public record SpecializedOutcomes(List<JobRetentionMilestone> retention, List<EmploymentFollowupCoverage> followups,
                                     List<JobGoalSkillGap> skillGaps, List<VacancySkillDemand> vacancySkillDemand,
+                                    List<TrainingPriority> trainingPriorities,
                                     TrainingSuggestionChoices trainingChoices,
                                     UnemploymentOutcomes unemployment, List<ScopedUnemploymentReason> unemploymentReasons,
                                     List<ScopedEmploymentExit> exitReasons, EmploymentSeparations separations) {}
@@ -27,6 +28,13 @@ public class SpecializedOutcomesService {
   public record VacancySkillDemand(long skillId, String skill, long roleId, String role, String sector,
                                     long districtId, String district, String state,
                                     long postings, long openings, long upcomingBatches) {}
+  public record TrainingPriority(long skillId, String skill, long districtId, String district, String state,
+                                 long traineesWithGap, long postings, long openings, long upcomingBatches) {
+    TrainingPriority combine(TrainingPriority other) {
+      return new TrainingPriority(skillId, skill, districtId, district, state, traineesWithGap + other.traineesWithGap,
+          postings + other.postings, openings + other.openings, 0);
+    }
+  }
   public record TrainingSuggestionChoices(long interested, long dismissed, long interestedAndEnrolled) {}
   public record UnemploymentOutcomes(long currentTrainees, long periods, long reemployedPeriods,
                                     BigDecimal averageDays, BigDecimal reemploymentRatePct) {}
@@ -69,7 +77,28 @@ public class SpecializedOutcomesService {
         exits.stream().filter(e -> e.voluntary()).mapToLong(e -> e.row().events()).sum(),
         exits.stream().filter(e -> e.involuntary()).mapToLong(e -> e.row().events()).sum(),
         exits.stream().filter(e -> !e.voluntary() && !e.involuntary()).mapToLong(e -> e.row().events()).sum());
-    return new SpecializedOutcomes(retention(cohort), followups(cohort), skillGaps(cohort), vacancySkillDemand(criteria), trainingChoices(cohort),
+    var gaps = skillGaps(cohort);
+    var demand = vacancySkillDemand(criteria);
+    var priorities = new HashMap<>(gaps.priorities());
+    demand.forEach(row -> priorities.merge(new CareerSkillsService.DistrictSkill(row.districtId(), row.skillId()),
+        new TrainingPriority(row.skillId(), row.skill(), row.districtId(), row.district(), row.state(),
+            0, row.postings(), row.openings(), 0), TrainingPriority::combine));
+    Map<Long, Map<Long, String>> requestedSkills = new HashMap<>();
+    priorities.values().forEach(row -> requestedSkills.computeIfAbsent(row.districtId(), ignored -> new HashMap<>())
+        .put(row.skillId(), row.skill()));
+    var training = careerSkills.upcomingCoverage(requestedSkills);
+    var rankedPriorities = priorities.entrySet().stream().map(entry -> {
+      var row = entry.getValue();
+      return new TrainingPriority(row.skillId(), row.skill(), row.districtId(), row.district(), row.state(),
+          row.traineesWithGap(), row.postings(), row.openings(), training.getOrDefault(entry.getKey(), 0L));
+    }).sorted(Comparator.comparing((TrainingPriority row) -> row.upcomingBatches() > 0)
+        .thenComparing(Comparator.comparingLong(TrainingPriority::traineesWithGap).reversed())
+        .thenComparing(Comparator.comparingLong(TrainingPriority::openings).reversed())
+        .thenComparing(TrainingPriority::skill).thenComparing(TrainingPriority::districtId)).toList();
+    var matchedDemand = demand.stream().map(row -> new VacancySkillDemand(row.skillId(), row.skill(), row.roleId(), row.role(),
+        row.sector(), row.districtId(), row.district(), row.state(), row.postings(), row.openings(),
+        training.getOrDefault(new CareerSkillsService.DistrictSkill(row.districtId(), row.skillId()), 0L))).toList();
+    return new SpecializedOutcomes(retention(cohort), followups(cohort), gaps.rows(), matchedDemand, rankedPriorities, trainingChoices(cohort),
         unemployment(cohort), unemploymentReasons(cohort), exits.stream().map(Exit::row).toList(), separations);
   }
 
@@ -79,7 +108,7 @@ public class SpecializedOutcomesService {
     var state = criteria.getStateId();
     var district = criteria.getDistrictId();
     var sector = criteria.getSectorId();
-    var rows = jdbc.query("""
+    return jdbc.query("""
         SELECT s.skill_id,s.skill_name,j.job_role_id,j.job_role_name,se.sector_name,
           d.district_id,d.district_name,st.state_name,COUNT(DISTINCT p.job_posting_id),
           COALESCE(SUM(p.vacancies),0)
@@ -98,14 +127,6 @@ public class SpecializedOutcomesService {
         """, (rs, row) -> new VacancySkillDemand(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
             rs.getString(5), rs.getLong(6), rs.getString(7), rs.getString(8), rs.getLong(9), rs.getLong(10), 0),
         start, start, end, end, state, state, district, district, sector, sector);
-    Map<Long, Map<Long, String>> requestedSkills = new HashMap<>();
-    for (var row : rows) {
-      requestedSkills.computeIfAbsent(row.districtId(), ignored -> new HashMap<>()).put(row.skillId(), row.skill());
-    }
-    var training = careerSkills.upcomingCoverage(requestedSkills);
-    return rows.stream().map(row -> new VacancySkillDemand(row.skillId(), row.skill(), row.roleId(), row.role(),
-        row.sector(), row.districtId(), row.district(), row.state(), row.postings(), row.openings(),
-        training.getOrDefault(new CareerSkillsService.DistrictSkill(row.districtId(), row.skillId()), 0L))).toList();
   }
 
   private List<JobRetentionMilestone> retention(MisReportingCohort cohort) {
@@ -133,17 +154,23 @@ public class SpecializedOutcomesService {
             rs.getLong(4)), cohort.arguments(LatestCareerUpdate.CONSENT_CODE));
   }
 
-  private List<JobGoalSkillGap> skillGaps(MisReportingCohort cohort) {
+  private GapSummary skillGaps(MisReportingCohort cohort) {
     Map<Long, JobGoalSkillGap> gaps = new HashMap<>();
+    Map<CareerSkillsService.DistrictSkill, TrainingPriority> priorities = new HashMap<>();
     long after = 0;
     while (true) {
-      var ids = jdbc.queryForList(cohort.sql() + """
-          SELECT g.trainee_id FROM candidates c JOIN trainee_career_goals g USING (trainee_id)
+      var candidates = jdbc.query(cohort.sql() + """
+          SELECT g.trainee_id,t.district_id,d.district_name,s.state_name
+          FROM candidates c JOIN trainee_career_goals g USING (trainee_id) JOIN trainees t USING (trainee_id)
+          LEFT JOIN districts d ON d.district_id=t.district_id LEFT JOIN states s ON s.state_id=t.state_id
           WHERE g.trainee_id>? AND (g.desired_job_role_id IS NOT NULL OR g.desired_job_title IS NOT NULL)
           ORDER BY g.trainee_id LIMIT 200
-          """, Long.class, cohort.arguments(after));
-      if (ids.isEmpty()) break;
-      for (var profile : careerSkills.profiles(ids).values()) {
+          """, (rs, row) -> new LocalCandidate(rs.getLong(1), rs.getObject(2, Long.class), rs.getString(3), rs.getString(4)),
+          cohort.arguments(after));
+      if (candidates.isEmpty()) break;
+      var profiles = careerSkills.profiles(candidates.stream().map(LocalCandidate::id).toList());
+      for (var candidate : candidates) {
+        var profile = profiles.get(candidate.id());
         for (var requirement : profile.requirements()) {
           if (requirement.needsTraining()) {
             long missing = requirement.currentRank() == null ? 1 : 0;
@@ -151,14 +178,22 @@ public class SpecializedOutcomesService {
                 missing, 1 - missing), (left, right) -> new JobGoalSkillGap(left.skillId(), left.skill(),
                 left.trainees() + right.trainees(), left.missingLevels() + right.missingLevels(),
                 left.belowRequiredLevels() + right.belowRequiredLevels()));
+            if (candidate.districtId() != null && candidate.district() != null && candidate.state() != null) {
+              priorities.merge(new CareerSkillsService.DistrictSkill(candidate.districtId(), requirement.skillId()),
+                  new TrainingPriority(requirement.skillId(), requirement.skill(), candidate.districtId(), candidate.district(),
+                      candidate.state(), 1, 0, 0, 0), TrainingPriority::combine);
+            }
           }
         }
       }
-      after = ids.get(ids.size() - 1);
+      after = candidates.get(candidates.size() - 1).id();
     }
-    return gaps.values().stream().sorted(Comparator.comparingLong(JobGoalSkillGap::trainees).reversed()
-        .thenComparing(JobGoalSkillGap::skill).thenComparingLong(JobGoalSkillGap::skillId)).toList();
+    return new GapSummary(gaps.values().stream().sorted(Comparator.comparingLong(JobGoalSkillGap::trainees).reversed()
+        .thenComparing(JobGoalSkillGap::skill).thenComparingLong(JobGoalSkillGap::skillId)).toList(), priorities);
   }
+
+  private record LocalCandidate(long id, Long districtId, String district, String state) {}
+  private record GapSummary(List<JobGoalSkillGap> rows, Map<CareerSkillsService.DistrictSkill, TrainingPriority> priorities) {}
 
   private TrainingSuggestionChoices trainingChoices(MisReportingCohort cohort) {
     return jdbc.queryForObject(cohort.sql() + """

@@ -117,6 +117,7 @@ class OnboardingAndBootstrapIntegrationTest {
     assertThat(refData.getDistricts()).isNotEmpty();
     assertThat(refData.getOrganizationTypes()).isNotEmpty();
     assertThat(refData.getEmploymentStatuses()).isNotEmpty();
+    assertThat(refData.getEducationLevels()).isNotEmpty();
   }
 
   @Test
@@ -131,6 +132,7 @@ class OnboardingAndBootstrapIntegrationTest {
     req.setFirstName("Ramesh");
     req.setLastName("Kumar");
     req.setGenderId(2L);
+    req.setEducationLevelId(registrationService.getReferenceData().getEducationLevels().get(0).getId());
     req.setDataProcessingConsent(true);
     req.setDateOfBirth(LocalDate.of(2000, 1, 15));
     req.setStateId(101L);
@@ -148,6 +150,8 @@ class OnboardingAndBootstrapIntegrationTest {
 
     Trainee trainee = traineeRepository.findByUserId(user.getId()).orElseThrow();
     assertThat(trainee.getFirstName()).isEqualTo("Ramesh");
+    assertThat(trainee.getEducationLevelId()).isEqualTo(req.getEducationLevelId());
+    assertThat(trainee.getCurrentEmploymentStatusId()).isEqualTo(req.getCurrentEmploymentStatusId());
     assertThat(trainee.getRegistrationNumber()).startsWith("TRN-");
 
     // Duplicate check

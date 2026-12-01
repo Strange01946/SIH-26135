@@ -42,7 +42,7 @@ import org.springframework.http.ResponseEntity;
  *   <li>Candidate Placement Creation via {@code POST /api/v1/placement-records}</li>
  *   <li>Placement to Employment Transition via {@code POST /api/v1/workflows/placement-employment/transition-placement-to-employment}</li>
  *   <li>DEMO Notification Verification via {@code POST /api/v1/communication-logs/dispatch} (SIMULATED, deliveryMode=DEMO, 0 external calls, recipient masked)</li>
- *   <li>Employer Verification Verdict via {@code POST /api/v1/workflows/verification/record-verdict}</li>
+ *   <li>Retired verification endpoint rejects requests via {@code POST /api/v1/workflows/verification/record-verdict}</li>
  *   <li>Six-Month Wage / Salary Follow-up via {@code POST /api/v1/salary-history} (milestone offset 6)</li>
  *   <li>Exit and Unemployment Lifecycle via {@code POST /api/v1/workflows/employment-lifecycle/record-exit-and-initiate-unemployment}</li>
  *   <li>Cross-Tenant Isolation: Employer B cannot mutate or inspect Employer A's placement, verification, or exit workflows (403 Forbidden)</li>
@@ -442,7 +442,7 @@ public class EmployerPlacementJourneyIntegrationTest extends BaseJourneyIntegrat
     assertThat(logDbRow.get("failed_at")).isNull();
 
     // -------------------------------------------------------------------------
-    // Step 5: Employer Verification Verdict via POST /api/v1/workflows/verification/record-verdict
+    // Step 5: Retired verification endpoint rejects requests via POST /api/v1/workflows/verification/record-verdict
     // -------------------------------------------------------------------------
     String verificationNumber = "VERIF-EMP-295-" + timestamp;
     CreateEmploymentVerificationRequest verifReq = new CreateEmploymentVerificationRequest(
@@ -474,16 +474,9 @@ public class EmployerPlacementJourneyIntegrationTest extends BaseJourneyIntegrat
         new HttpEntity<>(verdictReq, employerAHeaders),
         String.class
     );
-    assertThat(verdictResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-
-    JsonNode verdictJson = parseResponseJson(verdictResponse.getBody());
-    Long verificationId = verdictJson.get("data").get("verification").get("id").asLong();
-    trackedVerificationIds.add(verificationId);
-
-    Integer verifCount = jdbcTemplate.queryForObject(
-        "SELECT COUNT(*) FROM employment_verifications WHERE employment_verification_id = ? AND employer_confirmed_flag = 1",
-        Integer.class, verificationId);
-    assertThat(verifCount).isEqualTo(1);
+    assertThat(verdictResponse.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+    assertThat(jdbcTemplate.queryForObject(
+        "SELECT COUNT(*) FROM employment_verifications WHERE employment_id = ?", Integer.class, employmentId)).isZero();
 
     // -------------------------------------------------------------------------
     // Step 6: Six-Month Wage / Salary Progression via POST /api/v1/salary-history

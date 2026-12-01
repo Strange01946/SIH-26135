@@ -1,4 +1,4 @@
-import { apiClient, apiDownload, apiGet, apiGetPaged, apiPost, apiPut, apiUpload } from './client';
+import { apiClient, apiGet, apiGetPaged, apiPost, apiPut } from './client';
 import type { components } from './generated/api.types';
 import type { CareerOption } from './careerSkillsApi';
 
@@ -11,7 +11,12 @@ export function recordPostedJobHire(postingId: number, input: {
 }
 
 type EmployerSchemas = components['schemas'];
-export type EmployerReference = Required<EmployerSchemas['Reference']>;
+export type EmployerReference = Required<Pick<EmployerSchemas['Reference'], 'id' | 'label'>> & { aliases?: string[] };
+
+export type EmployerCompanyProfile = EmployerSchemas['CompanyProfile'];
+
+export const getEmployerCompanyProfile = (signal?: AbortSignal) =>
+  apiGet<EmployerCompanyProfile>(`${employer}/profile`, { signal });
 
 export interface EmployerReferences {
   employerName: string;
@@ -22,7 +27,6 @@ export interface EmployerReferences {
   engagementTypes: EmployerReference[];
   payFrequencies: EmployerReference[];
   skillLevels: EmployerReference[];
-  rejectionReasons: EmployerReference[];
   exitReasons: EmployerReference[];
   separationNatures: EmployerReference[];
 }
@@ -48,11 +52,12 @@ export interface EmployerVacancy {
   currency: string;
   status: string;
   closesOn?: string;
-  skills: { id: number; name: string; level: string }[];
+  skills: { id: number; name: string; level: string; custom?: boolean }[];
   recruitmentManaged: boolean;
 }
 
 export interface EmployerPlacement {
+  documentsVerified?: boolean;
   id: number;
   number: string;
   candidateName: string;
@@ -73,31 +78,6 @@ export interface EmployerPlacement {
 
 export type ConfirmPlacementInput = EmployerSchemas['ConfirmPlacementRequest'];
 
-export type VerificationInput = EmployerSchemas['VerdictRequest'];
-export type VerificationDecision = VerificationInput['decision'];
-
-export interface EmployerVerification {
-  id: number;
-  number: string;
-  candidateName: string;
-  employmentNumber: string;
-  jobRole?: string;
-  startedOn: string;
-  endedOn?: string;
-  startingPay?: number;
-  payFrequency?: string;
-  currency: string;
-  requestedAt: string;
-  dueAt?: string;
-  requestStatus: string;
-  employmentVerificationStatus: string;
-  verdict?: string;
-  canRespond: boolean;
-  canReportExit: boolean;
-  evidenceId?: number;
-  evidenceName?: string;
-}
-
 export function getEmployerReferences(signal?: AbortSignal) {
   return apiGet<EmployerReferences>(`${employer}/reference-data`, { signal });
 }
@@ -108,7 +88,7 @@ export function searchEmployerSkills(search: string, signal?: AbortSignal) {
 
 export type CareerCatalogKind = 'CATEGORY' | 'SKILL' | 'ROLE';
 export type EmployerRoleSkill = { skillId: number; label: string; levelId: number };
-export type EmployerRoleProfile = { jobRoleId: number; skills: EmployerRoleSkill[] };
+export type EmployerRoleProfile = { jobRoleId: number; skills: EmployerRoleSkill[]; catalogSkills?: EmployerRoleSkill[] };
 type EmployerRoleProfileInput = { skills: Omit<EmployerRoleSkill, 'label'>[] };
 
 export const getEmployerCatalog = (signal?: AbortSignal) =>
@@ -145,23 +125,8 @@ export function confirmEmployerPlacement(id: number, input: ConfirmPlacementInpu
   );
 }
 
-export function getEmployerVerifications(view: 'pending' | 'history', page: number, signal?: AbortSignal) {
-  const path = view === 'pending' ? '/verifications/pending' : '/verifications';
-  return apiGetPaged<EmployerVerification>(employer + path, { params: { page }, signal });
-}
-
-export function submitEmployerVerdict(id: number, input: VerificationInput, file?: File) {
-  const multipart = new FormData();
-  multipart.append('verdict', new Blob([JSON.stringify(input)], { type: 'application/json' }));
-  if (file) multipart.append('evidence', file);
-  return apiUpload<EmployerVerification>(`${employer}/verifications/${id}/verdict`, multipart);
-}
-
-export function downloadEmployerEvidence(requestId: number, evidenceId: number) {
-  return apiDownload(`${employer}/verifications/${requestId}/evidence/${evidenceId}`);
-}
-
 export interface EmployerEmployment {
+  documentsVerified?: boolean;
   id: number;
   candidate: string;
   role?: string;
@@ -189,6 +154,7 @@ export type EmploymentChangeInput = {
 };
 
 export interface EmploymentTrainee {
+  documentsVerified?: boolean;
   name: string;
   sharingEnabled: boolean;
   registrationNumber?: string;

@@ -17,6 +17,7 @@ export interface AttendanceTimetable {
 }
 
 export interface AttendanceRosterRow {
+  documentsVerified?: boolean;
   enrollmentId: number;
   name: string;
   registrationNumber: string;

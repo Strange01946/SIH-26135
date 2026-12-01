@@ -768,6 +768,16 @@ public class GlobalExceptionHandler {
       case "INVALID_SORT_DIRECTION" -> "Invalid sort direction provided";
       case "INVALID_SEARCH_TERM" -> "Search term is invalid or exceeds maximum length";
       case "RESOURCE_CONFLICT" -> "A resource with the specified unique attributes already exists";
+      case "MASKED_AADHAAR_REQUIRED" -> "Confirm that the Aadhaar copy is masked.";
+      case "MASKED_SALARY_PROOF_REQUIRED" -> "Confirm that the salary credit proof is masked.";
+      case "DOCUMENT_SLOT_NOT_REQUIRED" -> "This document is not required by the current checklist.";
+      case "DOCUMENT_SLOT_OCCUPIED" -> "This checklist item already has a submission. Replace it if it was rejected.";
+      case "INVALID_IDENTITY_PROOF_CHOICE" -> "Choose one supported document for the identity proof item only.";
+      case "INVALID_DOCUMENT_PROOF_CHOICE" -> "Choose one of the supported documents for this checklist item.";
+      case "INVALID_TRAINEE_DOCUMENT_FILE" -> "Choose a PDF, JPEG or PNG file up to 5 MB.";
+      case "INVALID_DOCUMENT_VERDICT" -> "Choose verified or rejected and provide a reason for rejection.";
+      case "DOCUMENT_REVIEW_STALE" -> "This submission has changed. Refresh the review queue.";
+      case "DOCUMENT_NOT_REPLACEABLE" -> "Refresh the list and select the latest rejected document to replace.";
       case "ACTIVE_SPELL_ALREADY_EXISTS" -> "The trainee already has an active employment record of this type.";
       case "RECRUITMENT_ACTIVE_SELF_REPORT" -> "The trainee has an active self-reported job that differs from this joining.";
       case "INVALID_EMPLOYMENT_UPDATE_DATE" -> "Choose an effective date between the joining date and today.";

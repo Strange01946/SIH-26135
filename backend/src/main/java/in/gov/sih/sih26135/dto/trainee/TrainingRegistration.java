@@ -22,7 +22,7 @@ public final class TrainingRegistration {
                         EducationEligibility educationEligibility) {}
 
   public record TrainingRosterEntry(long enrollmentId, String enrollmentNumber, String name, String registrationNumber,
-                            String status, String email, String phone) {}
+                            String status, String email, String phone, boolean documentsVerified) {}
 
   public record TrainingRosterPage(List<TrainingRosterEntry> entries, boolean hasNext) {}
 }

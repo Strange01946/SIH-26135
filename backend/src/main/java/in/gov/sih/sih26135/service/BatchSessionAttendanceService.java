@@ -159,7 +159,7 @@ public class BatchSessionAttendanceService {
           (e.deleted_at IS NULL AND t.deleted_at IS NULL AND e.enrollment_date<=?
             AND (e.actual_completion_date IS NULL OR e.actual_completion_date>=?)
             AND es.status_code IN ('ENROLLED','IN_PROGRESS','COMPLETED')) eligible,
-          a.attendance_id,a.remarks,a.updated_at,a.marked_by_user_id,ast.status_code
+          a.attendance_id,a.remarks,a.updated_at,a.marked_by_user_id,ast.status_code,%s AS documents_verified
         FROM training_enrollments e JOIN trainees t USING (trainee_id)
         JOIN ref_enrollment_status es USING (enrollment_status_id)
         LEFT JOIN attendance_records a ON a.enrollment_id=e.enrollment_id AND a.session_date=? AND a.session_sequence=?
@@ -167,14 +167,14 @@ public class BatchSessionAttendanceService {
         WHERE e.batch_id=? AND e.provider_id=?
         HAVING eligible OR attendance_id IS NOT NULL
         ORDER BY full_name,t.registration_number
-        """ + (lock ? " FOR UPDATE OF e" : ""), (rs, index) -> {
+        """.formatted(TraineeDocumentService.badgeSql("t.trainee_id")) + (lock ? " FOR UPDATE OF e" : ""), (rs, index) -> {
       var id = rs.getObject("attendance_id", Long.class);
       var remarks = rs.getString("remarks");
       var status = rs.getString("status_code");
       String version = id == null ? null : UUID.nameUUIDFromBytes((id + "|" + status + "|" + rs.getString("updated_at")
           + "|" + rs.getString("marked_by_user_id") + "|" + Objects.toString(remarks, "")).getBytes(StandardCharsets.UTF_8)).toString();
       return new AttendanceRosterRow(rs.getLong("enrollment_id"), rs.getString("full_name"),
-          rs.getString("registration_number"), rs.getBoolean("eligible"), status, remarks, version);
+          rs.getString("registration_number"), rs.getBoolean("eligible"), status, remarks, version, rs.getBoolean("documents_verified"));
     }, day, day, day, slot.sequence(), batch.id(), batch.providerId());
   }
 

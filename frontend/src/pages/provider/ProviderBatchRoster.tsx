@@ -1,3 +1,4 @@
+import { DocumentVerifiedTick } from '@/components/trainee/DocumentVerifiedTick';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getTrainingBatchRoster } from '@/api/trainingRegistrationApi';
@@ -30,7 +31,7 @@ export function ProviderBatchRoster({ batchId }: { batchId: number }) {
                 <tbody className="divide-y divide-slate-200">
                   {roster.data.entries.map(entry => (
                     <tr key={entry.enrollmentId}>
-                      <th scope="row" className="p-2 font-semibold">{entry.name}<span className="block font-normal">{entry.registrationNumber}</span></th>
+                      <th scope="row" className="p-2 font-semibold">{entry.name}<DocumentVerifiedTick verified={entry.documentsVerified} /><span className="block font-normal">{entry.registrationNumber}</span></th>
                       <td className="p-2">{entry.enrollmentNumber}</td>
                       <td className="p-2">
                         {entry.email && <p><a href={`mailto:${entry.email}`} className="text-navy underline">{entry.email}</a></p>}

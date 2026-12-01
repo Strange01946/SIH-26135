@@ -61,8 +61,12 @@ public class RegisterTraineeRequest {
   @Pattern(regexp = "^[1-9][0-9]{5}$", message = "Enter a valid six-digit PIN code")
   private String pincode;
 
+  @NotNull(message = "Education level is required")
+  @Positive(message = "Select a valid education level")
   private Long educationLevelId;
 
+  @NotNull(message = "Current employment status is required")
+  @Positive(message = "Select a valid current employment status")
   private Long currentEmploymentStatusId;
 
   @NotNull(message = "Core data processing consent is required")

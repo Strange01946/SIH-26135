@@ -36,6 +36,7 @@ export interface BatchAssessmentPublication extends BatchAssessmentAppointment {
 }
 
 export interface BatchAssessmentCandidate {
+  documentsVerified?: boolean;
   traineeId: number;
   name: string;
   registrationNumber: string;

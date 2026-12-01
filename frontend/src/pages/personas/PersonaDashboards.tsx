@@ -103,11 +103,11 @@ export function ProviderDashboard(): React.JSX.Element {
 export function AssessorDashboard(): React.JSX.Element {
   return (
     <BasePersonaDashboard
-      title="Assessor &amp; Verifier Portal"
-      subtitle="Assessment Scheduling, Result Evaluation & Employment Verification"
+      title="Assessor Portal"
+      subtitle="Assessment Scheduling and Result Evaluation"
       personaTag="ROLE_ASSESSOR"
-      description="Independent evaluation console for accredited assessment agencies and verification officers. Authorized to record assessment outcomes, grade evaluations, and conduct employment verifications."
-      nextPhases="Phase 30.8 (Assessor & Verifier Portal — Assessment Rosters, Scoring, Employment Evidence Verification)."
+      description="Evaluation console for accredited assessors to review assessment rosters and record results."
+      nextPhases="Assessment rosters and scoring are available in the Assessor Workbench."
     />
   );
 }

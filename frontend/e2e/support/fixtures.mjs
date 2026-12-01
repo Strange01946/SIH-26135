@@ -196,6 +196,9 @@ export function cleanFixtures(id) {
     SET @campaign=(SELECT followup_campaign_id FROM followup_campaigns WHERE campaign_code='${id}-campaign');
     ${collectPublicOrganizations}
     SET @venue_shared=(SELECT center_id FROM training_centers WHERE center_code='${id}-shared');
+    CREATE TEMPORARY TABLE fixture_temporary_centers AS SELECT DISTINCT center_id FROM venue_bookings
+      WHERE LEFT(batch_code,LENGTH('${id}-venue-'))='${id}-venue-' AND venue_type='TEMPORARY'
+        AND provider_id=@provider AND center_id IS NOT NULL;
     SET @venue_career=(SELECT center_id FROM venue_bookings WHERE batch_code='${id}-venue-career'
       AND venue_type='TEMPORARY' ORDER BY booking_id DESC LIMIT 1);
     SET @venue_shared_admin=(SELECT center_id FROM training_centers WHERE center_code='${id}-center-admin' AND venue_type='SHARED');
@@ -284,13 +287,15 @@ export function cleanFixtures(id) {
     DELETE FROM users WHERE username IN (${users});
     DELETE FROM training_centers WHERE center_id IN (@venue_shared,@venue_race,@venue_temporary,@venue_shared_admin,@venue_enrollment,
       @venue_career,@venue_self_enrollment);
+    DELETE c FROM training_centers c JOIN fixture_temporary_centers f USING (center_id);
     DELETE FROM training_centers WHERE LEFT(center_code,LENGTH('${id}-gov-lab-'))='${id}-gov-lab-';
     DELETE FROM training_centers WHERE provider_id=@provider AND center_code IN ('${id}-center','${id}-center-provider');
     DELETE c FROM training_centers c JOIN training_providers p USING (provider_id)
       WHERE c.center_code='${id}-center-admin' AND p.provider_code='${id}-outsider';
     DELETE FROM training_providers WHERE provider_code IN ('${id}-provider','${id}-outsider');
     DELETE FROM job_postings WHERE employer_id=@employer AND posting_title IN
-      ('${id} career skills vacancy','${id} hiring vacancy','${id} recruitment vacancy','${id} recruitment offers');
+      ('${id} career skills vacancy','${id} hiring vacancy','${id} recruitment vacancy','${id} recruitment offers',
+        '${id} custom vacancy','${id} second custom vacancy');
     DELETE FROM employers WHERE employer_id=@employer AND employer_code='${id}-employer';
     ${removePublicOrganizations}
     DELETE FROM organizations WHERE organization_code IN ('${id}-provider','${id}-outsider','${id}-employer',${publicOrganizationCodes});
@@ -313,6 +318,7 @@ export function cleanFixtures(id) {
       (SELECT COUNT(*) FROM venue_bookings WHERE LEFT(batch_code,LENGTH('${id}-venue-'))='${id}-venue-') +
       (SELECT COUNT(*) FROM training_batches WHERE LEFT(batch_code,LENGTH('${id}-venue-'))='${id}-venue-') +
       (SELECT COUNT(*) FROM training_centers WHERE center_id IN (@venue_shared,@venue_race,@venue_temporary,@venue_shared_admin,@venue_enrollment,@venue_career)) +
+      (SELECT COUNT(*) FROM training_centers JOIN fixture_temporary_centers USING (center_id)) +
       (SELECT COUNT(*) FROM skills WHERE skill_code='${id}-career-skill'
         OR skill_name IN ('Torque diagnostics ${id}','Workshop safety ${id}','${id} Solar panel installation and electrical wiring')) +
       (SELECT COUNT(*) FROM skill_categories WHERE category_name='${id} Workshop Skills') +

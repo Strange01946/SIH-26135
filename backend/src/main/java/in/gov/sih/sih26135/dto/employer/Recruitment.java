@@ -36,7 +36,7 @@ public final class Recruitment {
   public record Application(long id, long postingId, String vacancy, String employer, String status, LocalDate appliedOn,
                             int currentRound, List<RoundResult> results, Offer offer, Long enrollmentId, Long employmentId,
                             String name, String email, String phone, String education, String degreeName, String resumeName,
-                            boolean canReview) {}
+                            boolean canReview, boolean documentsVerified) {}
   public record Workspace(Vacancy vacancy, List<Application> candidates) {}
 
   public record OfferInput(@NotNull @PositiveOrZero @Digits(integer = 10, fraction = 2) BigDecimal pay,

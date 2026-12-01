@@ -64,6 +64,7 @@ public class RegistrationReferenceDataResponse {
   private List<ReferenceItem> districts;
   private List<ReferenceItem> organizationTypes;
   private List<ReferenceItem> employmentStatuses;
+  private List<ReferenceItem> educationLevels;
 
   public RegistrationReferenceDataResponse() {
   }
@@ -106,5 +107,13 @@ public class RegistrationReferenceDataResponse {
 
   public void setEmploymentStatuses(List<ReferenceItem> employmentStatuses) {
     this.employmentStatuses = employmentStatuses;
+  }
+
+  public List<ReferenceItem> getEducationLevels() {
+    return educationLevels;
+  }
+
+  public void setEducationLevels(List<ReferenceItem> educationLevels) {
+    this.educationLevels = educationLevels;
   }
 }

@@ -1,6 +1,5 @@
 package in.gov.sih.sih26135.service.employer;
 
-import in.gov.sih.sih26135.dto.employer.EmployerPortal;
 import in.gov.sih.sih26135.dto.employer.Recruitment;
 import in.gov.sih.sih26135.exception.BadRequestException;
 import in.gov.sih.sih26135.exception.ConflictException;
@@ -10,6 +9,7 @@ import in.gov.sih.sih26135.security.WorkflowSecurityScopeValidator;
 import in.gov.sih.sih26135.service.AuditLogService;
 import in.gov.sih.sih26135.service.KeywordSearch;
 import in.gov.sih.sih26135.service.TraineeConsentService;
+import in.gov.sih.sih26135.service.TraineeDocumentService;
 import in.gov.sih.sih26135.service.TraineeEmploymentService;
 import java.io.IOException;
 import java.sql.ResultSet;
@@ -58,14 +58,14 @@ public class RecruitmentService {
         CASE WHEN x.status='OFFERED' AND o.deadline_utc<=UTC_TIMESTAMP() THEN 'OFFER_EXPIRED' ELSE x.status END AS status,
         a.applied_date,a.trainee_id, a.enrollment_id,x.employment_id,r.current_round,
         x.candidate_name,x.email,x.phone,x.education,x.degree_name,x.resume_name,
-        o.pay,f.frequency_name,o.expected_joining_date,o.deadline_utc,o.accepted_at_utc,o.message,o.letter_name
+        o.pay,f.frequency_name,o.expected_joining_date,o.deadline_utc,o.accepted_at_utc,o.message,o.letter_name,%s AS documents_verified
       FROM recruitment_applications x JOIN job_applications a USING(job_application_id)
       JOIN job_postings p USING(job_posting_id) JOIN job_recruitments r USING(job_posting_id)
       JOIN employers e ON e.employer_id=p.employer_id
       LEFT JOIN job_recruitment_offers o USING(job_application_id)
       LEFT JOIN ref_salary_frequency f ON f.salary_frequency_id=o.salary_frequency_id
       WHERE p.deleted_at IS NULL
-      """;
+      """.formatted(TraineeDocumentService.badgeSql("a.trainee_id"));
 
   private final JdbcTemplate jdbc;
   private final WorkflowSecurityScopeValidator scope;
@@ -73,15 +73,17 @@ public class RecruitmentService {
   private final TraineeConsentService consent;
   private final TraineeEmploymentService traineeEmployment;
   private final AuditLogService audit;
+  private final JobPostingSkills postingSkills;
 
   public RecruitmentService(JdbcTemplate jdbc, WorkflowSecurityScopeValidator scope, EmployerPortalService employers,
-      TraineeConsentService consent, TraineeEmploymentService traineeEmployment, AuditLogService audit) {
+      TraineeConsentService consent, TraineeEmploymentService traineeEmployment, AuditLogService audit, JobPostingSkills postingSkills) {
     this.jdbc = jdbc;
     this.scope = scope;
     this.employers = employers;
     this.consent = consent;
     this.traineeEmployment = traineeEmployment;
     this.audit = audit;
+    this.postingSkills = postingSkills;
   }
 
   public PagedResponse<Recruitment.Vacancy> vacancies(String search, int page, int size) {
@@ -91,8 +93,8 @@ public class RecruitmentService {
     var options = jdbc.query("""
         SELECT p.job_posting_id,CONCAT_WS(' ',p.posting_title,p.description,j.job_role_name,e.employer_name,
           d.district_name,st.state_name,r.degree_name,
-          (SELECT GROUP_CONCAT(sk.skill_name SEPARATOR ' ') FROM job_posting_skills x
-            JOIN skills sk USING(skill_id) WHERE x.job_posting_id=p.job_posting_id))
+        """ + JobPostingSkills.SEARCH_TERMS + """
+        )
         """ + POSTINGS + " AND " + OPEN + " ORDER BY p.posted_date DESC,p.job_posting_id DESC",
         (rs, row) -> new SearchRow(rs.getLong(1), rs.getString(2)), today, today);
     var keywords = new KeywordSearch(search);
@@ -105,11 +107,7 @@ public class RecruitmentService {
     var rounds = jdbc.query("""
         SELECT round_number,round_name,description FROM job_selection_rounds WHERE job_posting_id=? ORDER BY round_number
         """, (rs, row) -> new Recruitment.Round(rs.getInt(1), rs.getString(2), rs.getString(3)), posting);
-    var skills = jdbc.query("""
-        SELECT s.skill_id,s.skill_name,l.level_name FROM job_posting_skills x
-        JOIN skills s USING(skill_id) JOIN skill_levels l ON l.skill_level_id=x.required_skill_level_id
-        WHERE x.job_posting_id=? ORDER BY s.skill_name
-        """, (rs, row) -> new EmployerPortal.VacancySkill(rs.getLong(1), rs.getString(2), rs.getString(3)), posting);
+    var skills = postingSkills.forPosting(posting);
     return jdbc.query("""
         SELECT p.job_posting_id,p.posting_title,p.description,e.employer_name,j.job_role_name,et.type_name,
           COALESCE(el.education_name,q.level_name),r.degree_name,st.state_name,d.district_name,p.vacancies,p.min_salary,p.max_salary,f.frequency_name,
@@ -226,7 +224,8 @@ public class RecruitmentService {
           showProfile ? rs.getString("candidate_name") : null, showProfile ? rs.getString("email") : null,
           showProfile ? rs.getString("phone") : null, showProfile ? rs.getString("education") : null,
           showProfile ? rs.getString("degree_name") : null, !employer || showProfile ? rs.getString("resume_name") : null,
-          employer && posting != null && posting.stage().equals("SELECTION") && status.equals("IN_REVIEW"));
+          employer && posting != null && posting.stage().equals("SELECTION") && status.equals("IN_REVIEW"),
+          showProfile && rs.getBoolean("documents_verified"));
     }, args);
   }
 

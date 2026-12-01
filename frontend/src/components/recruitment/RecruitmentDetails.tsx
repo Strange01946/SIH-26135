@@ -14,7 +14,7 @@ export function VacancyDetails({ job }: { job: Vacancy }) {
     </dl>
     <p className="whitespace-pre-wrap text-sm text-slate-800">{job.description}</p>
     {job.skills.length > 0 && <ul aria-label="Required skills" className="flex flex-wrap gap-2">
-      {job.skills.map(skill => <li key={skill.id} className="badge-info">{skill.name} · {skill.level}</li>)}
+      {job.skills.map(skill => <li key={`${skill.custom ? 'custom' : 'catalog'}-${skill.id}`} className="badge-info">{skill.name} · {skill.level}</li>)}
     </ul>}
     <h3 className="font-semibold text-navy">Selection rounds</h3>
     <ol className="space-y-2">

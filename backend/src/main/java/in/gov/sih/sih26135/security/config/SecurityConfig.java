@@ -90,6 +90,15 @@ public class SecurityConfig {
         .authorizeHttpRequests(authorize -> authorize
             .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
             .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+            .requestMatchers(
+                "/api/v1/employer/verifications/**",
+                "/api/v1/employment-verification-requests/**",
+                "/api/v1/employment-verification-attempts/**",
+                "/api/v1/employment-verification-evidence/**",
+                "/api/v1/employment-verifications/**",
+                "/api/v1/workflows/verification/**",
+                "/api/v1/workflows/verifications/**"
+            ).denyAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
             .requestMatchers(HttpMethod.POST, in.gov.sih.sih26135.controller.TraineeProfileSharingController.SHARED_PROFILE_LOOKUP).permitAll()
             .requestMatchers(HttpMethod.POST,

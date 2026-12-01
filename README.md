@@ -62,13 +62,12 @@ E:\project
 - **Security & RBAC:** Granular permission system (`WorkflowSecurityScopeValidator`), JWT access/refresh token rotation, account lockout defense (max 5 failed attempts, 15-minute lockout), and strict CORS configuration.
 
 ### 2. Business Workflows & State Machines (Phase 25)
-Six fully transactional, audited business workflow state machines:
-1. **Placement to Employment Transition Workflow:** Manages placement offer verification, wage tracking, and initial employment attestation.
+Five transactional, audited business workflows:
+1. **Placement to Employment Transition Workflow:** Records accepted offers, actual joining and starting wages.
 2. **Training Outcome Workflow:** Orchestrates batch enrollment completion, assessment result calculation, and certification issuance.
-3. **Employment Verification Workflow:** Multi-channel verification (employer portal, document upload, telephonic attestation) with evidence auditing.
-4. **Follow-up Engagement Workflow:** Automated scheduling and tracking of 3, 6, 12, 24, and 36-month post-training survey campaigns.
-5. **Skill Gap Remediation Workflow:** Diagnoses training deficiencies, links assessment observations, and generates remedial training plans.
-6. **Employment Lifecycle Workflow:** Tracks wage progression, promotion events, voluntary/involuntary employment exits, and unemployment duration.
+3. **Follow-up Engagement Workflow:** Automated scheduling and tracking of post-training survey campaigns.
+4. **Skill Gap Remediation Workflow:** Diagnoses training deficiencies, links assessment observations, and generates remedial training plans.
+5. **Employment Lifecycle Workflow:** Tracks wage progression, promotion events, voluntary/involuntary employment exits, and unemployment duration.
 
 ### 3. Controller Hardening & Uniform Contract Envelopes (Phase 26)
 - **100% Envelope Uniformity:** All 668 endpoints return `ApiResponse<T>` or `StreamingResponseBody`. Zero bare entities, un-enveloped collections, or raw Spring Data `Page` objects.
@@ -161,6 +160,14 @@ Run `node database/install-test-recruitment.mjs` for `SIH26135_TEST`. Apply [the
 
 Apply [the employment updates migration](database/phase-41-employment-updates.sql) to enable the job title and work location history shown in **Career Journey**. The local recruitment installer applies it to `SIH26135_TEST`.
 
+Run `node database/install-test-trainee-documents.mjs` to enable **My Documents** and **Trainee Documents** review in `SIH26135_TEST`. For a new deployment, apply [the trainee documents migration](database/phase-42-trainee-documents.sql), [the checklist migration](database/phase-43-trainee-document-checklist.sql) and [the current status rules](database/phase-46-trainee-document-status-rules.sql) in order. For an existing document checklist, apply the current status rules before starting the updated backend. Set `SIH_TRAINEE_DOCUMENT_KEY` to a stable, securely stored Base64 value generated from 32 random bytes. A `local-demo` backend can generate and reuse a key in its local user directory when the variable is unset. Keep the key with the deployment's secret backups to retain access to existing files.
+
+Run `node database/install-tech-job-catalog.mjs SIH26135_TEST` to install the technology job catalog in the local test database. Run the same installer with `SIH26135` for the local main database. It applies the [technology catalog migration](database/phase-44-tech-job-catalog.sql) and seeds the versioned role targets and aliases. The test catalog uses `SIH_TEST_DB_USERNAME` and `SIH_TEST_DB_PASSWORD`. The main catalog uses `DB_USERNAME` and `DB_PASSWORD` when set.
+
+Run `node database/install-test-posting-custom-skills.mjs` to enable vacancy-specific custom skills in `SIH26135_TEST`. Apply the [custom skills migration](database/phase-45-posting-custom-skills.sql) to the deployment catalog before starting the updated backend.
+
+The blue badge requires admin verification of every current checklist item. Every trainee submits one supported identity proof and a PAN card. The current career status controls the need for training, wage employment, self-employment, apprenticeship or student proof. Wage-employed trainees submit both payslips and masked salary credit proof. Education marksheets follow the highest completed level in **My Profile**. The shared profile exposes the badge status only.
+
 Run `node database/install-test-training-contact-consent.mjs` to add the optional provider contact-sharing preference in `SIH26135_TEST`. Other deployments can apply [the consent seed](database/phase-28-training-contact-consent.sql). Trainees confirm seats through **Find training** and providers can enroll a trainee through **Candidate Enrollment**. In **Training Batches → Session attendance**, providers choose a session from the approved timetable and save marks for its roster. Trainees see the timetable and saved marks in **My Training & Attendance**. Email and phone visibility in the batch roster requires the trainee's contact-sharing permission.
 
 Execute the following commands from the `backend/` directory:
@@ -221,7 +228,7 @@ Phase 29: End-to-End Backend Integration, External Communication, Comprehensive 
 Following backend production freeze in Phase 29, the `frontend/` directory will house the government and public-facing portal applications:
 - **Trainee Portal:** Profile management, training progress, certificate download, consent preferences, and survey responses.
 - **Training Provider Portal:** Batch scheduling, attendance logging, bulk trainee CSV/JSON uploads, data quality remediation, and center performance scorecards.
-- **Employer Portal:** Job vacancy postings, candidate verification, salary attestations, and retention tracking.
+- **Employer Portal:** Company registration details, job vacancies, recruitment, joining, pay changes and exits. Legacy employment verification actions are retired. Employment reports use recorded job outcomes and their sources.
 - **Government MIS & Administrator Portal:** National and state dashboards, district drilldowns, DQI cleanliness monitoring, streaming MIS exports, and immutable audit timeline exploration.
 
 ---

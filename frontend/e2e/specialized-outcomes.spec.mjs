@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from './support/browser.mjs';
+import { randomBytes } from 'node:crypto';
+import { expect, test as liveTest } from './support/browser.mjs';
 import { quote, sql } from './support/database.mjs';
+import { cleanFixtures, seedFixtures } from './support/fixtures.mjs';
 
 const reportPath = '/api/v1/dashboards/specialized/outcomes';
 const exportPath = '/api/v1/analytics/export/specialized-outcomes';
@@ -21,8 +23,20 @@ async function login(request, run, role) {
   }))).accessToken);
 }
 
-test('scoped dashboard and downloads report current employment, follow-ups, skills and exit outcomes', async ({ page, request, smoke }) => {
-  const { run } = smoke;
+const test = liveTest.extend({
+  outcomesRun: async ({}, use) => {
+    const id = 'p314_' + randomBytes(5).toString('hex');
+    try {
+      await use(seedFixtures(id));
+    } finally {
+      cleanFixtures(id);
+    }
+  },
+});
+
+test('scoped dashboard and downloads report current employment, follow-ups, skills and exit outcomes', async ({
+  page, request, smoke, outcomesRun: run,
+}) => {
   const [startedOn, endedOn, wave, waveExists, outsideState, outsideDistrict, role, skill, skillName, basic] = sql(`
     SELECT CURDATE()-INTERVAL 7 MONTH,CURDATE()-INTERVAL 3 MONTH,
       CONCAT('SIH-CAREER-AUTO-',CURDATE()-INTERVAL 11 DAY),
@@ -134,7 +148,7 @@ test('scoped dashboard and downloads report current employment, follow-ups, skil
     expect(updated.retention).toEqual(original.retention);
     expect(updated.skillGaps).toEqual([]);
 
-    await smoke.signIn('district', `/analytics/specialized?stateId=${outsideState}&view=outcomes`);
+    await smoke.signIn('district', `/analytics/specialized?stateId=${outsideState}&view=outcomes`, run);
     await expect(page.getByLabel('State', { exact: true })).toHaveValue(String(run.state));
     await expect(page.getByLabel('District', { exact: true })).toBeDisabled();
     const milestones = page.getByRole('list', { name: 'Retention by milestone' });

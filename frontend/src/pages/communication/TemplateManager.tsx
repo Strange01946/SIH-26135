@@ -7,7 +7,6 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 const standardTemplates = [
   ['TPL-ENROLL-001', 'Training enrollment'],
   ['TPL-ASSESS-002', 'Assessment and certificate'],
-  ['TPL-VERIF-003', 'Employment verification'],
   ['TPL-SURVEY-004', 'Post-placement survey'],
   ['TPL-ALERT-005', 'Operational alert'],
 ] as const;
@@ -21,9 +20,6 @@ const samples: Record<string, string> = {
   resultStatus: 'Passed',
   certificateNumber: 'CERT-DEMO-001',
   certificateUrl: 'https://sih26135.gov.in/certificates/demo',
-  employerName: 'Sample Solar Enterprise',
-  verificationId: 'VERIF-DEMO-001',
-  verificationUrl: 'https://sih26135.gov.in/verifications/demo',
   milestoneMonths: '6',
   surveyId: 'SURVEY-DEMO-001',
   surveyUrl: 'https://sih26135.gov.in/surveys/demo',

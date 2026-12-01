@@ -32,13 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class CareerProgressService {
   private static final String CANDIDATES = """
       SELECT t.trainee_id, t.registration_number, CONCAT_WS(' ', t.first_name, t.last_name),
-             s.status_code, s.status_name
+             s.status_code, s.status_name,%s
       FROM trainees t
       JOIN ref_employment_status s ON s.employment_status_id = t.current_employment_status_id
       WHERE t.deleted_at IS NULL
-      """;
+      """.formatted(TraineeDocumentService.badgeSql("t.trainee_id"));
   private static final RowMapper<Candidate> CANDIDATE = (rs, row) ->
-      new Candidate(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5));
+      new Candidate(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getBoolean(6));
 
   private final JdbcTemplate jdbc;
   private final WorkflowSecurityScopeValidator scope;
@@ -93,7 +93,8 @@ public class CareerProgressService {
     var report = canViewReport && consent.hasActiveConsent(traineeId, LatestCareerUpdate.CONSENT_CODE)
         ? LatestCareerUpdate.find(jdbc, traineeId) : null;
     var status = CareerRecordStatus.current(jdbc, traineeId, report);
-    var current = new Candidate(candidate.id(), candidate.registrationNumber(), candidate.name(), status.code(), status.name());
+    var current = new Candidate(candidate.id(), candidate.registrationNumber(), candidate.name(), status.code(), status.name(),
+        candidate.documentsVerified());
     return new CandidateHistory(current, periods, timeline.exitEvents(), timeline.unemploymentEvents(), report);
   }
 

@@ -115,6 +115,9 @@ test('trainee skills, employment profiles and training demand connect across rol
   await vacancyForm.getByLabel('Pay frequency').selectOption({ index: 1 });
   await vacancyForm.getByLabel('Minimum pay (INR)').fill('12000');
   await vacancyForm.getByLabel('Maximum pay (INR)').fill('20000');
+  await vacancyForm.getByLabel('Job description').fill('Diagnose vehicle problems and follow workshop safety procedures.');
+  await vacancyForm.getByLabel('Round 1 name').fill('Interview');
+  await vacancyForm.getByLabel('Round 1 description').fill('Review the candidate’s workshop experience.');
   const [vacancyResponse] = await Promise.all([smoke.waitApi('POST', '/api/v1/employer/job-postings'),
     vacancyForm.getByRole('button', { name: 'Publish vacancy', exact: true }).click()]);
   const vacancy = await result(vacancyResponse, 201);

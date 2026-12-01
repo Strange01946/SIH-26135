@@ -347,31 +347,21 @@ class OperationalLogEventPaginationTest {
   }
 
   @Test
-  @DisplayName("Default pagination for EmploymentVerificationRequest returns page 0, size 20")
-  void testDefaultPagination_EmploymentVerificationRequest() throws Exception {
+  @DisplayName("Retired employment verification request listings are forbidden")
+  void testRetiredEmploymentVerificationRequests() throws Exception {
     mockMvc.perform(get("/api/v1/employment-verification-requests")
             .param("employmentId", "9981")
             .header("Authorization", fullAdminToken))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.success").value(true))
-        .andExpect(jsonPath("$.data.page").value(0))
-        .andExpect(jsonPath("$.data.size").value(20))
-        .andExpect(jsonPath("$.data.content").isArray())
-        .andExpect(jsonPath("$.data.totalElements").value(2));
+        .andExpect(status().isForbidden());
   }
 
   @Test
-  @DisplayName("Default pagination for EmploymentVerificationAttempt returns page 0, size 20")
-  void testDefaultPagination_EmploymentVerificationAttempt() throws Exception {
+  @DisplayName("Retired employment verification attempt listings are forbidden")
+  void testRetiredEmploymentVerificationAttempts() throws Exception {
     mockMvc.perform(get("/api/v1/employment-verification-attempts")
             .param("requestId", "9981")
             .header("Authorization", fullAdminToken))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.success").value(true))
-        .andExpect(jsonPath("$.data.page").value(0))
-        .andExpect(jsonPath("$.data.size").value(20))
-        .andExpect(jsonPath("$.data.content").isArray())
-        .andExpect(jsonPath("$.data.totalElements").value(2));
+        .andExpect(status().isForbidden());
   }
 
   @Test
@@ -654,16 +644,12 @@ class OperationalLogEventPaginationTest {
     // 3. EmploymentVerificationRequest by id
     mockMvc.perform(get("/api/v1/employment-verification-requests/9981")
             .header("Authorization", fullAdminToken))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.id").value(9981))
-        .andExpect(jsonPath("$.data.content").doesNotExist());
+        .andExpect(status().isForbidden());
 
     // 4. EmploymentVerificationAttempt by id
     mockMvc.perform(get("/api/v1/employment-verification-attempts/9981")
             .header("Authorization", fullAdminToken))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.data.id").value(9981))
-        .andExpect(jsonPath("$.data.content").doesNotExist());
+        .andExpect(status().isForbidden());
 
     // 5. FollowupTask by id
     mockMvc.perform(get("/api/v1/followup-tasks/9981")

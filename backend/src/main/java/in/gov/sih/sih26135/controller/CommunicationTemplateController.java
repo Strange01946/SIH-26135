@@ -11,6 +11,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -34,6 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/communication/templates")
 @PreAuthorize("hasAnyAuthority('communication.manage', 'survey.manage', 'system.manage')")
 public class CommunicationTemplateController {
+  private static final Set<String> RETIRED_TEMPLATES = Set.of("TPL-VERIF-003", "VERIFICATION_STATUS_NOTICE");
 
   private final CommunicationTemplateService templateService;
   private final TraineeRepository traineeRepository;
@@ -54,7 +57,8 @@ public class CommunicationTemplateController {
    */
   @GetMapping
   public ResponseEntity<ApiResponse<List<CommunicationTemplateRegistry.TemplateDefinition>>> getAllTemplates() {
-    List<CommunicationTemplateRegistry.TemplateDefinition> templates = templateService.getAllTemplates();
+    var templates = templateService.getAllTemplates().stream()
+        .filter(template -> !RETIRED_TEMPLATES.contains(template.templateCode())).toList();
     return ResponseEntity.ok(ApiResponse.ok(templates));
   }
 
@@ -64,6 +68,7 @@ public class CommunicationTemplateController {
   @GetMapping("/{templateCode}")
   public ResponseEntity<ApiResponse<CommunicationTemplateRegistry.TemplateDefinition>> getTemplateByCode(
       @PathVariable @NotBlank String templateCode) {
+    requireActiveTemplate(templateCode);
     CommunicationTemplateRegistry.TemplateDefinition tpl = templateService.getTemplateDefinition(templateCode);
     if (tpl == null) {
       throw new ResourceNotFoundException("CommunicationTemplate", "templateCode");
@@ -81,6 +86,7 @@ public class CommunicationTemplateController {
       @RequestBody(required = false) Map<String, String> parameters,
       Authentication authentication) {
 
+    requireActiveTemplate(templateCode);
     Trainee trainee = null;
     if (traineeId != null) {
       if (authentication.getAuthorities().stream().noneMatch(authority ->
@@ -94,5 +100,11 @@ public class CommunicationTemplateController {
 
     CommunicationTemplateRegistry.RenderedTemplate rendered = templateService.renderTemplate(templateCode, parameters, trainee);
     return ResponseEntity.ok(ApiResponse.ok(rendered));
+  }
+
+  private static void requireActiveTemplate(String code) {
+    if (RETIRED_TEMPLATES.contains(code.strip().toUpperCase(Locale.ROOT))) {
+      throw new ResourceNotFoundException("CommunicationTemplate", "templateCode");
+    }
   }
 }
